@@ -3,8 +3,8 @@
 Track fuel fill-ups, maintenance, and trips for one or more vehicles.
 
 This repository is currently a **walking skeleton**: an API with a health
-endpoint and a real migrated database, plus a web shell that visibly reports
-whether the API is reachable. No domain logic yet.
+endpoint and a real migrated database, plus an installable web app (PWA) shell
+that visibly reports whether the API is reachable. No domain logic yet.
 
 ## Repository layout
 
@@ -15,9 +15,10 @@ backend/            API, persistence, migrations, tests
   tests/            pytest health, database, settings, and contract tests
   alembic.ini
   pyproject.toml
-frontend/           React + TypeScript web shell (Vite)
+frontend/           React + TypeScript PWA shell (Vite + vite-plugin-pwa)
+  public/           Web app manifest and install icons
   src/              App shell and health client
-  tests/            Vitest component and client tests
+  tests/            Vitest component, client, and PWA metadata tests
   index.html
   package.json
   vite.config.ts
@@ -107,6 +108,28 @@ The app requests `GET {VITE_API_BASE_URL}/health` on load and shows
 `http://localhost:8000` when unset. To build for production, run
 `npm run build`.
 
+### Install as an app (PWA)
+
+The frontend is installable on desktop and mobile. Browsers require HTTPS (or
+`localhost`) for service workers, and this project only registers the worker
+from a production build, so use the preview server:
+
+```bash
+npm run build
+npm run preview
+```
+
+Open the preview URL and use the browser's install action — Chrome/Edge: the
+install icon in the address bar or menu → **Install driveIQ**; Safari/iOS:
+**Share → Add to Home Screen**. Once installed it opens in its own window and
+the app shell works offline. API calls stay network-only, so the health
+indicator shows **Disconnected** while the backend is unreachable.
+
+Install metadata lives in `public/manifest.webmanifest` and
+`public/icons/`. `vite-plugin-pwa` generates `dist/sw.js` at build time, and
+`src/main.tsx` registers it only in production. Icons are generated from the
+SVG sources beside them with `rsvg-convert`.
+
 ## Local stack
 
 From a clean checkout with dependencies installed:
@@ -156,7 +179,7 @@ Two GitHub Actions workflows, each path-filtered so unrelated changes skip it:
 | Workflow | Triggers on | Steps |
 | --- | --- | --- |
 | `backend-ci.yml` | `backend/**`, `docs/openapi.yaml`, itself | `uv sync --locked`, `ruff check`, `ruff format --check`, `pytest`, `openapi-spec-validator` |
-| `frontend-ci.yml` | `frontend/**`, itself | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test -- --run` |
+| `frontend-ci.yml` | `frontend/**`, itself | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build`, PWA artifact checks |
 
 A backend-only change runs Backend CI and skips Frontend CI; a frontend-only
 change does the reverse; a change to the shared contract (`docs/openapi.yaml`)

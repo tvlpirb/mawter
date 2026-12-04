@@ -60,6 +60,10 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  /* Installed PWA: keep content clear of notches and the home indicator. */
+  padding:
+    env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 body {

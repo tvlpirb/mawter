@@ -42,3 +42,12 @@ jobs:
 
       - name: Test
         run: npm test -- --run
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify PWA artifacts
+        run: |
+          test -f dist/sw.js
+          test -f dist/manifest.webmanifest
+          grep -q 'rel="manifest"' dist/index.html

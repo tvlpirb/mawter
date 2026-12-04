@@ -7,13 +7,13 @@ Guidance for working in this repository.
 driveIQ is a single-user car logger (fuel fill-ups, maintenance, trips for
 one or more vehicles). The repository is currently a **walking skeleton**: a
 FastAPI backend with a migrated SQLite database and a `GET /health` endpoint,
-plus a React shell that reports whether the backend is reachable. There is no
-domain logic yet.
+plus an installable React PWA shell that reports whether the backend is
+reachable. There is no domain logic yet.
 
 Two components live in one repository:
 
 - `backend/` — API, persistence, Alembic migrations, pytest suite
-- `frontend/` — React 19 + TypeScript + Vite shell, Vitest suite
+- `frontend/` — React 19 + TypeScript + Vite PWA shell, Vitest suite
 
 ## Canonical commands
 
@@ -68,12 +68,21 @@ cp .env.example .env
 - **Health semantics.** `GET /health` runs `SELECT 1` per request and returns
   200 `{"status":"ok","database":"connected"}` or 503
   `{"status":"unhealthy","database":"disconnected"}`.
+- **Installable PWA shell.** `frontend/public/manifest.webmanifest` and
+  `frontend/public/icons/` hold the install metadata; `vite-plugin-pwa`
+  generates the Workbox service worker at build time and `src/main.tsx`
+  registers it in production only. The app shell is precached while API calls
+  stay network-only, so offline use shows the shell with a *Disconnected*
+  status. Icon PNGs are generated from the SVG sources beside them
+  (`rsvg-convert -w <px> -h <px> icon.svg -o <name>.png`). Verify with
+  `npm run build && npm run preview`.
 - **No domain logic yet.** Do not add vehicles, fill-ups, trips, auth, or
-  deployment infrastructure without a new OpenSpec change. Endpoints added
-  later may live under `/api/v1`; `/health` stays top-level.
+  deployment infrastructure without a written proposal first (an issue or a
+  decision record). Endpoints added later may live under `/api/v1`; `/health`
+  stays top-level.
 
 ## Verification expectations
 
 Before finishing a change, run both test suites, both linters, the frontend
-type-check, and `uvx openapi-spec-validator docs/openapi.yaml`. Run
-`openspec validate <change> --strict` when the change uses OpenSpec.
+type-check and production build, and
+`uvx openapi-spec-validator docs/openapi.yaml`.
