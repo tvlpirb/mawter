@@ -26,6 +26,8 @@ scripts/
   dev.sh            One-command local stack
 docs/
   openapi.yaml      Hand-written OpenAPI 3.1 contract (source of truth)
+  decisions/        Architecture decision records (ADRs)
+  specs/            Feature briefs
 .github/workflows/  Path-filtered backend and frontend CI
 .env.example        Every supported environment variable
 CLAUDE.md           Agent-facing repo guide
@@ -171,6 +173,16 @@ ports are taken (also update `VITE_API_BASE_URL` and `CORS_ORIGINS` to match).
 The authoritative HTTP contract lives at [`docs/openapi.yaml`](docs/openapi.yaml).
 It is validated in CI and server responses are checked against it by the
 backend test suite.
+
+## Decisions and feature briefs
+
+Architecture and process decisions are recorded as short ADRs in
+[`docs/decisions/`](docs/decisions/). New domain features start as a brief in
+[`docs/specs/`](docs/specs/) before implementation. Both use a template and an
+index in their directory and are reviewed through pull requests.
+
+- [ADR 0001 — Adopt ADRs and feature briefs](docs/decisions/0001-adopt-decision-records.md)
+- [ADR 0002 — Installable PWA shell](docs/decisions/0002-installable-pwa-shell.md)
 
 ## CI
 

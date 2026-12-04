@@ -76,10 +76,15 @@ cp .env.example .env
   status. Icon PNGs are generated from the SVG sources beside them
   (`rsvg-convert -w <px> -h <px> icon.svg -o <name>.png`). Verify with
   `npm run build && npm run preview`.
+- **Written proposals.** Architecture and process decisions live in
+  `docs/decisions/` as numbered ADRs; new domain features start as a brief in
+  `docs/specs/`. Both directories include a template, an index, and a short
+  README explaining when to write one. Keep them short and update
+  `docs/openapi.yaml` alongside any API change.
 - **No domain logic yet.** Do not add vehicles, fill-ups, trips, auth, or
-  deployment infrastructure without a written proposal first (an issue or a
-  decision record). Endpoints added later may live under `/api/v1`; `/health`
-  stays top-level.
+  deployment infrastructure without a feature brief in `docs/specs/` (and an
+  ADR when the choice is hard to reverse). Endpoints added later may live
+  under `/api/v1`; `/health` stays top-level.
 
 ## Verification expectations
 
