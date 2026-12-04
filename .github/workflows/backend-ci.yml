@@ -1,0 +1,49 @@
+name: Backend CI
+
+# Path-filtered: this workflow runs only for backend changes, the shared
+# OpenAPI contract, or itself. Because path-filtered workflows report skipped
+# on unrelated pull requests, do not configure this as a required check until
+# an always-run aggregator job exists (see design D7).
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "docs/openapi.yaml"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "docs/openapi.yaml"
+      - ".github/workflows/backend-ci.yml"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Test
+        run: uv run pytest
+
+      - name: Validate OpenAPI contract
+        run: uvx openapi-spec-validator ../docs/openapi.yaml

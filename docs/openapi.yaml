@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: drive-IQ API
+  version: 0.1.0
+  description: |
+    Contract for the drive-IQ backend. This document is the authoritative,
+    hand-written description of the HTTP API. For the walking skeleton it
+    covers the health endpoint only.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Report service and database health
+      description: |
+        Performs a cheap database connectivity check and reports overall
+        service status. Read-only; safe to call frequently.
+      tags:
+        - health
+      responses:
+        "200":
+          description: Service and database are healthy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthOk"
+        "503":
+          description: Service is running but its database is not reachable.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthUnhealthy"
+components:
+  schemas:
+    HealthOk:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - database
+      properties:
+        status:
+          type: string
+          const: ok
+        database:
+          type: string
+          const: connected
+    HealthUnhealthy:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - database
+      properties:
+        status:
+          type: string
+          const: unhealthy
+        database:
+          type: string
+          const: disconnected

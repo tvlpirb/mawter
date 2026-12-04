@@ -1,0 +1,45 @@
+.app-shell {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+  text-align: center;
+}
+
+.app-shell h1 {
+  margin-bottom: 0.25rem;
+}
+
+.subtitle {
+  margin-top: 0;
+  color: var(--text);
+}
+
+.connectivity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.connectivity .dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.connectivity--checking {
+  color: var(--text);
+}
+
+.connectivity--connected {
+  color: #1a7f37;
+}
+
+.connectivity--disconnected {
+  color: #b42318;
+}

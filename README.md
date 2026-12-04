@@ -1,0 +1,168 @@
+# driveIQ
+
+Track fuel fill-ups, maintenance, and trips for one or more vehicles.
+
+This repository is currently a **walking skeleton**: an API with a health
+endpoint and a real migrated database, plus a web shell that visibly reports
+whether the API is reachable. No domain logic yet.
+
+## Repository layout
+
+```
+backend/            API, persistence, migrations, tests
+  app/              FastAPI app factory, settings, database engine, health route
+  migrations/       Alembic environment and baseline revision
+  tests/            pytest health, database, settings, and contract tests
+  alembic.ini
+  pyproject.toml
+frontend/           React + TypeScript web shell (Vite)
+  src/              App shell and health client
+  tests/            Vitest component and client tests
+  index.html
+  package.json
+  vite.config.ts
+scripts/
+  dev.sh            One-command local stack
+docs/
+  openapi.yaml      Hand-written OpenAPI 3.1 contract (source of truth)
+.github/workflows/  Path-filtered backend and frontend CI
+.env.example        Every supported environment variable
+CLAUDE.md           Agent-facing repo guide
+.gitignore          Ignored build, env, and local database files
+```
+
+## Prerequisites
+
+- Python 3.14 with [uv](https://docs.astral.sh/uv/)
+- Node.js 22 with npm
+- No root access or system services are required
+
+## Quick start
+
+```bash
+cp .env.example .env
+(cd backend && uv sync)
+(cd frontend && npm install)
+./scripts/dev.sh
+```
+
+`scripts/dev.sh` applies migrations, starts the API and Vite with prefixed
+logs, and stops both on Ctrl-C. Open http://localhost:5173 — the shell should
+show **Connected**. Stop the stack with Ctrl-C.
+
+## Backend
+
+All backend commands run from `backend/`.
+
+```bash
+cd backend
+
+# Install application and development dependencies (creates .venv and uv.lock)
+uv sync
+
+# Create the local SQLite directory, then apply migrations
+mkdir -p var
+uv run alembic upgrade head
+
+# Run the API alone
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# Tests (health, database, settings, CORS, contract conformance)
+uv run pytest
+
+# Lint and format check
+uv run ruff check .
+uv run ruff format --check .
+```
+
+The API connects to `DATABASE_URL` (default `sqlite:///var/dev.db`, i.e.
+`backend/var/dev.db`). Override it in the root `.env` or the environment.
+Migrations are explicit — the API never migrates itself.
+
+## Frontend
+
+All frontend commands run from `frontend/`.
+
+```bash
+cd frontend
+
+# Install dependencies (creates package-lock.json)
+npm install
+
+# Start the Vite dev server (http://localhost:5173 by default)
+npm run dev
+
+# Unit and component tests (Vitest + React Testing Library)
+npm test -- --run
+
+# Lint and type-check
+npm run lint
+npm run typecheck
+```
+
+The app requests `GET {VITE_API_BASE_URL}/health` on load and shows
+**Checking**, **Connected**, or **Disconnected**. It reads
+`VITE_API_BASE_URL` from the repository-root `.env`
+(`vite.config.ts` sets `envDir: ".."`), falling back to
+`http://localhost:8000` when unset. To build for production, run
+`npm run build`.
+
+## Local stack
+
+From a clean checkout with dependencies installed:
+
+```bash
+cp .env.example .env
+(cd backend && uv sync)
+(cd frontend && npm install)
+./scripts/dev.sh
+```
+
+The script:
+
+1. Loads the root `.env` (falling back to `.env.example` if it is absent).
+2. Creates `backend/var/` and runs `uv run alembic upgrade head`.
+3. Fails with a clear message if the API or frontend port is already in use.
+4. Starts uvicorn and Vite with `[api]` / `[web]` log prefixes.
+5. Traps `INT`/`TERM` and stops both processes, releasing their ports.
+
+Default URLs: API at http://localhost:8000/health, web at
+http://localhost:5173. Change `API_PORT` / `FRONTEND_PORT` in `.env` if those
+ports are taken (also update `VITE_API_BASE_URL` and `CORS_ORIGINS` to match).
+
+### Environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///var/dev.db` | SQLAlchemy URL (relative to `backend/`) |
+| `API_HOST` | `127.0.0.1` | API bind host |
+| `API_PORT` | `8000` | API bind port |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed browser origins |
+| `VITE_API_BASE_URL` | `http://localhost:8000` | API origin used by the web app |
+| `FRONTEND_PORT` | `5173` | Vite dev-server port |
+
+`.env` is git-ignored; `.env.example` is committed.
+
+## API contract
+
+The authoritative HTTP contract lives at [`docs/openapi.yaml`](docs/openapi.yaml).
+It is validated in CI and server responses are checked against it by the
+backend test suite.
+
+## CI
+
+Two GitHub Actions workflows, each path-filtered so unrelated changes skip it:
+
+| Workflow | Triggers on | Steps |
+| --- | --- | --- |
+| `backend-ci.yml` | `backend/**`, `docs/openapi.yaml`, itself | `uv sync --locked`, `ruff check`, `ruff format --check`, `pytest`, `openapi-spec-validator` |
+| `frontend-ci.yml` | `frontend/**`, itself | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test -- --run` |
+
+A backend-only change runs Backend CI and skips Frontend CI; a frontend-only
+change does the reverse; a change to the shared contract (`docs/openapi.yaml`)
+runs Backend CI. Workflow files are included in their own filters so a filter
+edit is exercised.
+
+Because path-filtered workflows report "skipped" on unrelated pull requests,
+do not configure them as required status checks until an always-run aggregator
+job is added (see `design.md` D7).
