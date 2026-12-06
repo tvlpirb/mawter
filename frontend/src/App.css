@@ -170,22 +170,27 @@
 }
 
 .home {
-  align-items: center;
-  padding-top: 2rem;
-  text-align: center;
+  align-items: stretch;
+  padding-top: 0.5rem;
+  text-align: left;
 }
 
 .home h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 6vw, 3.5rem);
-  letter-spacing: -0.03em;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
 }
 
 .home__header {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 0.25rem;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.home__header .connectivity {
+  margin-top: 0;
 }
 
 .subtitle {
@@ -210,6 +215,95 @@
 
 .home__card p {
   margin: 0;
+}
+
+.vehicle-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.vehicle-switcher__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vehicle-switcher__item--active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.home-section__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.home-section__header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.home-section__header a {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.recent-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.recent-row__date {
+  flex: none;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.recent-row__meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-row__economy {
+  flex: none;
+  color: var(--text-h);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .card,

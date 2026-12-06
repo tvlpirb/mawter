@@ -34,6 +34,9 @@ function stubFetch(vehicles: Vehicle[]) {
     if (url.includes('/health')) {
       return Promise.resolve(jsonResponse({ status: 'ok', database: 'connected' }))
     }
+    if (url.includes('/fill-ups')) {
+      return Promise.resolve(jsonResponse({ items: [] }))
+    }
     if (url.includes('/api/v1/vehicles')) {
       return Promise.resolve(jsonResponse({ items: vehicles }))
     }
@@ -65,35 +68,35 @@ afterEach(() => {
 })
 
 describe('HomePage', () => {
-  it('opens the fill-up form directly for a single vehicle', async () => {
+  it('shows an empty state when there are no vehicles', async () => {
+    stubFetch([])
+
+    renderHome()
+
+    expect(await screen.findByText('No vehicles yet')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Add vehicle' })).toBeInTheDocument()
+  })
+
+  it('opens the fill-up form for the single vehicle', async () => {
     stubFetch([makeVehicle('v1', 'Daily driver')])
 
     renderHome()
+    await screen.findByText('Daily driver')
+
     fireEvent.click(screen.getByRole('button', { name: 'Add fill-up' }))
 
     expect(await screen.findByText('Add fill-up form')).toBeInTheDocument()
   })
 
-  it('shows a vehicle picker when there are several vehicles', async () => {
+  it('shows a vehicle switcher when there are several vehicles', async () => {
     stubFetch([
       makeVehicle('v1', 'Daily driver'),
       makeVehicle('v2', 'Weekend'),
     ])
 
     renderHome()
-    fireEvent.click(screen.getByRole('button', { name: 'Add fill-up' }))
 
-    expect(await screen.findByText('Add fill-up for')).toBeInTheDocument()
-    expect(screen.getByText('Daily driver')).toBeInTheDocument()
-    expect(screen.getByText('Weekend')).toBeInTheDocument()
-  })
-
-  it('goes to add a vehicle when none exist', async () => {
-    stubFetch([])
-
-    renderHome()
-    fireEvent.click(screen.getByRole('button', { name: 'Add fill-up' }))
-
-    expect(await screen.findByText('Add vehicle')).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Daily driver' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Weekend' })).toBeInTheDocument()
   })
 })
