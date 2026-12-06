@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import {
-  archiveVehicle,
-  deleteVehicle,
-  getVehicle,
-  restoreVehicle,
-  type Vehicle,
-} from '../api/vehicles'
+  useArchiveVehicle,
+  useDeleteVehicle,
+  useRestoreVehicle,
+  useVehicle,
+} from '../api/queries'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FillUpList } from '../components/FillUpList'
 import { ErrorState, LoadingState } from '../components/PageState'
@@ -23,80 +22,21 @@ export function VehicleDetailPage() {
   const navigate = useNavigate()
   const { units } = useUnits()
 
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [error, setError] = useState('')
+  const vehicleQuery = useVehicle(vehicleId)
+  const vehicle = vehicleQuery.data ?? null
+
+  const archiveMutation = useArchiveVehicle(vehicleId ?? '')
+  const restoreMutation = useRestoreVehicle(vehicleId ?? '')
+  const deleteMutation = useDeleteVehicle(vehicleId ?? '')
+
   const [dialog, setDialog] = useState<Dialog>(null)
-  const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    if (!vehicleId) {
-      return
-    }
-
-    let active = true
-    getVehicle(vehicleId)
-      .then((data) => {
-        if (!active) {
-          return
-        }
-        setVehicle(data)
-        setStatus('ready')
-      })
-      .catch((loadError) => {
-        if (!active) {
-          return
-        }
-        setError(errorMessage(loadError))
-        setStatus('error')
-      })
-
-    return () => {
-      active = false
-    }
-  }, [vehicleId])
-
-  const run = async (action: () => Promise<Vehicle>) => {
-    setBusy(true)
-    setError('')
-    try {
-      setVehicle(await action())
-      setDialog(null)
-    } catch (actionError) {
-      setError(errorMessage(actionError))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const confirmArchive = () => {
-    if (!vehicle) {
-      return
-    }
-    void run(() => archiveVehicle(vehicle.id))
-  }
-
-  const restore = () => {
-    if (!vehicle) {
-      return
-    }
-    void run(() => restoreVehicle(vehicle.id))
-  }
-
-  const confirmDelete = async () => {
-    if (!vehicle) {
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      await deleteVehicle(vehicle.id)
-      navigate('/vehicles', { replace: true })
-    } catch (deleteError) {
-      setError(errorMessage(deleteError))
-      setBusy(false)
-    }
-  }
+  const busy =
+    archiveMutation.isPending ||
+    restoreMutation.isPending ||
+    deleteMutation.isPending
+  const actionError =
+    archiveMutation.error ?? restoreMutation.error ?? deleteMutation.error
 
   if (!vehicleId) {
     return (
@@ -109,19 +49,36 @@ export function VehicleDetailPage() {
     )
   }
 
-  if (status === 'loading') {
+  if (vehicleQuery.isPending) {
     return <LoadingState label="Loading vehicle…" />
   }
 
-  if (status === 'error' || !vehicle) {
+  if (vehicleQuery.isError || !vehicle) {
     return (
       <section className="page">
         <p className="breadcrumb">
           <Link to="/vehicles">← Vehicles</Link>
         </p>
-        <ErrorState message={error} />
+        <ErrorState
+          message={errorMessage(vehicleQuery.error)}
+          onRetry={() => void vehicleQuery.refetch()}
+        />
       </section>
     )
+  }
+
+  const confirmArchive = () => {
+    archiveMutation.mutate(undefined, { onSuccess: () => setDialog(null) })
+  }
+
+  const restore = () => {
+    restoreMutation.mutate(undefined, { onSuccess: () => setDialog(null) })
+  }
+
+  const confirmDelete = () => {
+    deleteMutation.mutate(undefined, {
+      onSuccess: () => navigate('/vehicles', { replace: true }),
+    })
   }
 
   return (
@@ -130,9 +87,9 @@ export function VehicleDetailPage() {
         <Link to="/vehicles">← Vehicles</Link>
       </p>
 
-      {error ? (
+      {actionError ? (
         <div className="alert" role="alert">
-          {error}
+          {errorMessage(actionError)}
         </div>
       ) : null}
 
@@ -146,7 +103,11 @@ export function VehicleDetailPage() {
           {vehicle.archived_at ? <span className="badge">Archived</span> : null}
         </div>
         <div className="detail-actions">
-          <Link className="button button--ghost" to={`/vehicles/${vehicle.id}/edit`}>
+          <Link
+            className="button button--ghost"
+            to={`/vehicles/${vehicle.id}/edit`}
+            viewTransition
+          >
             Edit
           </Link>
           {vehicle.archived_at ? (
@@ -222,7 +183,7 @@ export function VehicleDetailPage() {
         confirmLabel="Delete permanently"
         busy={busy}
         destructive
-        onConfirm={() => void confirmDelete()}
+        onConfirm={confirmDelete}
         onCancel={() => setDialog(null)}
       />
     </section>

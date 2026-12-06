@@ -9,6 +9,7 @@ import {
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { VehicleDetailPage } from '../src/pages/VehicleDetailPage'
+import { TestQueryProvider } from './test-utils'
 
 const activeVehicle = {
   id: 'abc',
@@ -38,12 +39,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderDetail() {
   return render(
-    <MemoryRouter initialEntries={['/vehicles/abc']}>
-      <Routes>
-        <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
-        <Route path="/vehicles" element={<div>Vehicle list</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/vehicles/abc']}>
+        <Routes>
+          <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+          <Route path="/vehicles" element={<div>Vehicle list</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 

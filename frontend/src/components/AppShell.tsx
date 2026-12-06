@@ -1,26 +1,77 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Home', end: true },
-  { to: '/vehicles', label: 'Vehicles', end: false },
-  { to: '/activity', label: 'Activity', end: false },
-  { to: '/settings', label: 'Settings', end: false },
-]
+import { HomePage } from '../pages/HomePage'
+import { VehiclesPage } from '../pages/VehiclesPage'
+import {
+  isTabRoot,
+  loadTabPaths,
+  rememberTabPath,
+  tabKeyFromPath,
+  TABS,
+  type TabKey,
+} from '../navigation'
 
-function navLinkClass({ isActive }: { isActive: boolean }) {
-  return `nav-link${isActive ? ' nav-link--active' : ''}`
-}
-
-function tabLinkClass({ isActive }: { isActive: boolean }) {
-  return `tabbar__link${isActive ? ' tabbar__link--active' : ''}`
-}
-
-/** Responsive app frame: left rail on desktop, bottom tabs on mobile. */
+/**
+ * Responsive app frame: left rail on desktop, bottom tabs on mobile.
+ *
+ * Each tab remembers the deepest route the user reached so switching away and
+ * back restores their place; tapping the active tab resets it to its root.
+ * The Home and Vehicles roots stay mounted (hidden when inactive) so their
+ * scroll and state survive, and tab switches use the View Transitions API.
+ */
 export function AppShell() {
+  const location = useLocation()
+  const activeKey = tabKeyFromPath(location.pathname)
+  const tabScroll = useRef<Partial<Record<TabKey, number>>>({})
+
+  const atHome = location.pathname === '/'
+  const atVehiclesRoot = location.pathname === '/vehicles'
+
+  // Remember each tab's current route so a later tap returns to the same level.
+  useEffect(() => {
+    rememberTabPath(location.pathname)
+  }, [location.pathname])
+
+  // Track the active tab's window scroll so it can be restored on return.
+  useEffect(() => {
+    const key = tabKeyFromPath(location.pathname)
+    if (!key) {
+      return
+    }
+    const onScroll = () => {
+      tabScroll.current[key] = window.scrollY
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [location.pathname])
+
+  // Restore scroll on navigation: tab roots resume their saved position,
+  // deeper screens start at the top.
+  useEffect(() => {
+    const key = tabKeyFromPath(location.pathname)
+    if (key && isTabRoot(location.pathname)) {
+      window.scrollTo(0, tabScroll.current[key] ?? 0)
+    } else {
+      window.scrollTo(0, 0)
+    }
+  }, [location.pathname])
+
+  const tabPaths = loadTabPaths()
+  const navItems = TABS.map((tab) => {
+    const active = tab.key === activeKey
+    return {
+      ...tab,
+      active,
+      target: active ? tab.root : (tabPaths[tab.key] ?? tab.root),
+      replace: active,
+    }
+  })
+
   return (
     <div className="shell">
       <aside className="rail">
-        <Link className="brand" to="/">
+        <Link className="brand" to="/" viewTransition>
           <span className="brand__mark" aria-hidden="true">
             <svg
               viewBox="0 0 24 24"
@@ -40,32 +91,42 @@ export function AppShell() {
           <span>driveIQ</span>
         </Link>
         <nav className="rail__nav" aria-label="Primary">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={navLinkClass}
+          {navItems.map((item) => (
+            <Link
+              key={item.key}
+              to={item.target}
+              replace={item.replace}
+              viewTransition
+              aria-current={item.active ? 'page' : undefined}
+              className={`nav-link${item.active ? ' nav-link--active' : ''}`}
             >
               {item.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
       </aside>
       <div className="shell__main">
         <main className="shell__content">
-          <Outlet />
+          <div className="tab-panel" hidden={!atHome}>
+            <HomePage />
+          </div>
+          <div className="tab-panel" hidden={!atVehiclesRoot}>
+            <VehiclesPage />
+          </div>
+          {atHome || atVehiclesRoot ? null : <Outlet />}
         </main>
         <nav className="tabbar" aria-label="Primary">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={tabLinkClass}
+          {navItems.map((item) => (
+            <Link
+              key={item.key}
+              to={item.target}
+              replace={item.replace}
+              viewTransition
+              aria-current={item.active ? 'page' : undefined}
+              className={`tabbar__link${item.active ? ' tabbar__link--active' : ''}`}
             >
               {item.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
       </div>

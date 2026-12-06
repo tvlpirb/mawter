@@ -1,0 +1,85 @@
+export type TabKey = 'home' | 'vehicles' | 'activity' | 'settings'
+
+export interface TabDef {
+  key: TabKey
+  root: string
+  label: string
+}
+
+export const TABS: readonly TabDef[] = [
+  { key: 'home', root: '/', label: 'Home' },
+  { key: 'vehicles', root: '/vehicles', label: 'Vehicles' },
+  { key: 'activity', root: '/activity', label: 'Activity' },
+  { key: 'settings', root: '/settings', label: 'Settings' },
+]
+
+/** The tab a pathname belongs to, or null for non-tab routes (e.g. 404). */
+export function tabKeyFromPath(pathname: string): TabKey | null {
+  if (pathname === '/') {
+    return 'home'
+  }
+  if (pathname.startsWith('/vehicles')) {
+    return 'vehicles'
+  }
+  if (pathname.startsWith('/activity')) {
+    return 'activity'
+  }
+  if (pathname.startsWith('/settings')) {
+    return 'settings'
+  }
+  return null
+}
+
+/** True when the pathname is a tab's root screen (not a deeper route). */
+export function isTabRoot(pathname: string): boolean {
+  return TABS.some((tab) => tab.root === pathname)
+}
+
+export function tabDef(key: TabKey): TabDef {
+  const def = TABS.find((tab) => tab.key === key)
+  if (!def) {
+    throw new Error(`Unknown tab key: ${key}`)
+  }
+  return def
+}
+
+const TAB_PATH_KEY = 'driveiq.tabPath'
+
+/** The last route reached on each tab, persisted for the browser tab session. */
+export function loadTabPaths(): Partial<Record<TabKey, string>> {
+  try {
+    const raw = sessionStorage.getItem(TAB_PATH_KEY)
+    if (!raw) {
+      return {}
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const result: Partial<Record<TabKey, string>> = {}
+    for (const tab of TABS) {
+      const value = parsed[tab.key]
+      if (typeof value === 'string') {
+        result[tab.key] = value
+      }
+    }
+    return result
+  } catch {
+    return {}
+  }
+}
+
+/** Record `pathname` as the current level of the tab it belongs to. */
+export function rememberTabPath(pathname: string): void {
+  const key = tabKeyFromPath(pathname)
+  if (!key) {
+    return
+  }
+  try {
+    const all = loadTabPaths()
+    if (all[key] === pathname) {
+      return
+    }
+    all[key] = pathname
+    sessionStorage.setItem(TAB_PATH_KEY, JSON.stringify(all))
+  } catch {
+    // Blocked storage should not break in-session navigation.
+  }
+}

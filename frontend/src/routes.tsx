@@ -1,0 +1,34 @@
+import { Route } from 'react-router-dom'
+
+import { AppShell } from './components/AppShell'
+import { ActivityPage } from './pages/ActivityPage'
+import { FillUpFormPage } from './pages/FillUpFormPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { VehicleDetailPage } from './pages/VehicleDetailPage'
+import { VehicleFormPage } from './pages/VehicleFormPage'
+
+/** Route tree, exported so tests can build an isolated memory router. */
+export const appRoutes = (
+  <Route element={<AppShell />}>
+    {/* Home and the Vehicles list are rendered by AppShell so they stay
+        mounted across tab switches; these routes only cover deeper screens. */}
+    <Route index />
+    <Route path="vehicles">
+      <Route path="new" element={<VehicleFormPage mode="create" />} />
+      <Route path=":vehicleId" element={<VehicleDetailPage />} />
+      <Route path=":vehicleId/edit" element={<VehicleFormPage mode="edit" />} />
+      <Route
+        path=":vehicleId/fill-ups/new"
+        element={<FillUpFormPage mode="create" />}
+      />
+      <Route
+        path=":vehicleId/fill-ups/:fillUpId/edit"
+        element={<FillUpFormPage mode="edit" />}
+      />
+    </Route>
+    <Route path="activity" element={<ActivityPage />} />
+    <Route path="settings" element={<SettingsPage />} />
+    <Route path="*" element={<NotFoundPage />} />
+  </Route>
+)

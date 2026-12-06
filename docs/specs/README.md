@@ -39,3 +39,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | --- | --- | --- |
 | [0001](0001-vehicle-management.md) | Shipped | Vehicle management |
 | [0002](0002-fill-up-logging.md) | Shipped | Fill-up logging |
+| [0003](0003-native-navigation.md) | Draft | Native-like navigation and back gestures |

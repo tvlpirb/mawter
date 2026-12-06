@@ -16,6 +16,7 @@
   margin: 0 auto;
   padding: 1rem 1rem 5.5rem;
   box-sizing: border-box;
+  view-transition-name: content;
 }
 
 .rail {
@@ -1634,5 +1635,36 @@
 
   .fab-menu {
     bottom: 6rem;
+  }
+}
+
+/* View Transitions: keep the tab rail/bar static and cross-fade only the
+   content column so navigation feels native without flickering the chrome. */
+::view-transition-old(content) {
+  animation: nav-out 160ms ease both;
+}
+
+::view-transition-new(content) {
+  animation: nav-in 200ms ease both;
+}
+
+@keyframes nav-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes nav-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(content),
+  ::view-transition-new(content) {
+    animation: none;
   }
 }

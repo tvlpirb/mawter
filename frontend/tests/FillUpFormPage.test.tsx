@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { FillUp } from '../src/api/fill-ups'
 import type { Vehicle } from '../src/api/vehicles'
 import { FillUpFormPage } from '../src/pages/FillUpFormPage'
+import { TestQueryProvider } from './test-utils'
 
 const vehicle: Vehicle = {
   id: 'v1',
@@ -46,15 +47,17 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderCreate() {
   return render(
-    <MemoryRouter initialEntries={['/vehicles/v1/fill-ups/new']}>
-      <Routes>
-        <Route
-          path="/vehicles/:vehicleId/fill-ups/new"
-          element={<FillUpFormPage mode="create" />}
-        />
-        <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/vehicles/v1/fill-ups/new']}>
+        <Routes>
+          <Route
+            path="/vehicles/:vehicleId/fill-ups/new"
+            element={<FillUpFormPage mode="create" />}
+          />
+          <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 

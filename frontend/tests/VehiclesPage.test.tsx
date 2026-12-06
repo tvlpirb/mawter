@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { VehiclesPage } from '../src/pages/VehiclesPage'
+import { TestQueryProvider } from './test-utils'
 
 const activeVehicle = {
   id: 'abc',
@@ -34,9 +35,11 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderPage() {
   return render(
-    <MemoryRouter>
-      <VehiclesPage />
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter>
+        <VehiclesPage />
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 
@@ -97,13 +100,15 @@ describe('VehiclesPage', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ items: [] })))
 
     render(
-      <MemoryRouter
-        initialEntries={[
-          { pathname: '/vehicles', state: { notice: 'Vehicle added.' } },
-        ]}
-      >
-        <VehiclesPage />
-      </MemoryRouter>,
+      <TestQueryProvider>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/vehicles', state: { notice: 'Vehicle added.' } },
+          ]}
+        >
+          <VehiclesPage />
+        </MemoryRouter>
+      </TestQueryProvider>,
     )
 
     expect(await screen.findByText('Vehicle added.')).toBeInTheDocument()

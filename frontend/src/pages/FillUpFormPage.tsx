@@ -8,10 +8,9 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
+import { useCreateFillUp, useUpdateFillUp } from '../api/queries'
 import {
-  createFillUp,
   listFillUps,
-  updateFillUp,
   type FillUp,
   type FillUpInput,
 } from '../api/fill-ups'
@@ -343,6 +342,9 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  const createMutation = useCreateFillUp(vehicleId ?? '')
+  const updateMutation = useUpdateFillUp(vehicleId ?? '', fillUpId ?? '')
+
   useEffect(() => {
     if (!vehicleId) {
       return
@@ -478,9 +480,9 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     try {
       const payload = toPayload(values, baseKm, units)
       if (isEdit && fillUpId) {
-        await updateFillUp(vehicleId, fillUpId, payload)
+        await updateMutation.mutateAsync(payload)
       } else {
-        await createFillUp(vehicleId, payload)
+        await createMutation.mutateAsync(payload)
       }
       navigate(`/vehicles/${vehicleId}`)
     } catch (submitError) {

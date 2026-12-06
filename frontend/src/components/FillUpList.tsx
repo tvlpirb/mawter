@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { deleteFillUp, listFillUps, type FillUp } from '../api/fill-ups'
+import { useDeleteFillUp, useFillUps } from '../api/queries'
+import type { FillUp } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorState, LoadingState } from './PageState'
@@ -33,6 +34,8 @@ import { useUnits } from '../units-context'
 
 const ECONOMY_UNITS: EconomyUnit[] = ['l_per_100km', 'km_per_l', 'mpg']
 
+const EMPTY_FILL_UPS: FillUp[] = []
+
 type Props = {
   vehicle: Vehicle
 }
@@ -41,40 +44,15 @@ export function FillUpList({ vehicle }: Props) {
   const { units } = useUnits()
   const { symbol } = useCurrency()
 
-  const [fillUps, setFillUps] = useState<FillUp[]>([])
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [error, setError] = useState('')
-  const [reloadKey, setReloadKey] = useState(0)
-
   const [economyUnit, setEconomyUnit] = useState<EconomyUnit>(() =>
     loadEconomyUnit(units),
   )
   const [menuId, setMenuId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<FillUp | null>(null)
-  const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    listFillUps(vehicle.id)
-      .then((data) => {
-        if (!active) {
-          return
-        }
-        setFillUps(data)
-        setStatus('ready')
-      })
-      .catch((loadError) => {
-        if (!active) {
-          return
-        }
-        setError(errorMessage(loadError))
-        setStatus('error')
-      })
-
-    return () => {
-      active = false
-    }
-  }, [vehicle.id, reloadKey])
+  const query = useFillUps(vehicle.id)
+  const fillUps = query.data ?? EMPTY_FILL_UPS
+  const deleteMutation = useDeleteFillUp(vehicle.id)
 
   const months = useMemo(() => buildFillUpLog(fillUps), [fillUps])
   const summary = useMemo(() => buildFillUpSummary(fillUps), [fillUps])
@@ -97,23 +75,16 @@ export function FillUpList({ vehicle }: Props) {
     saveEconomyUnit(unit)
   }
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!pendingDelete) {
       return
     }
-    setBusy(true)
-    setError('')
-    try {
-      await deleteFillUp(vehicle.id, pendingDelete.id)
-      setPendingDelete(null)
-      setStatus('loading')
-      setReloadKey((key) => key + 1)
-    } catch (deleteError) {
-      setError(errorMessage(deleteError))
-    } finally {
-      setBusy(false)
-    }
+    deleteMutation.mutate(pendingDelete.id, {
+      onSuccess: () => setPendingDelete(null),
+    })
   }
+
+  const ready = !query.isPending && !query.isError
 
   return (
     <div className="fillups">
@@ -137,6 +108,7 @@ export function FillUpList({ vehicle }: Props) {
             <Link
               className="button button--primary"
               to={`/vehicles/${vehicle.id}/fill-ups/new`}
+              viewTransition
             >
               Add fill-up
             </Link>
@@ -144,7 +116,13 @@ export function FillUpList({ vehicle }: Props) {
         </div>
       </div>
 
-      {status === 'ready' && fillUps.length > 0 ? (
+      {deleteMutation.error ? (
+        <div className="alert" role="alert">
+          {errorMessage(deleteMutation.error)}
+        </div>
+      ) : null}
+
+      {ready && fillUps.length > 0 ? (
         <div className="log-summary">
           <div className="log-summary__grid">
             <div className="log-summary__stat">
@@ -191,19 +169,16 @@ export function FillUpList({ vehicle }: Props) {
         </div>
       ) : null}
 
-      {status === 'loading' ? <LoadingState label="Loading fill-ups…" /> : null}
+      {query.isPending ? <LoadingState label="Loading fill-ups…" /> : null}
 
-      {status === 'error' ? (
+      {query.isError ? (
         <ErrorState
-          message={error}
-          onRetry={() => {
-            setStatus('loading')
-            setReloadKey((key) => key + 1)
-          }}
+          message={errorMessage(query.error)}
+          onRetry={() => void query.refetch()}
         />
       ) : null}
 
-      {status === 'ready' && fillUps.length === 0 ? (
+      {ready && fillUps.length === 0 ? (
         <div className="empty-state">
           <h3>No fill-ups yet</h3>
           <p>
@@ -376,9 +351,9 @@ export function FillUpList({ vehicle }: Props) {
         title="Delete this fill-up?"
         message="This entry will be removed. Its volume and odometer will no longer count toward economy."
         confirmLabel="Delete"
-        busy={busy}
+        busy={deleteMutation.isPending}
         destructive
-        onConfirm={() => void confirmDelete()}
+        onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
     </div>

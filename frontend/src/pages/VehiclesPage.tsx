@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { listVehicles, type Vehicle } from '../api/vehicles'
+import { useVehicles } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { formatDate } from '../dates'
@@ -13,45 +13,17 @@ export function VehiclesPage() {
   const location = useLocation()
   const notice = (location.state as { notice?: string } | null)?.notice
   const [filter, setFilter] = useState<Filter>('active')
-  const [vehicles, setVehicles] = useState<Vehicle[]>([])
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [error, setError] = useState('')
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    listVehicles(filter)
-      .then((data) => {
-        if (!active) {
-          return
-        }
-        setVehicles(data)
-        setStatus('ready')
-      })
-      .catch((loadError) => {
-        if (!active) {
-          return
-        }
-        setError(errorMessage(loadError))
-        setStatus('error')
-      })
-    return () => {
-      active = false
-    }
-  }, [filter, reloadKey])
+  const query = useVehicles(filter)
+  const vehicles = query.data ?? []
 
   const changeFilter = (next: Filter) => {
     if (next === filter) {
       return
     }
-    setStatus('loading')
     setFilter(next)
   }
 
-  const retry = () => {
-    setStatus('loading')
-    setReloadKey((key) => key + 1)
-  }
+  const ready = !query.isPending && !query.isError
 
   return (
     <section className="page">
@@ -60,7 +32,7 @@ export function VehiclesPage() {
           <p className="eyebrow">Garage</p>
           <h1>Vehicles</h1>
         </div>
-        <Link className="button button--primary" to="/vehicles/new">
+        <Link className="button button--primary" to="/vehicles/new" viewTransition>
           Add vehicle
         </Link>
       </header>
@@ -92,15 +64,18 @@ export function VehiclesPage() {
         </button>
       </div>
 
-      {status === 'loading' ? (
+      {query.isPending ? (
         <LoadingState label="Loading vehicles…" />
       ) : null}
 
-      {status === 'error' ? (
-        <ErrorState message={error} onRetry={retry} />
+      {query.isError ? (
+        <ErrorState
+          message={errorMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
       ) : null}
 
-      {status === 'ready' && vehicles.length === 0 ? (
+      {ready && vehicles.length === 0 ? (
         <div className="empty-state">
           <h2>{filter === 'active' ? 'No vehicles yet' : 'No archived vehicles'}</h2>
           <p>
@@ -109,18 +84,18 @@ export function VehiclesPage() {
               : 'Vehicles you archive will appear here.'}
           </p>
           {filter === 'active' ? (
-            <Link className="button button--primary" to="/vehicles/new">
+            <Link className="button button--primary" to="/vehicles/new" viewTransition>
               Add your first vehicle
             </Link>
           ) : null}
         </div>
       ) : null}
 
-      {status === 'ready' && vehicles.length > 0 ? (
+      {ready && vehicles.length > 0 ? (
         <ul className="vehicle-list">
           {vehicles.map((vehicle) => (
             <li key={vehicle.id}>
-              <Link className="vehicle-row" to={`/vehicles/${vehicle.id}`}>
+              <Link className="vehicle-row" to={`/vehicles/${vehicle.id}`} viewTransition>
                 <VehicleAvatar vehicle={vehicle} />
                 <span className="vehicle-row__text">
                   <span className="vehicle-row__name">{vehicle.name}</span>

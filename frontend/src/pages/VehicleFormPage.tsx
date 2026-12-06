@@ -2,10 +2,9 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
+import { useCreateVehicle, useUpdateVehicle } from '../api/queries'
 import {
-  createVehicle,
   getVehicle,
-  updateVehicle,
   type Vehicle,
   type VehicleInput,
   type VehicleUpdate,
@@ -197,6 +196,9 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
   const { units } = useUnits()
 
+  const createMutation = useCreateVehicle()
+  const updateMutation = useUpdateVehicle(vehicleId ?? '')
+
   const [values, setValues] = useState<FormValues>(EMPTY)
   const [initial, setInitial] = useState<VehicleInput | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
@@ -269,11 +271,11 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         }
         const changes = initial ? diffPayload(initial, payload) : payload
         if (Object.keys(changes).length > 0) {
-          await updateVehicle(vehicleId, changes)
+          await updateMutation.mutateAsync(changes)
         }
         navigate(`/vehicles/${vehicleId}`)
       } else {
-        await createVehicle(payload)
+        await createMutation.mutateAsync(payload)
         navigate('/vehicles', { state: { notice: 'Vehicle added.' } })
       }
     } catch (error) {

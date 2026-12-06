@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { listFillUps, type FillUp } from '../api/fill-ups'
-import { listVehicles, type Vehicle } from '../api/vehicles'
+import { useFillUps, useVehicles } from '../api/queries'
+import type { FillUp } from '../api/fill-ups'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { VehicleAvatar } from '../components/VehicleAvatar'
@@ -16,6 +16,8 @@ import { formatCostPerDistance, formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
 const ACTIVE_VEHICLE_KEY = 'driveiq.activeVehicle'
+
+const EMPTY_FILL_UPS: FillUp[] = []
 
 function loadActiveVehicleId(): string | null {
   try {
@@ -39,81 +41,43 @@ export function HomePage() {
   const { symbol } = useCurrency()
   const [economyUnit] = useState<EconomyUnit>(() => loadEconomyUnit(units))
 
-  const [vehicles, setVehicles] = useState<Vehicle[]>([])
+  const vehiclesQuery = useVehicles('active')
+  const vehicles = vehiclesQuery.data ?? []
+
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [fillUps, setFillUps] = useState<FillUp[]>([])
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [error, setError] = useState('')
-  const [reloadKey, setReloadKey] = useState(0)
+  const savedId = loadActiveVehicleId()
+  const effectiveSelectedId =
+    selectedId && vehicles.some((vehicle) => vehicle.id === selectedId)
+      ? selectedId
+      : savedId && vehicles.some((vehicle) => vehicle.id === savedId)
+        ? savedId
+        : (vehicles[0]?.id ?? null)
 
-  useEffect(() => {
-    let active = true
-    listVehicles('active')
-      .then((data) => {
-        if (!active) {
-          return
-        }
-        setVehicles(data)
-        const saved = loadActiveVehicleId()
-        setSelectedId(
-          data.find((vehicle) => vehicle.id === saved)?.id ?? data[0]?.id ?? null,
-        )
-        if (data.length === 0) {
-          setStatus('ready')
-        }
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(errorMessage(loadError))
-          setStatus('error')
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  const fillUpsQuery = useFillUps(effectiveSelectedId ?? undefined)
+  const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
 
-  useEffect(() => {
-    if (!selectedId) {
-      return
-    }
-    let active = true
-    listFillUps(selectedId)
-      .then((data) => {
-        if (active) {
-          setFillUps(data)
-          setStatus('ready')
-        }
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(errorMessage(loadError))
-          setStatus('error')
-        }
-      })
-    return () => {
-      active = false
-    }
-  }, [selectedId, reloadKey])
-
-  const selectedVehicle = vehicles.find((vehicle) => vehicle.id === selectedId) ?? null
+  const selectedVehicle =
+    vehicles.find((vehicle) => vehicle.id === effectiveSelectedId) ?? null
   const summary = useMemo(() => buildFillUpSummary(fillUps), [fillUps])
   const recent = useMemo(
     () => buildFillUpLog(fillUps).flatMap((month) => month.entries).slice(0, 3),
     [fillUps],
   )
 
+  const loading =
+    vehiclesQuery.isPending || (fillUpsQuery.isPending && Boolean(effectiveSelectedId))
+  const loadError = vehiclesQuery.error ?? fillUpsQuery.error
+
   const selectVehicle = (id: string) => {
     setSelectedId(id)
-    setStatus('loading')
     saveActiveVehicleId(id)
   }
 
   const addFillUp = () => {
-    if (selectedId) {
-      navigate(`/vehicles/${selectedId}/fill-ups/new`)
+    if (effectiveSelectedId) {
+      navigate(`/vehicles/${effectiveSelectedId}/fill-ups/new`, { viewTransition: true })
     } else {
-      navigate('/vehicles/new')
+      navigate('/vehicles/new', { viewTransition: true })
     }
   }
 
@@ -131,9 +95,9 @@ export function HomePage() {
               key={vehicle.id}
               type="button"
               role="tab"
-              aria-selected={vehicle.id === selectedId}
+              aria-selected={vehicle.id === effectiveSelectedId}
               className={`vehicle-switcher__item${
-                vehicle.id === selectedId ? ' vehicle-switcher__item--active' : ''
+                vehicle.id === effectiveSelectedId ? ' vehicle-switcher__item--active' : ''
               }`}
               onClick={() => selectVehicle(vehicle.id)}
             >
@@ -144,29 +108,29 @@ export function HomePage() {
         </div>
       ) : null}
 
-      {status === 'loading' ? <LoadingState label="Loading…" /> : null}
+      {loading ? <LoadingState label="Loading…" /> : null}
 
-      {status === 'error' ? (
+      {!loading && loadError ? (
         <ErrorState
-          message={error}
+          message={errorMessage(loadError)}
           onRetry={() => {
-            setStatus('loading')
-            setReloadKey((key) => key + 1)
+            void vehiclesQuery.refetch()
+            void fillUpsQuery.refetch()
           }}
         />
       ) : null}
 
-      {status === 'ready' && vehicles.length === 0 ? (
+      {!loading && !loadError && vehicles.length === 0 ? (
         <div className="empty-state">
           <h3>No vehicles yet</h3>
           <p>Add your first vehicle to start logging.</p>
-          <Link className="button button--primary" to="/vehicles/new">
+          <Link className="button button--primary" to="/vehicles/new" viewTransition>
             Add vehicle
           </Link>
         </div>
       ) : null}
 
-      {status === 'ready' && selectedVehicle ? (
+      {!loading && !loadError && selectedVehicle ? (
         <>
           {fillUps.length > 0 ? (
             <div className="log-summary">
@@ -224,7 +188,9 @@ export function HomePage() {
             <section className="home-section">
               <header className="home-section__header">
                 <h2>Recent</h2>
-                <Link to={`/vehicles/${selectedId}`}>View all</Link>
+                <Link to={`/vehicles/${effectiveSelectedId}`} viewTransition>
+                  View all
+                </Link>
               </header>
               <ul className="recent-list">
                 {recent.map(({ fillUp, economyKmPerL }) => (

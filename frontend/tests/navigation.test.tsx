@@ -1,0 +1,174 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  RouterProvider,
+} from 'react-router-dom'
+
+import { appRoutes } from '../src/routes'
+import { CurrencyProvider } from '../src/CurrencyProvider'
+import { UnitsProvider } from '../src/UnitsProvider'
+import { TestQueryProvider } from './test-utils'
+import type { Vehicle } from '../src/api/vehicles'
+
+const VEHICLE: Vehicle = {
+  id: '11111111-1111-1111-1111-111111111111',
+  name: 'Civic',
+  make: 'Honda',
+  model: 'Civic',
+  year: 2021,
+  license_plate: null,
+  starting_odometer_km: 1000,
+  notes: null,
+  archived_at: null,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function stubApi(): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/health')) {
+        return jsonResponse({ status: 'ok', database: 'connected' })
+      }
+      if (url.includes('/fill-ups')) {
+        return jsonResponse({ items: [] })
+      }
+      if (url.endsWith(`/api/v1/vehicles/${VEHICLE.id}`)) {
+        return jsonResponse(VEHICLE)
+      }
+      if (url.includes('/api/v1/vehicles?')) {
+        return jsonResponse({ items: [VEHICLE] })
+      }
+      return jsonResponse({ items: [] })
+    }),
+  )
+}
+
+function renderApp(initialEntry = '/') {
+  const router = createMemoryRouter(createRoutesFromElements(appRoutes), {
+    initialEntries: [initialEntry],
+  })
+  render(
+    <TestQueryProvider>
+      <CurrencyProvider>
+        <UnitsProvider>
+          <RouterProvider router={router} />
+        </UnitsProvider>
+      </CurrencyProvider>
+    </TestQueryProvider>,
+  )
+  return router
+}
+
+function tabLink(label: string): HTMLElement {
+  // The rail and bottom tab bar each render one link per tab.
+  return screen.getAllByRole('link', { name: label })[0]!
+}
+
+beforeEach(() => {
+  sessionStorage.clear()
+  stubApi()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('persistent tab navigation', () => {
+  it('switches tabs and marks the active tab', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+
+    expect(screen.getAllByRole('link', { name: 'Vehicles' })[0]).toHaveClass(
+      'nav-link--active',
+    )
+  })
+
+  it('returns to the deepest level reached on a tab, then re-tap resets it', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+
+    // Go one level deep: the vehicle detail screen.
+    fireEvent.click(await screen.findByRole('link', { name: /Civic/ }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+
+    // Leave for Settings, then return to Vehicles.
+    fireEvent.click(tabLink('Settings'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+
+    // Tapping the active tab again resets it to the root.
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+  })
+
+  it('keeps the Home screen mounted while another tab is active', async () => {
+    renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(screen.getByText('Garage')).toBeInTheDocument())
+
+    // Home content stays in the document, hidden rather than unmounted.
+    expect(
+      screen.getByRole('heading', { name: 'drive-IQ', hidden: true }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not refetch a tab when returning to it', async () => {
+    const fetchMock = vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/health')) {
+        return jsonResponse({ status: 'ok', database: 'connected' })
+      }
+      if (url.includes('/fill-ups')) {
+        return jsonResponse({ items: [] })
+      }
+      if (url.includes('/api/v1/vehicles?')) {
+        return jsonResponse({ items: [VEHICLE] })
+      }
+      if (url.endsWith(`/api/v1/vehicles/${VEHICLE.id}`)) {
+        return jsonResponse(VEHICLE)
+      }
+      return jsonResponse({ items: [] })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+    await screen.findByRole('link', { name: /Civic/ })
+
+    fireEvent.click(tabLink('Settings'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+
+    const listCalls = fetchMock.mock.calls.filter((call) =>
+      String(call[0]).includes('/api/v1/vehicles?'),
+    )
+    expect(listCalls).toHaveLength(1)
+  })
+})

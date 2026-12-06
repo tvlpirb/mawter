@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import type { Vehicle } from '../src/api/vehicles'
 import { HomePage } from '../src/pages/HomePage'
+import { TestQueryProvider } from './test-utils'
 
 function makeVehicle(id: string, name: string): Vehicle {
   return {
@@ -48,16 +49,18 @@ function stubFetch(vehicles: Vehicle[]) {
 
 function renderHome() {
   return render(
-    <MemoryRouter initialEntries={['/']}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route
-          path="/vehicles/:vehicleId/fill-ups/new"
-          element={<div>Add fill-up form</div>}
-        />
-        <Route path="/vehicles/new" element={<div>Add vehicle</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route
+            path="/vehicles/:vehicleId/fill-ups/new"
+            element={<div>Add fill-up form</div>}
+          />
+          <Route path="/vehicles/new" element={<div>Add vehicle</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 

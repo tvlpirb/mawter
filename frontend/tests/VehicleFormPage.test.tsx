@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { VehicleFormPage } from '../src/pages/VehicleFormPage'
+import { TestQueryProvider } from './test-utils'
 
 const vehicle = {
   id: 'abc',
@@ -27,27 +28,31 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderCreate() {
   return render(
-    <MemoryRouter initialEntries={['/vehicles/new']}>
-      <Routes>
-        <Route path="/vehicles/new" element={<VehicleFormPage mode="create" />} />
-        <Route path="/vehicles" element={<div>Vehicle list</div>} />
-        <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/vehicles/new']}>
+        <Routes>
+          <Route path="/vehicles/new" element={<VehicleFormPage mode="create" />} />
+          <Route path="/vehicles" element={<div>Vehicle list</div>} />
+          <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 
 function renderEdit() {
   return render(
-    <MemoryRouter initialEntries={['/vehicles/abc/edit']}>
-      <Routes>
-        <Route
-          path="/vehicles/:vehicleId/edit"
-          element={<VehicleFormPage mode="edit" />}
-        />
-        <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/vehicles/abc/edit']}>
+        <Routes>
+          <Route
+            path="/vehicles/:vehicleId/edit"
+            element={<VehicleFormPage mode="edit" />}
+          />
+          <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 

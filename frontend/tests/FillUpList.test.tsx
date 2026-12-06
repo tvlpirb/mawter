@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -11,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { FillUp } from '../src/api/fill-ups'
 import type { Vehicle } from '../src/api/vehicles'
 import { FillUpList } from '../src/components/FillUpList'
+import { TestQueryProvider } from './test-utils'
 import { formatMonthYear } from '../src/dates'
 import { economyUnitLabel, formatEconomyValue } from '../src/economy'
 
@@ -54,9 +56,11 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderList() {
   return render(
-    <MemoryRouter>
-      <FillUpList vehicle={vehicle} />
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter>
+        <FillUpList vehicle={vehicle} />
+      </MemoryRouter>
+    </TestQueryProvider>,
   )
 }
 
@@ -136,9 +140,11 @@ describe('FillUpList', () => {
     expect(within(dialog).getByText(/no longer count toward economy/i)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/api/v1/vehicles/v1/fill-ups/f1'),
-      expect.objectContaining({ method: 'DELETE' }),
-    )
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/fill-ups/f1'),
+        expect.objectContaining({ method: 'DELETE' }),
+      )
+    })
   })
 })

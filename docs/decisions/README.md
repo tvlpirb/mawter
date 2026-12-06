@@ -44,3 +44,5 @@ record over a long discussion.
 | [0006](0006-canonical-metric-storage.md) | Accepted | Canonical metric measurement storage |
 | [0007](0007-client-side-routing.md) | Accepted | Client-side routing with React Router |
 | [0008](0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
+| [0009](0009-persistent-tab-navigation.md) | Accepted | Persistent tab navigation |
+| [0010](0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
