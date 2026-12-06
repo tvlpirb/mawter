@@ -14,7 +14,54 @@ export type FillUpMonth = {
   totalDistanceKm: number
   totalVolumeL: number
   totalCost: number
+  averageEconomyKmPerL: number | null
   entries: FillUpLogEntry[]
+}
+
+export type FillUpSummary = {
+  currentOdometerKm: number | null
+  totalDistanceKm: number
+  totalVolumeL: number
+  totalCost: number
+  averageEconomyKmPerL: number | null
+  lastFilledAt: string | null
+}
+
+export type EconomySignal = 'good' | 'bad' | 'neutral'
+
+/** Distance-weighted average economy in km/l, or null when there is none. */
+export function averageEconomyKmPerL(entries: FillUpLogEntry[]): number | null {
+  let weighted = 0
+  let distance = 0
+  for (const entry of entries) {
+    if (
+      entry.economyKmPerL !== null &&
+      entry.distanceKm !== null &&
+      entry.distanceKm > 0
+    ) {
+      weighted += entry.economyKmPerL * entry.distanceKm
+      distance += entry.distanceKm
+    }
+  }
+  return distance > 0 ? weighted / distance : null
+}
+
+/** Compare one fill's economy to the average (higher km/l is better). */
+export function economySignal(
+  economyKmPerL: number,
+  averageKmPerL: number | null,
+): EconomySignal {
+  if (averageKmPerL === null || averageKmPerL <= 0) {
+    return 'neutral'
+  }
+  const ratio = (economyKmPerL - averageKmPerL) / averageKmPerL
+  if (ratio > 0.02) {
+    return 'good'
+  }
+  if (ratio < -0.02) {
+    return 'bad'
+  }
+  return 'neutral'
 }
 
 /**
@@ -73,6 +120,28 @@ export function buildFillUpLog(fillUps: FillUp[]): FillUpMonth[] {
           sum + entry.fillUp.volume_l * entry.fillUp.price_per_liter,
         0,
       ),
+      averageEconomyKmPerL: averageEconomyKmPerL(list),
       entries: [...list].reverse(),
     }))
+}
+
+/** Whole-vehicle totals and averages for the summary header. */
+export function buildFillUpSummary(fillUps: FillUp[]): FillUpSummary {
+  const months = buildFillUpLog(fillUps)
+  const entries = months.flatMap((month) => month.entries)
+  const newest = entries[0] ?? null
+  return {
+    currentOdometerKm: newest?.fillUp.odometer_km ?? null,
+    totalDistanceKm: months.reduce(
+      (sum: number, month) => sum + month.totalDistanceKm,
+      0,
+    ),
+    totalVolumeL: months.reduce(
+      (sum: number, month) => sum + month.totalVolumeL,
+      0,
+    ),
+    totalCost: months.reduce((sum: number, month) => sum + month.totalCost, 0),
+    averageEconomyKmPerL: averageEconomyKmPerL(entries),
+    lastFilledAt: newest?.fillUp.filled_at ?? null,
+  }
 }

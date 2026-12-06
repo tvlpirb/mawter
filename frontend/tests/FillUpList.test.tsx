@@ -12,7 +12,7 @@ import type { FillUp } from '../src/api/fill-ups'
 import type { Vehicle } from '../src/api/vehicles'
 import { FillUpList } from '../src/components/FillUpList'
 import { formatMonthYear } from '../src/dates'
-import { formatEconomyValue } from '../src/economy'
+import { economyUnitLabel, formatEconomyValue } from '../src/economy'
 
 const vehicle: Vehicle = {
   id: 'v1',
@@ -95,7 +95,9 @@ describe('FillUpList', () => {
 
     expect(await screen.findByText(formatMonthYear('2026-12-01'))).toBeInTheDocument()
     expect(
-      screen.getByText(formatEconomyValue(5, 'l_per_100km')),
+      screen.getByText(
+        `${economyUnitLabel('l_per_100km')}: ${formatEconomyValue(5, 'l_per_100km')}`,
+      ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'l/100km' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'km/l' })).toBeInTheDocument()

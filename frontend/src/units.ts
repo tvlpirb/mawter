@@ -127,3 +127,14 @@ export function convertPricePerUnitToLiter(
 ): number {
   return units === 'metric' ? pricePerUnit : pricePerUnit / LITERS_PER_GALLON
 }
+
+/** Format cost per distance, e.g. "﷼0.126/km" or "﷼0.126/mi". */
+export function formatCostPerDistance(
+  cost: number,
+  distanceKm: number,
+  units: UnitSystem,
+  symbol: string,
+): string {
+  const perDisplay = cost / convertKilometersToDisplay(distanceKm, units)
+  return `${symbol}${perDisplay.toFixed(3)}/${odometerUnitLabel(units)}`
+}

@@ -7,23 +7,26 @@ import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorState, LoadingState } from './PageState'
 import { formatDateShort } from '../dates'
-import { formatMoney } from '../currency'
+import { formatMoney, formatPricePerUnit } from '../currency'
 import { useCurrency } from '../currency-context'
 import {
   economyUnitLabel,
+  formatEconomy,
   formatEconomyValue,
   loadEconomyUnit,
   saveEconomyUnit,
   type EconomyUnit,
 } from '../economy'
-import { buildFillUpLog } from '../fillup-log'
 import {
-  convertKilometersToDisplay,
-  convertLitersToDisplay,
-  formatNumber,
+  buildFillUpLog,
+  buildFillUpSummary,
+  economySignal,
+} from '../fillup-log'
+import {
+  convertPricePerLiterToDisplay,
+  formatCostPerDistance,
   formatOdometer,
   formatVolume,
-  odometerUnitLabel,
   volumeUnitLabel,
 } from '../units'
 import { useUnits } from '../units-context'
@@ -74,6 +77,20 @@ export function FillUpList({ vehicle }: Props) {
   }, [vehicle.id, reloadKey])
 
   const months = useMemo(() => buildFillUpLog(fillUps), [fillUps])
+  const summary = useMemo(() => buildFillUpSummary(fillUps), [fillUps])
+
+  const bestWorst = useMemo(() => {
+    const values = months
+      .flatMap((month) => month.entries)
+      .map((entry) => entry.economyKmPerL)
+      .filter((value): value is number => value !== null)
+    if (values.length < 2) {
+      return { best: null, worst: null }
+    }
+    const best = Math.max(...values)
+    const worst = Math.min(...values)
+    return best > worst ? { best, worst } : { best: null, worst: null }
+  }, [months])
 
   const selectEconomyUnit = (unit: EconomyUnit) => {
     setEconomyUnit(unit)
@@ -127,6 +144,53 @@ export function FillUpList({ vehicle }: Props) {
         </div>
       </div>
 
+      {status === 'ready' && fillUps.length > 0 ? (
+        <div className="log-summary">
+          <div className="log-summary__grid">
+            <div className="log-summary__stat">
+              <span className="log-summary__label">Odometer</span>
+              <span className="log-summary__value">
+                {formatOdometer(
+                  summary.currentOdometerKm ?? vehicle.starting_odometer_km,
+                  units,
+                )}
+              </span>
+            </div>
+            <div className="log-summary__stat">
+              <span className="log-summary__label">Distance</span>
+              <span className="log-summary__value">
+                {formatOdometer(summary.totalDistanceKm, units)}
+              </span>
+            </div>
+            <div className="log-summary__stat">
+              <span className="log-summary__label">Spent</span>
+              <span className="log-summary__value">
+                {formatMoney(summary.totalCost, symbol)}
+              </span>
+            </div>
+            <div className="log-summary__stat">
+              <span className="log-summary__label">Avg economy</span>
+              <span className="log-summary__value">
+                {formatEconomy(summary.averageEconomyKmPerL, economyUnit)}
+              </span>
+            </div>
+          </div>
+          {summary.lastFilledAt ? (
+            <div className="log-summary__footer">
+              Last fill {formatDateShort(summary.lastFilledAt)}
+              {summary.totalDistanceKm > 0
+                ? ` · ${formatCostPerDistance(
+                    summary.totalCost,
+                    summary.totalDistanceKm,
+                    units,
+                    symbol,
+                  )}`
+                : ''}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {status === 'loading' ? <LoadingState label="Loading fill-ups…" /> : null}
 
       {status === 'error' ? (
@@ -150,18 +214,6 @@ export function FillUpList({ vehicle }: Props) {
         </div>
       ) : null}
 
-      {status === 'ready' && fillUps.length > 0 ? (
-        <div className="log-columns" aria-hidden="true">
-          <span>Date</span>
-          <span>Odo {odometerUnitLabel(units)}</span>
-          <span>Dist {odometerUnitLabel(units)}</span>
-          <span>Vol {volumeUnitLabel(units)}</span>
-          <span>Cost</span>
-          <span>{economyUnitLabel(economyUnit)}</span>
-          <span />
-        </div>
-      ) : null}
-
       {months.map((month) => (
         <section className="log-month" key={month.key}>
           <header className="log-month__header">
@@ -172,89 +224,149 @@ export function FillUpList({ vehicle }: Props) {
                 : ''}
               {formatVolume(month.totalVolumeL, units)} ·{' '}
               {formatMoney(month.totalCost, symbol)}
+              {month.averageEconomyKmPerL !== null
+                ? ` · ${formatEconomy(month.averageEconomyKmPerL, economyUnit)}`
+                : ''}
             </span>
           </header>
 
           <ul className="log-list">
-            {month.entries.map(({ fillUp, distanceKm, economyKmPerL }) => (
-              <li className="log-row" key={fillUp.id}>
-                <span className="log-cell log-cell--date">
-                  {formatDateShort(fillUp.filled_at)}
-                  {fillUp.is_partial ? (
-                    <span className="log-partial" title="Partial fill">
-                      P
-                    </span>
-                  ) : null}
-                </span>
-                <span className="log-cell">
-                  {formatNumber(
-                    convertKilometersToDisplay(fillUp.odometer_km, units),
-                  )}
-                </span>
-                <span className="log-cell log-cell--muted">
-                  {distanceKm === null
-                    ? '—'
-                    : `+${formatNumber(convertKilometersToDisplay(distanceKm, units))}`}
-                </span>
-                <span className="log-cell log-cell--muted">
-                  {formatNumber(convertLitersToDisplay(fillUp.volume_l, units), 2)}
-                </span>
-                <span className="log-cell log-cell--muted">
-                  {formatMoney(fillUp.volume_l * fillUp.price_per_liter, symbol)}
-                </span>
-                <span className="log-cell log-cell--economy">
-                  {economyKmPerL === null
-                    ? '—'
-                    : formatEconomyValue(economyKmPerL, economyUnit)}
-                </span>
+            {month.entries.map(({ fillUp, distanceKm, economyKmPerL }) => {
+              const total = fillUp.volume_l * fillUp.price_per_liter
+              const pricePerUnit = convertPricePerLiterToDisplay(
+                fillUp.price_per_liter,
+                units,
+              )
+              const signal =
+                economyKmPerL === null
+                  ? 'neutral'
+                  : economySignal(economyKmPerL, summary.averageEconomyKmPerL)
+              const isBest =
+                economyKmPerL !== null && economyKmPerL === bestWorst.best
+              const isWorst =
+                economyKmPerL !== null && economyKmPerL === bestWorst.worst
 
-                <div className="log-menu">
-                  <button
-                    type="button"
-                    className="log-menu__toggle"
-                    aria-label={`Actions for ${fillUp.filled_at}`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuId === fillUp.id}
-                    onClick={() =>
-                      setMenuId(menuId === fillUp.id ? null : fillUp.id)
-                    }
-                  >
-                    ⋯
-                  </button>
-                  {menuId === fillUp.id ? (
-                    <>
+              return (
+                <li className="log-card" key={fillUp.id}>
+                  <div className="log-card__head">
+                    <span className="log-card__date">
+                      {formatDateShort(fillUp.filled_at)}
+                      {fillUp.is_partial ? (
+                        <span className="log-partial" title="Partial fill">
+                          P
+                        </span>
+                      ) : null}
+                      {isBest ? (
+                        <span className="log-badge log-badge--best">Best</span>
+                      ) : null}
+                      {isWorst ? (
+                        <span className="log-badge log-badge--worst">
+                          Worst
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="log-card__odometer">
+                      {formatOdometer(fillUp.odometer_km, units)}
+                    </span>
+
+                    <div className="log-menu">
                       <button
                         type="button"
-                        className="menu-backdrop"
-                        aria-label="Close actions"
-                        onClick={() => setMenuId(null)}
-                      />
-                      <div className="fillup-menu" role="menu">
-                        <Link
-                          className="fillup-menu__item"
-                          role="menuitem"
-                          to={`/vehicles/${vehicle.id}/fill-ups/${fillUp.id}/edit`}
-                          onClick={() => setMenuId(null)}
-                        >
-                          Edit
-                        </Link>
-                        <button
-                          type="button"
-                          className="fillup-menu__item"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuId(null)
-                            setPendingDelete(fillUp)
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </>
+                        className="log-menu__toggle"
+                        aria-label={`Actions for ${fillUp.filled_at}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuId === fillUp.id}
+                        onClick={() =>
+                          setMenuId(menuId === fillUp.id ? null : fillUp.id)
+                        }
+                      >
+                        ⋯
+                      </button>
+                      {menuId === fillUp.id ? (
+                        <>
+                          <button
+                            type="button"
+                            className="menu-backdrop"
+                            aria-label="Close actions"
+                            onClick={() => setMenuId(null)}
+                          />
+                          <div className="fillup-menu" role="menu">
+                            <Link
+                              className="fillup-menu__item"
+                              role="menuitem"
+                              to={`/vehicles/${vehicle.id}/fill-ups/${fillUp.id}/edit`}
+                              onClick={() => setMenuId(null)}
+                            >
+                              Edit
+                            </Link>
+                            <button
+                              type="button"
+                              className="fillup-menu__item"
+                              role="menuitem"
+                              onClick={() => {
+                                setMenuId(null)
+                                setPendingDelete(fillUp)
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="log-card__grid">
+                    <span className="log-card__cost">
+                      {formatMoney(total, symbol)}
+                    </span>
+                    <span className="log-card__cell log-card__cell--right">
+                      {distanceKm === null
+                        ? '—'
+                        : `+${formatOdometer(distanceKm, units)}`}
+                    </span>
+
+                    <span className="log-card__cell">
+                      {formatVolume(fillUp.volume_l, units)}
+                    </span>
+                    <span className="log-card__cell log-card__cell--right">
+                      {`${formatPricePerUnit(pricePerUnit, symbol)}/${volumeUnitLabel(units)}`}
+                    </span>
+
+                    <span
+                      className={`log-card__cell log-card__cell--economy log-card__economy--${signal}`}
+                    >
+                      {economyKmPerL === null
+                        ? '—'
+                        : `${economyUnitLabel(economyUnit)}: ${formatEconomyValue(
+                            economyKmPerL,
+                            economyUnit,
+                          )}${
+                            signal === 'good'
+                              ? ' ▲'
+                              : signal === 'bad'
+                                ? ' ▼'
+                                : ''
+                          }`}
+                    </span>
+                    <span className="log-card__cell log-card__cell--right">
+                      {distanceKm === null
+                        ? '—'
+                        : formatCostPerDistance(
+                            total,
+                            distanceKm,
+                            units,
+                            symbol,
+                          )}
+                    </span>
+                  </div>
+
+                  {fillUp.station ? (
+                    <div className="log-card__station">{fillUp.station}</div>
                   ) : null}
-                </div>
-              </li>
-            ))}
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}
