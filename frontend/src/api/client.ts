@@ -1,0 +1,116 @@
+import { resolveApiBaseUrl } from './config'
+
+export const REQUEST_TIMEOUT_MS = 10_000
+
+/** Error returned by the API or by a failed network request. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly detail: string
+  readonly fieldErrors: Record<string, string>
+
+  constructor(
+    status: number,
+    detail: string,
+    fieldErrors: Record<string, string> = {},
+  ) {
+    super(detail)
+    this.name = 'ApiError'
+    this.status = status
+    this.detail = detail
+    this.fieldErrors = fieldErrors
+  }
+}
+
+/** Return a user-facing message for any thrown value. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+  return 'Something went wrong. Try again.'
+}
+
+type ValidationItem = { loc?: unknown[]; msg?: unknown }
+
+function parseErrorBody(
+  status: number,
+  body: unknown,
+): { detail: string; fieldErrors: Record<string, string> } {
+  if (body && typeof body === 'object' && 'detail' in body) {
+    const detail = (body as { detail?: unknown }).detail
+    if (typeof detail === 'string') {
+      return { detail, fieldErrors: {} }
+    }
+    if (Array.isArray(detail)) {
+      const fieldErrors: Record<string, string> = {}
+      const messages: string[] = []
+      for (const item of detail as ValidationItem[]) {
+        const message = typeof item.msg === 'string' ? item.msg : 'Invalid value'
+        messages.push(message)
+        const loc = Array.isArray(item.loc) ? item.loc : []
+        const field = [...loc]
+          .reverse()
+          .find((part): part is string => typeof part === 'string')
+        if (field) {
+          fieldErrors[field] = message
+        }
+      }
+      return {
+        detail: messages.join(' ') || `Request failed with status ${status}`,
+        fieldErrors,
+      }
+    }
+  }
+  return {
+    detail: `Request failed with status ${status}`,
+    fieldErrors: {},
+  }
+}
+
+/** Perform a JSON API request with a timeout and normalized errors. */
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  try {
+    const response = await fetch(`${resolveApiBaseUrl()}${path}`, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      let body: unknown = null
+      try {
+        body = await response.json()
+      } catch {
+        // Non-JSON error bodies fall back to the status message.
+      }
+      const parsed = parseErrorBody(response.status, body)
+      throw new ApiError(response.status, parsed.detail, parsed.fieldErrors)
+    }
+
+    if (response.status === 204) {
+      return undefined as T
+    }
+    return (await response.json()) as T
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError(
+      0,
+      'Could not reach the server. Check your connection and try again.',
+    )
+  } finally {
+    clearTimeout(timer)
+  }
+}

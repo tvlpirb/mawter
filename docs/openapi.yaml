@@ -4,11 +4,15 @@ info:
   version: 0.1.0
   description: |
     Contract for the drive-IQ backend. This document is the authoritative,
-    hand-written description of the HTTP API. For the walking skeleton it
-    covers the health endpoint only.
+    hand-written description of the HTTP API. It covers the health endpoint
+    and the first domain resource, vehicles.
 servers:
   - url: http://localhost:8000
     description: Local development
+tags:
+  - name: health
+  - name: vehicles
+  - name: fill-ups
 paths:
   /health:
     get:
@@ -32,7 +36,278 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthUnhealthy"
+  /api/v1/vehicles:
+    get:
+      operationId: listVehicles
+      summary: List vehicles
+      description: |
+        Returns vehicles filtered by archive state. Results are ordered by most
+        recently updated first, with the name as a tie-breaker.
+      tags:
+        - vehicles
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Archive-state filter. Defaults to active.
+          schema:
+            $ref: "#/components/schemas/VehicleStatusFilter"
+      responses:
+        "200":
+          description: Vehicles in the requested state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleList"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    post:
+      operationId: createVehicle
+      summary: Create a vehicle
+      tags:
+        - vehicles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleCreate"
+      responses:
+        "201":
+          description: Vehicle created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      operationId: getVehicle
+      summary: Get a vehicle
+      tags:
+        - vehicles
+      responses:
+        "200":
+          description: The requested vehicle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    patch:
+      operationId: updateVehicle
+      summary: Update a vehicle
+      description: |
+        Partial update. Omitted fields are unchanged. Optional nullable fields
+        can be cleared with null; required fields cannot be null.
+      tags:
+        - vehicles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleUpdate"
+      responses:
+        "200":
+          description: Updated vehicle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: deleteVehicle
+      summary: Permanently delete an archived vehicle
+      description: |
+        Permanently deletes the vehicle and all records it owns. The vehicle
+        must be archived first. This operation is irreversible.
+      tags:
+        - vehicles
+      responses:
+        "204":
+          description: Vehicle permanently deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    post:
+      operationId: archiveVehicle
+      summary: Archive a vehicle
+      description: |
+        Idempotent. Archiving an already archived vehicle returns it unchanged.
+      tags:
+        - vehicles
+      responses:
+        "200":
+          description: Archived vehicle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    post:
+      operationId: restoreVehicle
+      summary: Restore an archived vehicle
+      description: |
+        Idempotent. Restoring an active vehicle returns it unchanged.
+      tags:
+        - vehicles
+      responses:
+        "200":
+          description: Restored vehicle.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/fill-ups:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      operationId: listFillUps
+      summary: List a vehicle's fill-ups
+      description: |
+        Returns the vehicle's fill-ups newest first: date descending, then
+        odometer descending. Fuel economy is derived client-side, not returned.
+      tags:
+        - fill-ups
+      responses:
+        "200":
+          description: The vehicle's fill-ups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FillUpList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    post:
+      operationId: createFillUp
+      summary: Create a fill-up
+      description: |
+        The odometer must keep the vehicle's entries in order: greater than the
+        previous entry's odometer and less than the next entry's odometer.
+      tags:
+        - fill-ups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FillUpCreate"
+      responses:
+        "201":
+          description: Fill-up created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FillUp"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/fill-ups/{fill_up_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+      - $ref: "#/components/parameters/FillUpId"
+    patch:
+      operationId: updateFillUp
+      summary: Update a fill-up
+      tags:
+        - fill-ups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FillUpUpdate"
+      responses:
+        "200":
+          description: Updated fill-up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FillUp"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: deleteFillUp
+      summary: Delete a fill-up
+      tags:
+        - fill-ups
+      responses:
+        "204":
+          description: Fill-up deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
+  parameters:
+    VehicleId:
+      name: vehicle_id
+      in: path
+      required: true
+      description: Vehicle UUID.
+      schema:
+        type: string
+        format: uuid
+    FillUpId:
+      name: fill_up_id
+      in: path
+      required: true
+      description: Fill-up UUID.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/HTTPValidationError"
+    NotFound:
+      description: Vehicle not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: The operation is not allowed in the vehicle's current state.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     HealthOk:
       type: object
@@ -60,3 +335,285 @@ components:
         database:
           type: string
           const: disconnected
+    VehicleStatusFilter:
+      type: string
+      enum:
+        - active
+        - archived
+        - all
+    Vehicle:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - make
+        - model
+        - year
+        - license_plate
+        - starting_odometer_km
+        - notes
+        - archived_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        make:
+          type: string
+          minLength: 1
+          maxLength: 80
+        model:
+          type: string
+          minLength: 1
+          maxLength: 80
+        year:
+          type: integer
+          minimum: 1886
+          description: Not later than the current year plus one.
+        license_plate:
+          type: [string, "null"]
+          maxLength: 32
+        starting_odometer_km:
+          type: [number, "null"]
+          minimum: 0
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+        archived_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    VehicleCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - make
+        - model
+        - year
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        make:
+          type: string
+          minLength: 1
+          maxLength: 80
+        model:
+          type: string
+          minLength: 1
+          maxLength: 80
+        year:
+          type: integer
+          minimum: 1886
+          description: Not later than the current year plus one.
+        license_plate:
+          type: [string, "null"]
+          maxLength: 32
+        starting_odometer_km:
+          type: [number, "null"]
+          minimum: 0
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+    VehicleUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        make:
+          type: string
+          minLength: 1
+          maxLength: 80
+        model:
+          type: string
+          minLength: 1
+          maxLength: 80
+        year:
+          type: integer
+          minimum: 1886
+          description: Not later than the current year plus one.
+        license_plate:
+          type: [string, "null"]
+          maxLength: 32
+        starting_odometer_km:
+          type: [number, "null"]
+          minimum: 0
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+    VehicleList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vehicle"
+    FillUp:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - vehicle_id
+        - filled_at
+        - odometer_km
+        - volume_l
+        - price_per_liter
+        - is_partial
+        - station
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        filled_at:
+          type: string
+          format: date-time
+        odometer_km:
+          type: number
+          minimum: 0
+        volume_l:
+          type: number
+          exclusiveMinimum: 0
+        price_per_liter:
+          type: number
+          exclusiveMinimum: 0
+        is_partial:
+          type: boolean
+        station:
+          type: [string, "null"]
+          maxLength: 80
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    FillUpCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - filled_at
+        - odometer_km
+        - volume_l
+        - price_per_liter
+      properties:
+        filled_at:
+          type: string
+          format: date-time
+        odometer_km:
+          type: number
+          minimum: 0
+        volume_l:
+          type: number
+          exclusiveMinimum: 0
+        price_per_liter:
+          type: number
+          exclusiveMinimum: 0
+        is_partial:
+          type: boolean
+          default: false
+        station:
+          type: [string, "null"]
+          maxLength: 80
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+    FillUpUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        filled_at:
+          type: string
+          format: date-time
+        odometer_km:
+          type: number
+          minimum: 0
+        volume_l:
+          type: number
+          exclusiveMinimum: 0
+        price_per_liter:
+          type: number
+          exclusiveMinimum: 0
+        is_partial:
+          type: boolean
+        station:
+          type: [string, "null"]
+          maxLength: 80
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+    FillUpList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FillUp"
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+    ValidationErrorItem:
+      type: object
+      required:
+        - loc
+        - msg
+        - type
+      properties:
+        loc:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        msg:
+          type: string
+        type:
+          type: string
+        input: {}
+        ctx:
+          type: object
+    HTTPValidationError:
+      type: object
+      additionalProperties: false
+      required:
+        - detail
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationErrorItem"

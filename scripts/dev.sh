@@ -24,10 +24,41 @@ else
   exit 1
 fi
 
-API_HOST="${API_HOST:-127.0.0.1}"
+API_HOST="${API_HOST:-0.0.0.0}"
 API_PORT="${API_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 export DATABASE_URL="${DATABASE_URL:-sqlite:///var/dev.db}"
+
+# --- Local-network access --------------------------------------------------
+# Detect the address other devices on this LAN use to reach this machine, so
+# the script can print a phone-friendly URL and allow that origin in CORS.
+lan_ip() {
+  local ip=""
+  ip="$(ip route get 1.1.1.1 2>/dev/null | awk '/src/{for (i = 1; i <= NF; i++) if ($i == "src") {print $(i + 1); exit}}')" || true
+  if [[ -z "$ip" ]]; then
+    ip="$(hostname -I 2>/dev/null | awk '{print $1}')" || true
+  fi
+  printf '%s' "$ip"
+}
+LAN_IP="$(lan_ip)"
+
+# When the API is bound to all interfaces, also allow the frontend served from
+# the LAN address (a phone or tablet) to call it. The bind itself is the only
+# requirement for non-browser clients; CORS only matters for the web app.
+if [[ "$API_HOST" == "0.0.0.0" && -n "$LAN_IP" ]]; then
+  LAN_ORIGIN="http://${LAN_IP}:${FRONTEND_PORT}"
+  case ",${CORS_ORIGINS}," in
+    *",${LAN_ORIGIN},"*) ;;
+    *) CORS_ORIGINS="${CORS_ORIGINS:+${CORS_ORIGINS},}${LAN_ORIGIN}" ;;
+  esac
+
+  # A phone browser cannot reach this machine's "localhost", so point the web
+  # app at the API via the LAN address instead. The desktop reaches the same
+  # address fine, so this one setting serves both.
+  VITE_API_BASE_URL="http://${LAN_IP}:${API_PORT}"
+fi
+export CORS_ORIGINS
+export VITE_API_BASE_URL
 
 # --- Prerequisites ---------------------------------------------------------
 for cmd in uv npm; do
@@ -70,8 +101,8 @@ echo "[dev] Applying database migrations..."
 # --- Services --------------------------------------------------------------
 API_LOG="backend/var/dev-api.log"
 WEB_LOG="backend/var/dev-web.log"
-: > "$API_LOG"
-: > "$WEB_LOG"
+: >"$API_LOG"
+: >"$WEB_LOG"
 
 SERVICE_PIDS=()
 TAIL_PIDS=()
@@ -96,7 +127,7 @@ trap cleanup INT TERM EXIT
   >"$API_LOG" 2>&1 &
 SERVICE_PIDS+=("$!")
 
-(cd frontend && exec node_modules/.bin/vite --host 127.0.0.1 --port "$FRONTEND_PORT" --strictPort) \
+(cd frontend && exec node_modules/.bin/vite --host 0.0.0.0 --port "$FRONTEND_PORT" --strictPort) \
   >"$WEB_LOG" 2>&1 &
 SERVICE_PIDS+=("$!")
 
@@ -105,8 +136,14 @@ TAIL_PIDS+=("$!")
 tail -n +1 -F "$WEB_LOG" 2>/dev/null | sed -u 's/^/[web] /' &
 TAIL_PIDS+=("$!")
 
-echo "[dev] API: http://$API_HOST:$API_PORT/health"
-echo "[dev] Web: http://localhost:$FRONTEND_PORT"
+echo "[dev] API:        http://localhost:$API_PORT/health"
+if [[ -n "$LAN_IP" ]]; then
+  echo "[dev] API (LAN):  http://$LAN_IP:$API_PORT/health"
+fi
+echo "[dev] Web:        http://localhost:$FRONTEND_PORT"
+if [[ -n "$LAN_IP" ]]; then
+  echo "[dev] Web (LAN):  http://$LAN_IP:$FRONTEND_PORT"
+fi
 echo "[dev] Press Ctrl-C to stop both."
 
 wait

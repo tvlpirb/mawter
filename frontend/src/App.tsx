@@ -1,56 +1,55 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
-import { checkHealth, type HealthStatus } from './health'
 import './App.css'
-
-type ConnectivityState = 'checking' | HealthStatus
-
-const LABELS: Record<ConnectivityState, string> = {
-  checking: 'Checking backend…',
-  connected: 'Connected',
-  disconnected: 'Disconnected',
-}
+import { AppShell } from './components/AppShell'
+import { CurrencyProvider } from './CurrencyProvider'
+import { ActivityPage } from './pages/ActivityPage'
+import { FillUpFormPage } from './pages/FillUpFormPage'
+import { HomePage } from './pages/HomePage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { VehicleDetailPage } from './pages/VehicleDetailPage'
+import { VehicleFormPage } from './pages/VehicleFormPage'
+import { VehiclesPage } from './pages/VehiclesPage'
+import { UnitsProvider } from './UnitsProvider'
 
 function App() {
-  const [state, setState] = useState<ConnectivityState>('checking')
-
-  useEffect(() => {
-    let active = true
-
-    const run = async () => {
-      try {
-        const result = await checkHealth()
-        if (active) {
-          setState(result)
-        }
-      } catch {
-        if (active) {
-          setState('disconnected')
-        }
-      }
-    }
-
-    void run()
-
-    return () => {
-      active = false
-    }
-  }, [])
-
   return (
-    <main className="app-shell">
-      <h1>drive-IQ</h1>
-      <p className="subtitle">Car logger</p>
-      <p
-        className={`connectivity connectivity--${state}`}
-        data-testid="connectivity"
-        role="status"
-        aria-live="polite"
-      >
-        <span className="dot" aria-hidden="true" />
-        {LABELS[state]}
-      </p>
-    </main>
+    <CurrencyProvider>
+      <UnitsProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route index element={<HomePage />} />
+              <Route path="vehicles" element={<VehiclesPage />} />
+              <Route
+                path="vehicles/new"
+                element={<VehicleFormPage mode="create" />}
+              />
+              <Route
+                path="vehicles/:vehicleId"
+                element={<VehicleDetailPage />}
+              />
+              <Route
+                path="vehicles/:vehicleId/edit"
+                element={<VehicleFormPage mode="edit" />}
+              />
+              <Route
+                path="vehicles/:vehicleId/fill-ups/new"
+                element={<FillUpFormPage mode="create" />}
+              />
+              <Route
+                path="vehicles/:vehicleId/fill-ups/:fillUpId/edit"
+                element={<FillUpFormPage mode="edit" />}
+              />
+              <Route path="activity" element={<ActivityPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </UnitsProvider>
+    </CurrencyProvider>
   )
 }
 

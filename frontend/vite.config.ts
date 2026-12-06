@@ -22,7 +22,7 @@ export default defineConfig({
     }),
   ],
   // Read the repository-root .env so the frontend shares configuration with
-  // the backend (see design D5).
+  // the backend (see docs/design.md, "Existing decisions and conventions").
   envDir: '..',
   test: {
     environment: 'jsdom',

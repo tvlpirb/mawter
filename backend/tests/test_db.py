@@ -67,6 +67,15 @@ def test_session_factory_yields_working_sessions(tmp_path) -> None:
     engine.dispose()
 
 
+def test_sqlite_foreign_keys_are_enabled(tmp_path) -> None:
+    engine = _healthy_engine(tmp_path)
+
+    with engine.connect() as connection:
+        assert connection.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
+
+    engine.dispose()
+
+
 def test_lifespan_raises_when_database_unreachable() -> None:
     engine = _unreachable_engine()
     app = SimpleNamespace(state=SimpleNamespace(engine=engine))

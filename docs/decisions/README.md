@@ -4,6 +4,14 @@ Short records of decisions that shape the repository. Each ADR captures the
 context, the decision, and its consequences so future changes can see *why*
 things are the way they are.
 
+Claude manages this directory. Ask it to "record an ADR for X" (or run `/adr`)
+and the `adr` skill creates the numbered file, fills the template, handles
+superseding, updates the index below, and runs the checker. You can still edit
+the Markdown directly.
+
+The current whole-app and UI design lives in [`../design.md`](../design.md);
+ADRs record the point decisions that shape it.
+
 ## When to write one
 
 Write an ADR when a choice is:
@@ -18,7 +26,8 @@ record over a long discussion.
 ## Format
 
 - One file per decision: `NNNN-kebab-case-title.md` (four-digit sequence).
-- Copy [`template.md`](template.md), fill it in, and add it to the index below.
+- The `/adr` skill creates the file from [`template.md`](template.md) and adds
+  it to the index. When editing manually, do the same.
 - Status is one of **Proposed**, **Accepted**, **Superseded**, **Deprecated**.
 - Never rewrite the meaning of an accepted ADR. Supersede it with a new one.
 - Keep it short — a page is usually enough.
@@ -29,3 +38,9 @@ record over a long discussion.
 | --- | --- | --- |
 | [0001](0001-adopt-decision-records.md) | Accepted | Adopt ADRs and feature briefs |
 | [0002](0002-installable-pwa-shell.md) | Accepted | Installable PWA shell |
+| [0003](0003-online-only-data.md) | Accepted | Online-only data in v1 |
+| [0004](0004-cascade-vehicle-deletion.md) | Accepted | Cascade permanent vehicle deletion |
+| [0005](0005-uuid-identifiers.md) | Accepted | UUID identifiers for domain resources |
+| [0006](0006-canonical-metric-storage.md) | Accepted | Canonical metric measurement storage |
+| [0007](0007-client-side-routing.md) | Accepted | Client-side routing with React Router |
+| [0008](0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |

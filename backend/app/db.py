@@ -8,11 +8,11 @@ with the failure logged.
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+from fastapi import FastAPI, Request
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -28,6 +28,13 @@ class DatabaseUnavailable(RuntimeError):
     """Raised when the configured database cannot be reached."""
 
 
+def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
+    """Turn on SQLite foreign-key enforcement so cascades actually apply."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
 def build_engine(database_url: str) -> Engine:
     """Create a SQLAlchemy engine with a short connect timeout."""
     connect_args: dict[str, object] = {}
@@ -38,12 +45,22 @@ def build_engine(database_url: str) -> Engine:
     elif database_url.startswith("postgresql"):
         connect_args["connect_timeout"] = CONNECT_TIMEOUT_SECONDS
 
-    return create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+    engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+    if database_url.startswith("sqlite"):
+        event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+    return engine
 
 
 def build_session_factory(engine: Engine) -> sessionmaker[Session]:
     """Return a session factory bound to ``engine``."""
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    """Yield a database session bound to the application's engine."""
+    factory: sessionmaker[Session] = request.app.state.session_factory
+    with factory() as session:
+        yield session
 
 
 def check_database(engine: Engine) -> bool:

@@ -1,4 +1,4 @@
-"""Contract conformance: live ``/health`` payloads must match the OpenAPI doc."""
+"""Contract conformance: live payloads must match the OpenAPI document."""
 
 from __future__ import annotations
 
@@ -31,9 +31,24 @@ def _resolve(schema: dict, root: dict) -> dict:
     return node
 
 
+def _dereference(schema: object, root: dict) -> object:
+    """Recursively inline ``$ref``s so jsonschema can validate a sub-schema."""
+    if isinstance(schema, dict):
+        if "$ref" in schema:
+            return _dereference(_resolve(schema, root), root)
+        return {key: _dereference(value, root) for key, value in schema.items()}
+    if isinstance(schema, list):
+        return [_dereference(item, root) for item in schema]
+    return schema
+
+
+def _schema_for(contract: dict, path: str, method: str, status_code: str) -> dict:
+    response = contract["paths"][path][method]["responses"][status_code]
+    return _dereference(response["content"]["application/json"]["schema"], contract)
+
+
 def _response_schema(contract: dict, status_code: str) -> dict:
-    response = contract["paths"]["/health"]["get"]["responses"][status_code]
-    return _resolve(response["content"]["application/json"]["schema"], contract)
+    return _schema_for(contract, "/health", "get", status_code)
 
 
 def test_contract_describes_health() -> None:
@@ -68,3 +83,95 @@ def test_unhealthy_payload_matches_contract(tmp_path) -> None:
     assert response.status_code == 503
     jsonschema.validate(response.json(), _response_schema(contract, "503"))
     app.state.engine.dispose()
+
+
+def test_vehicle_payloads_match_contract(client: TestClient) -> None:
+    contract = _load_contract()
+
+    created = client.post(
+        "/api/v1/vehicles",
+        json={
+            "name": "Contract car",
+            "make": "Honda",
+            "model": "Civic",
+            "year": 2021,
+        },
+    )
+    assert created.status_code == 201
+    vehicle = created.json()
+    jsonschema.validate(vehicle, _schema_for(contract, "/api/v1/vehicles", "post", "201"))
+
+    listed = client.get("/api/v1/vehicles")
+    assert listed.status_code == 200
+    jsonschema.validate(listed.json(), _schema_for(contract, "/api/v1/vehicles", "get", "200"))
+
+    fetched = client.get(f"/api/v1/vehicles/{vehicle['id']}")
+    assert fetched.status_code == 200
+    jsonschema.validate(
+        fetched.json(),
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}", "get", "200"),
+    )
+
+    patched = client.patch(f"/api/v1/vehicles/{vehicle['id']}", json={"notes": "Updated"})
+    assert patched.status_code == 200
+    jsonschema.validate(
+        patched.json(),
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}", "patch", "200"),
+    )
+
+    archived = client.post(f"/api/v1/vehicles/{vehicle['id']}/archive")
+    assert archived.status_code == 200
+    jsonschema.validate(
+        archived.json(),
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}/archive", "post", "200"),
+    )
+
+    deleted = client.delete(f"/api/v1/vehicles/{vehicle['id']}")
+    assert deleted.status_code == 204
+
+
+def test_fill_up_payloads_match_contract(client: TestClient) -> None:
+    contract = _load_contract()
+
+    vehicle = client.post(
+        "/api/v1/vehicles",
+        json={"name": "Contract car", "make": "Honda", "model": "Civic", "year": 2021},
+    ).json()
+
+    created = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups",
+        json={
+            "filled_at": "2026-12-01T10:00:00",
+            "odometer_km": 1000,
+            "volume_l": 40,
+            "price_per_liter": 1.5,
+        },
+    )
+    assert created.status_code == 201
+    fill_up = created.json()
+    jsonschema.validate(
+        fill_up,
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}/fill-ups", "post", "201"),
+    )
+
+    listed = client.get(f"/api/v1/vehicles/{vehicle['id']}/fill-ups")
+    assert listed.status_code == 200
+    jsonschema.validate(
+        listed.json(),
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}/fill-ups", "get", "200"),
+    )
+
+    patched = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups/{fill_up['id']}",
+        json={"notes": "Updated"},
+    )
+    assert patched.status_code == 200
+    jsonschema.validate(
+        patched.json(),
+        _schema_for(
+            contract, "/api/v1/vehicles/{vehicle_id}/fill-ups/{fill_up_id}", "patch", "200"
+        ),
+    )
+
+    deleted = client.delete(f"/api/v1/vehicles/{vehicle['id']}/fill-ups/{fill_up['id']}")
+    assert deleted.status_code == 204

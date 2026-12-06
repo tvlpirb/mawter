@@ -18,14 +18,16 @@ from sqlalchemy import create_engine
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.config import get_settings  # noqa: E402
+from app.models import Base  # noqa: E402
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# No domain models exist yet; revisions are explicit in this project.
-target_metadata = None
+# Import domain models so autogenerate can see them. Revisions are still
+# reviewed and edited explicitly in this project.
+target_metadata = Base.metadata
 
 
 def _database_url() -> str:

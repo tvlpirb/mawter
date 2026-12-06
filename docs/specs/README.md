@@ -5,6 +5,14 @@ implementation starts. It is not a full design document; it exists to align
 scope, capture acceptance criteria, and make API and data implications visible
 early.
 
+Claude manages this directory. Ask it to "spec out X" (or run `/spec`) and the
+`spec` skill creates or updates the numbered file, fills the template, updates
+the index below, and runs the checker. You can still edit the Markdown
+directly.
+
+The whole-app and UI design lives in [`../design.md`](../design.md); briefs
+define per-feature behavior within that map.
+
 ## When to write one
 
 Write a brief for new user-visible behavior or domain logic — vehicles,
@@ -17,7 +25,8 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 ## Format
 
 - One file per feature: `NNNN-kebab-case-title.md` (four-digit sequence).
-- Copy [`template.md`](template.md) and fill it in.
+- The `/spec` skill creates the file from [`template.md`](template.md) and
+  adds it to the index. When editing manually, do the same.
 - Status is **Draft**, **Ready**, **In progress**, **Shipped**, or
   **Abandoned**.
 - Acceptance criteria are checkboxes and should be verifiable.
@@ -28,4 +37,5 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 
 | Brief | Status | Feature |
 | --- | --- | --- |
-| — | — | No feature briefs yet. |
+| [0001](0001-vehicle-management.md) | Shipped | Vehicle management |
+| [0002](0002-fill-up-logging.md) | Shipped | Fill-up logging |

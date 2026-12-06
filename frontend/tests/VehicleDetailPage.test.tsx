@@ -1,0 +1,169 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
+import { VehicleDetailPage } from '../src/pages/VehicleDetailPage'
+
+const activeVehicle = {
+  id: 'abc',
+  name: 'Daily driver',
+  make: 'Toyota',
+  model: 'Corolla',
+  year: 2020,
+  license_plate: null,
+  starting_odometer_km: 1000,
+  notes: null,
+  archived_at: null,
+  created_at: '2026-12-04T00:00:00+00:00',
+  updated_at: '2026-12-04T00:00:00+00:00',
+}
+
+const archivedVehicle = {
+  ...activeVehicle,
+  archived_at: '2026-12-04T00:00:00+00:00',
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function renderDetail() {
+  return render(
+    <MemoryRouter initialEntries={['/vehicles/abc']}>
+      <Routes>
+        <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+        <Route path="/vehicles" element={<div>Vehicle list</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('VehicleDetailPage', () => {
+  it('archives after confirmation and offers restore', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/fill-ups')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
+      return Promise.resolve(
+        init?.method === 'POST'
+          ? jsonResponse(archivedVehicle)
+          : jsonResponse(activeVehicle),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderDetail()
+    expect(
+      await screen.findByRole('heading', { name: 'Daily driver' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText(/hidden from the active list/i),
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Archive' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'Restore' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Archived')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/vehicles/abc/archive'),
+      expect.objectContaining({ method: 'POST' }),
+    )
+  })
+
+  it('restores an archived vehicle', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/fill-ups')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
+      return Promise.resolve(
+        init?.method === 'POST'
+          ? jsonResponse(activeVehicle)
+          : jsonResponse(archivedVehicle),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderDetail()
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'Archive' }),
+    ).toBeInTheDocument()
+  })
+
+  it('warns about cascading logs before permanent deletion', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/fill-ups')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
+      return Promise.resolve(
+        init?.method === 'DELETE'
+          ? new Response(null, { status: 204 })
+          : jsonResponse(archivedVehicle),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderDetail()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Delete permanently' }),
+    )
+
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText(/fill-ups, maintenance records, and trips/i),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete permanently' }),
+    )
+
+    expect(await screen.findByText('Vehicle list')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/vehicles/abc'),
+      expect.objectContaining({ method: 'DELETE' }),
+    )
+  })
+
+  it('keeps vehicle details when the fill-up list fails to load', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes('/fill-ups')) {
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
+      return Promise.resolve(jsonResponse(activeVehicle))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderDetail()
+
+    // The vehicle section still renders its own data…
+    expect(
+      await screen.findByRole('heading', { name: 'Daily driver' }),
+    ).toBeInTheDocument()
+
+    // …while the fill-up section fails independently with a retry affordance.
+    expect(
+      await screen.findByText(
+        'Could not reach the server. Check your connection and try again.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+})

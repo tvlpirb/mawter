@@ -113,7 +113,7 @@ describe('document metadata', () => {
   })
 
   it('themes the browser chrome for light and dark color schemes', () => {
-    expect(html).toContain('name="theme-color" content="#ffffff"')
-    expect(html).toContain('name="theme-color" content="#16171d"')
+    expect(html).toContain('name="theme-color" content="#f4f1ea"')
+    expect(html).toContain('name="theme-color" content="#16171a"')
   })
 })

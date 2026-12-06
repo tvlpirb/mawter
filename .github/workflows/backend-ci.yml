@@ -3,7 +3,8 @@ name: Backend CI
 # Path-filtered: this workflow runs only for backend changes, the shared
 # OpenAPI contract, or itself. Because path-filtered workflows report skipped
 # on unrelated pull requests, do not configure this as a required check until
-# an always-run aggregator job exists (see design D7).
+# an always-run aggregator job exists (see docs/design.md, "Existing
+# decisions and conventions").
 
 on:
   push:

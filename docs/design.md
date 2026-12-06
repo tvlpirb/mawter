@@ -1,0 +1,250 @@
+# driveIQ — design overview
+
+- Status: Draft
+- Last updated: 2026-12-05
+
+This is the living overview of the app: product intent, core flows,
+information architecture, UI system, and cross-cutting conventions. It is the
+map, not the decision history.
+
+- **Why we chose something:** [`docs/decisions/`](decisions/) (ADRs)
+- **What a feature must do:** [`docs/specs/`](specs/) (feature briefs)
+- **HTTP contract:** [`docs/openapi.yaml`](openapi.yaml)
+
+Labels used below:
+
+- **Known** — established in the repository or confirmed by the product owner.
+- **Proposed** — a recommended default; confirm before implementation.
+- **Open** — deliberately undecided; may need an ADR.
+
+## 1. Product intent
+
+**Known**
+
+- driveIQ is a single-user car logger.
+- It tracks fuel fill-ups, maintenance, and trips.
+- It supports one or more vehicles.
+- It runs as an installable PWA on mobile and desktop, backed by the API.
+
+**Open**
+
+- Is cost tracking (fuel price, maintenance cost) a v1 requirement?
+- Is fuel-economy calculation a v1 requirement?
+- Which units and currencies must be supported?
+
+## 2. Users and contexts
+
+**Known**
+
+- Mobile and desktop are both first-class; neither is a second-class
+  adaptation.
+- Primary user: one owner maintaining one or more personal vehicles.
+
+**Proposed**
+
+- Mobile use is often one-handed and sometimes on poor connectivity.
+- Desktop use is review, editing, and history at home.
+- Design consequences: responsive layouts from the start, large touch targets
+  on mobile, denser content on desktop, an offline app shell, explicit
+  connection state, and no horizontal scrolling or forced zoom.
+
+## 3. Core tasks and flows
+
+**Proposed**
+
+1. Add a vehicle (name, make/model, year, plate, starting odometer in account
+   units).
+2. Log a fill-up (vehicle, date, odometer, volume, price, station, partial
+   fill).
+3. Log maintenance (vehicle, date, odometer, type, cost, notes).
+4. Log a trip (vehicle, date, distance, purpose, notes).
+5. Review history and running costs per vehicle.
+6. Archive a vehicle; permanently delete it from the archive when desired
+   (which also deletes its logs).
+7. Install the app and reopen it offline.
+
+**Open**
+
+- Are trips entered manually, or derived from fill-ups and odometer readings?
+- Are maintenance reminders part of v1?
+- Does a fill-up capture price per unit, total price, or both?
+
+## 4. Information architecture and screen inventory
+
+**Known**
+
+| Screen | Purpose |
+| --- | --- |
+| Home | Current-vehicle summary, quick actions, recent activity, connection state |
+| Vehicles | Vehicle list, detail, add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
+| Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
+| Settings | Account-wide units, currency, theme, data export, install help |
+
+Activity is one destination with type filters or tabs for fill-ups,
+maintenance, and trips rather than three separate top-level screens.
+
+Mobile screens are single-column. Desktop uses the same screens with a wider
+content area and denser tables/lists.
+
+**Open**
+
+- Activity sub-navigation: segmented control/tabs versus filters.
+- Whether archive management lives only under Vehicles or also in Settings.
+
+## 5. Navigation and responsive behavior
+
+**Known**
+
+- Mobile: bottom tab bar with **Home**, **Vehicles**, **Activity**, **Settings**.
+  A contextual **Add** action lives on the relevant list screen rather than in
+  a global floating button.
+- Tablet and desktop: persistent left rail with the same destinations. Desktop
+  gets a true wide layout with denser lists and tables, not a stretched mobile
+  column.
+- Content is capped at roughly 1120px on large screens.
+- Breakpoints: mobile under 768px, tablet 768–1023px, desktop 1024px and up.
+- Create/edit forms use full-screen pages on mobile and side panels on
+  desktop. They remain URL-addressable for deep linking and browser back.
+- Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
+  `/vehicles/:vehicleId/edit`, `/activity`, `/settings`. Client-side routing
+  uses React Router (see [ADR 0007](decisions/0007-client-side-routing.md)).
+- Installed/standalone mode respects safe-area insets and the system theme.
+
+Structural routing changes should be recorded in an ADR and reflected here.
+
+## 6. Visual language
+
+**Known direction**
+
+- Asphalt & Amber: warm paper (`#f4f1ea`) and graphite (`#1b1d1f`) surfaces
+  with a signal-amber accent (`#b45309` light, `#f59e0b` dark) and brake red
+  for destructive actions.
+- Automotive cues kept restrained: a gauge brand mark, plate-style tags,
+  tabular odometer readouts, dashed lane dividers, 6–8px radii, and hairline
+  borders.
+- Light and dark themes driven by the system preference.
+- System font stack, a 4/8px spacing scale, tabular numerals, and consistent
+  corner radii.
+- A visible focus ring and WCAG AA contrast in both themes.
+
+**Open**
+
+- Refine the final palette values, type scale, icon set, and brand identity.
+- Motion and elevation details.
+- The current implementation uses plain CSS and the existing custom
+  properties; introducing a component library would need an ADR.
+
+## 7. Components and states
+
+**Proposed inventory**
+
+App shell, navigation, page header, card, list row, form field, select, date
+input, number/unit input, button, empty state, error state, loading skeleton,
+offline banner, toast, confirmation dialog, vehicle avatar, plate badge, and
+odometer readout.
+
+Vehicle avatars are generated locally from initials and a deterministic color
+derived from the vehicle ID; there is no image upload.
+
+Every data screen should define: empty, loading, error, offline, saving, and
+success states. Forms keep user input on failure, use the right mobile
+keyboard types, and expose validation inline plus through an `aria-live`
+region.
+
+**Open**
+
+- Component library versus plain CSS and design tokens. Decide with an ADR.
+- Which date and number pickers are acceptable without heavy dependencies?
+
+## 8. Accessibility and input modes
+
+**Proposed baseline**
+
+- WCAG 2.2 AA; semantic landmarks and headings.
+- Visible focus, full keyboard access, and logical focus order.
+- Touch targets at least 44×44 CSS pixels.
+- Labels for every input; errors announced, not just colored.
+- Respect `prefers-reduced-motion`.
+- Works at 200% zoom without horizontal scrolling.
+
+**Open**
+
+- Confirm the target level and whether screen-reader testing is required per
+  release.
+
+## 9. PWA and offline behavior
+
+**Known**
+
+- The app is installable and opens in a standalone window.
+- The app shell is precached; API requests stay network-only.
+- The connectivity indicator reports **Disconnected** when the API is
+  unreachable.
+- v1 requires the API for data reads and writes. There is no offline data
+  cache and no offline write queue; mutations are disabled or fail with a
+  retry affordance. See [ADR 0003](decisions/0003-online-only-data.md).
+
+**Open**
+
+- Whether and when to add offline reads or an offline write queue.
+- If writes become queueable: unsynced states, retry, and conflict rules.
+
+## 10. Content and tone
+
+**Known**
+
+- Units are account-wide: one metric/imperial setting applies to every
+  vehicle.
+- Numbers carry units in the UI.
+
+**Proposed**
+
+- Concise, action-first copy in sentence case.
+- Errors state what happened and what to do next.
+- Avoid automotive jargon unless it is the term owners actually use.
+
+**Open**
+
+- Confirm language support (English only for v1?) and the default unit system.
+- Currency is a display symbol chosen in Settings (see
+  [ADR 0008](decisions/0008-currency-display-symbol.md)); amounts are stored
+  as plain canonical numbers.
+
+## 11. Existing decisions and conventions
+
+- Contract-first: `docs/openapi.yaml` is hand-written and validated in CI.
+- Explicit Alembic migrations; the API never migrates on startup.
+- One root `.env`, read by the backend and by Vite via `envDir: ".."`.
+- Path-filtered CI; do not mark workflows required until an always-run
+  aggregator exists.
+- `/health` stays top-level and runs `SELECT 1` per request.
+- Installable PWA shell (see [ADR 0002](decisions/0002-installable-pwa-shell.md)).
+
+## 12. Decision map
+
+| ADR | Status | Decision |
+| --- | --- | --- |
+| [0001](decisions/0001-adopt-decision-records.md) | Accepted | Adopt ADRs and feature briefs |
+| [0002](decisions/0002-installable-pwa-shell.md) | Accepted | Installable PWA shell |
+| [0003](decisions/0003-online-only-data.md) | Accepted | Online-only data in v1 |
+| [0004](decisions/0004-cascade-vehicle-deletion.md) | Accepted | Cascade permanent vehicle deletion |
+| [0005](decisions/0005-uuid-identifiers.md) | Accepted | UUID identifiers for domain resources |
+| [0006](decisions/0006-canonical-metric-storage.md) | Accepted | Canonical metric measurement storage |
+| [0007](decisions/0007-client-side-routing.md) | Accepted | Client-side routing with React Router |
+| [0008](decisions/0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
+
+Pending ADR candidates:
+
+- Offline reads/writes beyond v1.
+- Authentication and hosting stance.
+- Domain model and relationships.
+
+## 13. Open questions
+
+1. Which unit system is the default, and which currencies are required?
+2. Is driveIQ local-only, or will it eventually be hosted and need auth?
+3. Which final visual identity — palette, type, iconography — should replace
+   the provisional purple/neutral direction?
+4. Which date and number pickers are acceptable without heavy dependencies?
+5. Should trips be entered manually, or derived from fill-ups and odometer
+   readings?

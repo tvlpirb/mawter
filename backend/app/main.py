@@ -7,7 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.db import build_engine, build_session_factory, lifespan
+from app.fill_ups import router as fill_ups_router
 from app.health import router as health_router
+from app.vehicles import router as vehicles_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -30,11 +32,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=resolved.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
     app.include_router(health_router)
+    app.include_router(vehicles_router)
+    app.include_router(fill_ups_router)
     return app
 
 

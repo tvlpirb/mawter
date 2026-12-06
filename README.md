@@ -2,29 +2,31 @@
 
 Track fuel fill-ups, maintenance, and trips for one or more vehicles.
 
-This repository is currently a **walking skeleton**: an API with a health
-endpoint and a real migrated database, plus an installable web app (PWA) shell
-that visibly reports whether the API is reachable. No domain logic yet.
+This repository currently has an API with a health endpoint and a real
+migrated database, an installable web app (PWA) with Home, Vehicles, Activity,
+and Settings screens, and vehicle management across the API and UI. Fill-ups,
+maintenance, and trips are not implemented yet.
 
 ## Repository layout
 
 ```
 backend/            API, persistence, migrations, tests
-  app/              FastAPI app factory, settings, database engine, health route
-  migrations/       Alembic environment and baseline revision
+  app/              FastAPI app, settings, database, models, schemas, routes
+  migrations/       Alembic environment and revisions
   tests/            pytest health, database, settings, and contract tests
   alembic.ini
   pyproject.toml
 frontend/           React + TypeScript PWA shell (Vite + vite-plugin-pwa)
   public/           Web app manifest and install icons
-  src/              App shell and health client
-  tests/            Vitest component, client, and PWA metadata tests
+  src/              App shell, vehicle screens, API client, unit preference
+  tests/            Vitest component, client, PWA, vehicle, and unit tests
   index.html
   package.json
   vite.config.ts
 scripts/
   dev.sh            One-command local stack
 docs/
+  design.md         Living whole-app and UI design overview
   openapi.yaml      Hand-written OpenAPI 3.1 contract (source of truth)
   decisions/        Architecture decision records (ADRs)
   specs/            Feature briefs
@@ -103,12 +105,17 @@ npm run lint
 npm run typecheck
 ```
 
-The app requests `GET {VITE_API_BASE_URL}/health` on load and shows
+The app requests `GET {VITE_API_BASE_URL}/health` on the Home screen and shows
 **Checking**, **Connected**, or **Disconnected**. It reads
 `VITE_API_BASE_URL` from the repository-root `.env`
 (`vite.config.ts` sets `envDir: ".."`), falling back to
 `http://localhost:8000` when unset. To build for production, run
 `npm run build`.
+
+The Vehicles screen lists vehicles and supports add/edit, archive/restore, and
+permanent deletion. Forms are full-page on mobile and a side panel on desktop.
+Settings stores an app-wide metric/imperial preference; the API stores
+measurements canonically in kilometers and the client converts for display.
 
 ### Install as an app (PWA)
 
@@ -155,12 +162,20 @@ Default URLs: API at http://localhost:8000/health, web at
 http://localhost:5173. Change `API_PORT` / `FRONTEND_PORT` in `.env` if those
 ports are taken (also update `VITE_API_BASE_URL` and `CORS_ORIGINS` to match).
 
+With `API_HOST=0.0.0.0` (the default), the API is also reachable from other
+devices on your local network. The script prints the LAN URLs, adds the LAN
+frontend origin to `CORS_ORIGINS`, and points `VITE_API_BASE_URL` at the LAN
+address automatically — so a phone on the same Wi-Fi can load the full web app
+at `http://<your-lan-ip>:5173` and reach the API. Note: the API has no
+authentication, so use `API_HOST=127.0.0.1` if you only want it on this
+machine.
+
 ### Environment variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | `sqlite:///var/dev.db` | SQLAlchemy URL (relative to `backend/`) |
-| `API_HOST` | `127.0.0.1` | API bind host |
+| `API_HOST` | `0.0.0.0` | API bind host (`0.0.0.0` = LAN-reachable; `127.0.0.1` = this machine only) |
 | `API_PORT` | `8000` | API bind port |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allowed browser origins |
 | `VITE_API_BASE_URL` | `http://localhost:8000` | API origin used by the web app |
@@ -174,13 +189,30 @@ The authoritative HTTP contract lives at [`docs/openapi.yaml`](docs/openapi.yaml
 It is validated in CI and server responses are checked against it by the
 backend test suite.
 
-## Decisions and feature briefs
+The backend currently exposes `GET /health` and the vehicle resource under
+`/api/v1/vehicles` (list, create, get, update, archive, restore, permanent
+delete). The frontend consumes these endpoints from the Home, Vehicles, and
+Settings screens.
 
+## Design, decisions, and feature briefs
+
+The living whole-app and UI design overview is
+[`docs/design.md`](docs/design.md): product intent, flows, screen inventory,
+navigation, visual language, component conventions, and open questions.
 Architecture and process decisions are recorded as short ADRs in
 [`docs/decisions/`](docs/decisions/). New domain features start as a brief in
-[`docs/specs/`](docs/specs/) before implementation. Both use a template and an
-index in their directory and are reviewed through pull requests.
+[`docs/specs/`](docs/specs/) before implementation. All three are reviewed
+through pull requests.
 
+These documents are AI-managed. Ask Claude to "update the design", "spec out
+X", or "record an ADR for Y" (equivalently `/design`, `/spec`, and `/adr`);
+the project skills under `.claude/skills/` create or update the file, number
+it where applicable, update the index, and run
+`python3 scripts/check_docs.py`. The Markdown stays human-readable and
+directly editable. Use `/docs-check` to validate the design date, numbering,
+statuses, index coverage, and links.
+
+- [Design overview](docs/design.md)
 - [ADR 0001 — Adopt ADRs and feature briefs](docs/decisions/0001-adopt-decision-records.md)
 - [ADR 0002 — Installable PWA shell](docs/decisions/0002-installable-pwa-shell.md)
 
@@ -200,4 +232,4 @@ edit is exercised.
 
 Because path-filtered workflows report "skipped" on unrelated pull requests,
 do not configure them as required status checks until an always-run aggregator
-job is added (see `design.md` D7).
+job is added (see `docs/design.md`, "Existing decisions and conventions").

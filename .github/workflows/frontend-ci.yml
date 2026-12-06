@@ -3,7 +3,7 @@ name: Frontend CI
 # Path-filtered: runs only for frontend changes or this workflow itself.
 # Path-filtered workflows report skipped on unrelated pull requests, so do not
 # configure this as a required check until an always-run aggregator exists
-# (see design D7).
+# (see docs/design.md, "Existing decisions and conventions").
 
 on:
   push:

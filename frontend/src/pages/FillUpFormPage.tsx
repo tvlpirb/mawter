@@ -1,0 +1,769 @@
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+
+import { ApiError, errorMessage } from '../api/client'
+import {
+  createFillUp,
+  listFillUps,
+  updateFillUp,
+  type FillUp,
+  type FillUpInput,
+} from '../api/fill-ups'
+import { getVehicle, type Vehicle } from '../api/vehicles'
+import { useCurrency } from '../currency-context'
+import { ErrorState, LoadingState } from '../components/PageState'
+import { splitFilledAt, todayISO } from '../dates'
+import { deriveLinkedValues, type LinkedField } from '../fillup-math'
+import {
+  convertDisplayToKilometers,
+  convertDisplayToLiters,
+  convertPricePerLiterToDisplay,
+  convertPricePerUnitToLiter,
+  formatOdometer,
+  odometerToInput,
+  odometerUnitLabel,
+  volumeToInput,
+  volumeUnitLabel,
+  type UnitSystem,
+} from '../units'
+import { useUnits } from '../units-context'
+
+type Mode = 'create' | 'edit'
+type EntryMode = 'odometer' | 'distance'
+
+type FormValues = {
+  date: string
+  time: string
+  mode: EntryMode
+  odometer: string
+  distance: string
+  volume: string
+  price: string
+  total: string
+  is_partial: boolean
+  station: string
+  notes: string
+}
+
+const EMPTY: FormValues = {
+  date: '',
+  time: '',
+  mode: 'odometer',
+  odometer: '',
+  distance: '',
+  volume: '',
+  price: '',
+  total: '',
+  is_partial: false,
+  station: '',
+  notes: '',
+}
+
+const FIELD_IDS: Record<keyof FormValues, string> = {
+  date: 'fillup-date',
+  time: 'fillup-time',
+  mode: 'fillup-mode',
+  odometer: 'fillup-odometer',
+  distance: 'fillup-distance',
+  volume: 'fillup-volume',
+  price: 'fillup-price',
+  total: 'fillup-total',
+  is_partial: 'fillup-partial',
+  station: 'fillup-station',
+  notes: 'fillup-notes',
+}
+
+function round(value: number, decimals: number): number {
+  const factor = 10 ** decimals
+  return Math.round(value * factor) / factor
+}
+
+function numberToInput(value: number, decimals: number): string {
+  if (Number.isInteger(value)) {
+    return String(value)
+  }
+  return value.toFixed(decimals).replace(/\.?0+$/, '')
+}
+
+function nowTime(): string {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+}
+
+function focusFirstError(errors: Record<string, string>): void {
+  const first = Object.keys(errors)[0]
+  if (!first) {
+    return
+  }
+  const id = FIELD_IDS[first as keyof FormValues]
+  if (id) {
+    setTimeout(() => document.getElementById(id)?.focus(), 0)
+  }
+}
+
+/** The odometer a new entry builds on: the previous fill-up, or the vehicle's start. */
+function previousOdometerKm(
+  fillUps: FillUp[],
+  vehicle: Vehicle | null,
+  editing?: FillUp,
+): number | null {
+  const ordered = [...fillUps].sort((a, b) =>
+    a.filled_at === b.filled_at
+      ? a.odometer_km - b.odometer_km
+      : a.filled_at < b.filled_at
+        ? -1
+        : 1,
+  )
+  const candidates = editing
+    ? ordered.filter(
+        (entry) =>
+          entry.filled_at < editing.filled_at ||
+          (entry.filled_at === editing.filled_at &&
+            entry.odometer_km < editing.odometer_km),
+      )
+    : ordered
+  const previous = candidates.length > 0 ? candidates[candidates.length - 1] : null
+  return previous?.odometer_km ?? vehicle?.starting_odometer_km ?? null
+}
+
+function toValues(fillUp: FillUp, units: UnitSystem): FormValues {
+  const { date, time } = splitFilledAt(fillUp.filled_at)
+  const pricePerUnit = convertPricePerLiterToDisplay(fillUp.price_per_liter, units)
+  const total = fillUp.volume_l * fillUp.price_per_liter
+  return {
+    date,
+    time,
+    mode: 'odometer',
+    odometer: odometerToInput(fillUp.odometer_km, units),
+    distance: '',
+    volume: volumeToInput(fillUp.volume_l, units),
+    price: numberToInput(pricePerUnit, 3),
+    total: numberToInput(total, 2),
+    is_partial: fillUp.is_partial,
+    station: fillUp.station ?? '',
+    notes: fillUp.notes ?? '',
+  }
+}
+
+function validateField(
+  field: keyof FormValues,
+  values: FormValues,
+  baseKm: number | null,
+  units: UnitSystem,
+): string {
+  const today = todayISO()
+  switch (field) {
+    case 'date':
+      if (!values.date.trim()) {
+        return 'Date is required.'
+      }
+      if (values.date > today) {
+        return 'Date cannot be in the future.'
+      }
+      return ''
+    case 'time':
+      if (!values.time.trim()) {
+        return 'Time is required.'
+      }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(values.time.trim())) {
+        return 'Enter a valid time (HH:MM).'
+      }
+      if (values.date === today && values.time > nowTime()) {
+        return 'Time cannot be in the future.'
+      }
+      return ''
+    case 'odometer': {
+      const odometer = Number(values.odometer)
+      if (!values.odometer.trim()) {
+        return 'Odometer is required.'
+      }
+      if (!Number.isFinite(odometer) || odometer < 0) {
+        return 'Enter an odometer of 0 or greater.'
+      }
+      if (
+        baseKm !== null &&
+        convertDisplayToKilometers(odometer, units) <= baseKm
+      ) {
+        return `Odometer must be greater than ${formatOdometer(baseKm, units)}.`
+      }
+      return ''
+    }
+    case 'distance': {
+      const distance = Number(values.distance)
+      if (!values.distance.trim()) {
+        return 'Distance is required.'
+      }
+      if (!Number.isFinite(distance) || distance <= 0) {
+        return 'Enter a distance greater than 0.'
+      }
+      return ''
+    }
+    case 'volume': {
+      const volume = Number(values.volume)
+      if (!values.volume.trim()) {
+        return 'Volume is required.'
+      }
+      if (!Number.isFinite(volume) || volume <= 0) {
+        return 'Enter a volume greater than 0.'
+      }
+      return ''
+    }
+    case 'price': {
+      const price = Number(values.price)
+      if (!values.price.trim()) {
+        return 'Price is required.'
+      }
+      if (!Number.isFinite(price) || price <= 0) {
+        return 'Enter a price greater than 0.'
+      }
+      return ''
+    }
+    case 'station':
+      if (values.station.trim().length > 80) {
+        return 'Station must be 80 characters or fewer.'
+      }
+      return ''
+    case 'notes':
+      if (values.notes.trim().length > 2000) {
+        return 'Notes must be 2000 characters or fewer.'
+      }
+      return ''
+    default:
+      return ''
+  }
+}
+
+function validateAll(
+  values: FormValues,
+  baseKm: number | null,
+  units: UnitSystem,
+): Record<string, string> {
+  const errors: Record<string, string> = {}
+  const fields: Array<keyof FormValues> = [
+    'date',
+    'time',
+    values.mode === 'odometer' ? 'odometer' : 'distance',
+    'volume',
+    'price',
+    'station',
+    'notes',
+  ]
+  for (const field of fields) {
+    const message = validateField(field, values, baseKm, units)
+    if (message) {
+      errors[field] = message
+    }
+  }
+  return errors
+}
+
+function toPayload(
+  values: FormValues,
+  baseKm: number | null,
+  units: UnitSystem,
+): FillUpInput {
+  let odometerKm: number
+  if (values.mode === 'odometer') {
+    odometerKm = round(convertDisplayToKilometers(Number(values.odometer), units), 1)
+  } else {
+    odometerKm = round(
+      (baseKm ?? 0) + convertDisplayToKilometers(Number(values.distance), units),
+      1,
+    )
+  }
+
+  return {
+    filled_at: `${values.date}T${values.time}:00`,
+    odometer_km: odometerKm,
+    volume_l: round(convertDisplayToLiters(Number(values.volume), units), 2),
+    price_per_liter: round(
+      convertPricePerUnitToLiter(Number(values.price), units),
+      4,
+    ),
+    is_partial: values.is_partial,
+    station: values.station.trim() || null,
+    notes: values.notes.trim() || null,
+  }
+}
+
+type FieldProps = {
+  id: string
+  label: string
+  required?: boolean
+  error?: string
+  valid?: boolean
+  hint?: string
+  full?: boolean
+  children: ReactNode
+}
+
+function Field({ id, label, required, error, valid, hint, full, children }: FieldProps) {
+  return (
+    <div
+      className={`field${full ? ' field--full' : ''}${
+        error ? ' field--invalid' : ''
+      }${valid ? ' field--valid' : ''}`}
+    >
+      <label htmlFor={id}>
+        {label}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </label>
+      {children}
+      {hint ? <p className="field__hint">{hint}</p> : null}
+      {error ? (
+        <p className="field__error" id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export function FillUpFormPage({ mode }: { mode: Mode }) {
+  const isEdit = mode === 'edit'
+  const { vehicleId, fillUpId } = useParams()
+  const navigate = useNavigate()
+  const { units } = useUnits()
+  const { symbol } = useCurrency()
+
+  const [vehicle, setVehicle] = useState<Vehicle | null>(null)
+  const [fillUps, setFillUps] = useState<FillUp[]>([])
+  const [editing, setEditing] = useState<FillUp | null>(null)
+  const [values, setValues] = useState<FormValues>(EMPTY)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [loadError, setLoadError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [validFields, setValidFields] = useState<Record<string, boolean>>({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!vehicleId) {
+      return
+    }
+
+    let active = true
+    Promise.all([getVehicle(vehicleId), listFillUps(vehicleId)])
+      .then(([loadedVehicle, loadedFillUps]) => {
+        if (!active) {
+          return
+        }
+        setVehicle(loadedVehicle)
+        setFillUps(loadedFillUps)
+
+        if (isEdit) {
+          const target = loadedFillUps.find((entry) => entry.id === fillUpId)
+          if (!target) {
+            setLoadError('Fill-up not found.')
+            setStatus('error')
+            return
+          }
+          setEditing(target)
+          setValues(toValues(target, units))
+        } else {
+          setValues({ ...EMPTY, date: todayISO(), time: nowTime() })
+        }
+        setStatus('ready')
+      })
+      .catch((loadFailure) => {
+        if (!active) {
+          return
+        }
+        setLoadError(errorMessage(loadFailure))
+        setStatus('error')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [vehicleId, fillUpId, isEdit, units])
+
+  const baseKm =
+    status === 'ready' ? previousOdometerKm(fillUps, vehicle, editing ?? undefined) : null
+  const distanceEnabled = baseKm !== null
+
+  const applyValue = (next: FormValues) => {
+    setValues(next)
+    setFieldErrors((current) => {
+      const copy = { ...current }
+      for (const key of Object.keys(copy)) {
+        if (copy[key] && !validateField(key as keyof FormValues, next, baseKm, units)) {
+          delete copy[key]
+        }
+      }
+      return copy
+    })
+  }
+
+  const markField = (field: keyof FormValues, next: FormValues) => {
+    const error = validateField(field, next, baseKm, units)
+    setFieldErrors((current) => {
+      const copy = { ...current }
+      if (error) {
+        copy[field] = error
+      } else {
+        delete copy[field]
+      }
+      return copy
+    })
+    setValidFields((current) => {
+      const copy = { ...current }
+      if (!error && String(next[field] ?? '').trim() !== '') {
+        copy[field] = true
+      } else {
+        delete copy[field]
+      }
+      return copy
+    })
+  }
+
+  const handleChange =
+    (field: keyof FormValues) =>
+    (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const next = { ...values, [field]: event.target.value }
+      applyValue(next)
+      markField(field, next)
+    }
+
+  const handleLinkedChange =
+    (field: LinkedField) => (event: ChangeEvent<HTMLInputElement>) => {
+      const linked = deriveLinkedValues(
+        { volume: values.volume, price: values.price, total: values.total },
+        field,
+        event.target.value,
+      )
+      const next = { ...values, volume: linked.volume, price: linked.price, total: linked.total }
+      applyValue(next)
+      markField(field, next)
+    }
+
+  const switchMode = (nextMode: EntryMode) => {
+    setValues((current) => ({ ...current, mode: nextMode }))
+    setFieldErrors((current) => {
+      const copy = { ...current }
+      delete copy.odometer
+      delete copy.distance
+      return copy
+    })
+    setValidFields((current) => {
+      const copy = { ...current }
+      delete copy.odometer
+      delete copy.distance
+      return copy
+    })
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const errors = validateAll(values, baseKm, units)
+    setFieldErrors(errors)
+    setValidFields({})
+    setFormError('')
+    if (Object.keys(errors).length > 0) {
+      focusFirstError(errors)
+      return
+    }
+
+    if (!vehicleId) {
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const payload = toPayload(values, baseKm, units)
+      if (isEdit && fillUpId) {
+        await updateFillUp(vehicleId, fillUpId, payload)
+      } else {
+        await createFillUp(vehicleId, payload)
+      }
+      navigate(`/vehicles/${vehicleId}`)
+    } catch (submitError) {
+      if (submitError instanceof ApiError) {
+        setFieldErrors(submitError.fieldErrors)
+        setFormError(submitError.detail)
+        focusFirstError(submitError.fieldErrors)
+      } else {
+        setFormError(errorMessage(submitError))
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (status === 'loading') {
+    return <LoadingState label="Loading fill-up…" />
+  }
+
+  if (status === 'error') {
+    return (
+      <section className="page">
+        <p className="breadcrumb">
+          <Link to={`/vehicles/${vehicleId ?? ''}`}>← Back</Link>
+        </p>
+        <ErrorState message={loadError} />
+      </section>
+    )
+  }
+
+  const backTo = `/vehicles/${vehicleId ?? ''}`
+  const odometerLabel = odometerUnitLabel(units)
+  const volumeLabel = volumeUnitLabel(units)
+
+  return (
+    <section className="page">
+      <p className="breadcrumb">
+        <Link to={backTo}>← Back</Link>
+      </p>
+
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Fill-up</p>
+          <h1>{isEdit ? 'Edit fill-up' : 'Add fill-up'}</h1>
+        </div>
+        <button
+          type="submit"
+          form="fillup-form"
+          className="button button--primary"
+          disabled={submitting}
+        >
+          ✓ Save
+        </button>
+      </header>
+
+      {formError ? (
+        <div className="alert" role="alert">
+          {formError}
+        </div>
+      ) : null}
+
+      <form
+        id="fillup-form"
+        className="panel form"
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+      >
+        <div className="field-grid">
+          <Field
+            id="fillup-mode"
+            label="Entry"
+            full
+            hint={
+              baseKm !== null
+                ? `Last known odometer: ${formatOdometer(baseKm, units)}`
+                : 'Enter the full odometer for your first fill-up.'
+            }
+          >
+            <div className="segmented" role="group">
+              <button
+                type="button"
+                className={`segmented__item${values.mode === 'odometer' ? ' segmented__item--active' : ''}`}
+                onClick={() => switchMode('odometer')}
+              >
+                Odometer
+              </button>
+              <button
+                type="button"
+                className={`segmented__item${values.mode === 'distance' ? ' segmented__item--active' : ''}`}
+                disabled={!distanceEnabled}
+                onClick={() => switchMode('distance')}
+              >
+                Distance driven
+              </button>
+            </div>
+          </Field>
+
+          {values.mode === 'odometer' ? (
+            <Field
+              id="fillup-odometer"
+              label={`Odometer (${odometerLabel})`}
+              required
+              error={fieldErrors.odometer}
+              valid={validFields.odometer}
+            >
+              <input
+                id="fillup-odometer"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={values.odometer}
+                onChange={handleChange('odometer')}
+                aria-invalid={Boolean(fieldErrors.odometer)}
+                aria-describedby={
+                  fieldErrors.odometer ? 'fillup-odometer-error' : undefined
+                }
+              />
+            </Field>
+          ) : (
+            <Field
+              id="fillup-distance"
+              label={`Distance driven (${odometerLabel})`}
+              required
+              error={fieldErrors.distance}
+              valid={validFields.distance}
+            >
+              <input
+                id="fillup-distance"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={values.distance}
+                onChange={handleChange('distance')}
+                aria-invalid={Boolean(fieldErrors.distance)}
+                aria-describedby={
+                  fieldErrors.distance ? 'fillup-distance-error' : undefined
+                }
+              />
+            </Field>
+          )}
+
+          <div className="linked-fields">
+            <Field
+              id="fillup-volume"
+              label={`Volume (${volumeLabel})`}
+              required
+              error={fieldErrors.volume}
+              valid={validFields.volume}
+            >
+              <input
+                id="fillup-volume"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={values.volume}
+                onChange={handleLinkedChange('volume')}
+                aria-invalid={Boolean(fieldErrors.volume)}
+                aria-describedby={
+                  fieldErrors.volume ? 'fillup-volume-error' : undefined
+                }
+              />
+            </Field>
+
+            <Field
+              id="fillup-price"
+              label={`Price (${symbol}/${volumeLabel})`}
+              required
+              error={fieldErrors.price}
+              valid={validFields.price}
+            >
+              <input
+                id="fillup-price"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder={`${symbol} /${volumeLabel}`}
+                value={values.price}
+                onChange={handleLinkedChange('price')}
+                aria-invalid={Boolean(fieldErrors.price)}
+                aria-describedby={
+                  fieldErrors.price ? 'fillup-price-error' : undefined
+                }
+              />
+            </Field>
+
+            <Field id="fillup-total" label="Total cost" full>
+              <input
+                id="fillup-total"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder={`${symbol}0.00`}
+                value={values.total}
+                onChange={handleLinkedChange('total')}
+              />
+            </Field>
+          </div>
+
+          <Field id="fillup-date" label="Date" required error={fieldErrors.date} valid={validFields.date}>
+            <input
+              id="fillup-date"
+              type="date"
+              value={values.date}
+              max={todayISO()}
+              onChange={handleChange('date')}
+              aria-invalid={Boolean(fieldErrors.date)}
+              aria-describedby={fieldErrors.date ? 'fillup-date-error' : undefined}
+            />
+          </Field>
+
+          <Field id="fillup-time" label="Time" required error={fieldErrors.time} valid={validFields.time}>
+            <input
+              id="fillup-time"
+              type="time"
+              value={values.time}
+              onChange={handleChange('time')}
+              aria-invalid={Boolean(fieldErrors.time)}
+              aria-describedby={fieldErrors.time ? 'fillup-time-error' : undefined}
+            />
+          </Field>
+
+          <Field id="fillup-partial" label="Tank" full>
+            <label className="switch">
+              <input
+                id="fillup-partial"
+                type="checkbox"
+                checked={values.is_partial}
+                onChange={(event) =>
+                  setValues((current) => ({
+                    ...current,
+                    is_partial: event.target.checked,
+                  }))
+                }
+              />
+              <span>This was a partial fill</span>
+            </label>
+          </Field>
+
+          <Field id="fillup-station" label="Station" error={fieldErrors.station} valid={validFields.station}>
+            <input
+              id="fillup-station"
+              value={values.station}
+              onChange={handleChange('station')}
+              autoComplete="off"
+              aria-invalid={Boolean(fieldErrors.station)}
+              aria-describedby={
+                fieldErrors.station ? 'fillup-station-error' : undefined
+              }
+            />
+          </Field>
+
+          <Field id="fillup-notes" label="Notes" error={fieldErrors.notes} valid={validFields.notes} full>
+            <textarea
+              id="fillup-notes"
+              rows={3}
+              value={values.notes}
+              onChange={handleChange('notes')}
+              aria-invalid={Boolean(fieldErrors.notes)}
+              aria-describedby={
+                fieldErrors.notes ? 'fillup-notes-error' : undefined
+              }
+            />
+          </Field>
+        </div>
+
+        <div className="form-actions">
+          <Link className="button button--ghost" to={backTo}>
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={submitting}
+          >
+            {submitting ? 'Saving…' : 'Save fill-up'}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}

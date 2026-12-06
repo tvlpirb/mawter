@@ -19,7 +19,7 @@ def test_defaults_match_documented_local_values() -> None:
     settings = Settings()
 
     assert settings.database_url == "sqlite:///var/dev.db"
-    assert settings.api_host == "127.0.0.1"
+    assert settings.api_host == "0.0.0.0"
     assert settings.api_port == 8000
     assert settings.cors_origins == ["http://localhost:5173"]
 

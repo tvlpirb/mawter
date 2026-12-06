@@ -1,0 +1,213 @@
+"""Pydantic request and response schemas for the API."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from uuid import UUID
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
+
+MIN_VEHICLE_YEAR = 1886
+
+
+def max_vehicle_year() -> int:
+    """Return the latest acceptable model year (current year plus one)."""
+    return datetime.now(UTC).year + 1
+
+
+class VehicleStatusFilter(StrEnum):
+    """Archive-state filter for the vehicle list."""
+
+    active = "active"
+    archived = "archived"
+    all = "all"
+
+
+class VehicleBase(BaseModel):
+    """Fields shared by vehicle requests and responses."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=80)
+    make: str = Field(min_length=1, max_length=80)
+    model: str = Field(min_length=1, max_length=80)
+    year: int = Field(ge=MIN_VEHICLE_YEAR)
+    license_plate: str | None = Field(default=None, max_length=32)
+    starting_odometer_km: float | None = Field(default=None, ge=0)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("year")
+    @classmethod
+    def _year_not_in_future(cls, value: int) -> int:
+        maximum = max_vehicle_year()
+        if value > maximum:
+            raise ValueError(f"year must be between {MIN_VEHICLE_YEAR} and {maximum}")
+        return value
+
+    @field_validator("license_plate", "notes")
+    @classmethod
+    def _blank_strings_to_none(cls, value: str | None) -> str | None:
+        return value or None
+
+
+class VehicleCreate(VehicleBase):
+    """Request body for creating a vehicle."""
+
+
+class VehicleUpdate(BaseModel):
+    """Request body for a partial vehicle update."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    make: str | None = Field(default=None, min_length=1, max_length=80)
+    model: str | None = Field(default=None, min_length=1, max_length=80)
+    year: int | None = Field(default=None, ge=MIN_VEHICLE_YEAR)
+    license_plate: str | None = Field(default=None, max_length=32)
+    starting_odometer_km: float | None = Field(default=None, ge=0)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("year")
+    @classmethod
+    def _year_not_in_future(cls, value: int | None) -> int | None:
+        if value is None:
+            return None
+        maximum = max_vehicle_year()
+        if value > maximum:
+            raise ValueError(f"year must be between {MIN_VEHICLE_YEAR} and {maximum}")
+        return value
+
+    @field_validator("license_plate", "notes")
+    @classmethod
+    def _blank_strings_to_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    @model_validator(mode="after")
+    def _required_fields_cannot_be_null(self) -> VehicleUpdate:
+        for field in ("name", "make", "model", "year"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class VehicleRead(VehicleBase):
+    """Vehicle representation returned by the API."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True, str_strip_whitespace=True)
+
+    id: UUID
+    archived_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("archived_at", "created_at", "updated_at")
+    def _serialize_utc(self, value: datetime | None) -> str | None:
+        """Serialize timestamps as RFC 3339 UTC strings, even from SQLite."""
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class VehicleList(BaseModel):
+    """Envelope for a vehicle list response."""
+
+    items: list[VehicleRead]
+
+
+class FillUpBase(BaseModel):
+    """Fields shared by fill-up requests and responses."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    filled_at: datetime
+    odometer_km: float = Field(ge=0)
+    volume_l: float = Field(gt=0)
+    price_per_liter: float = Field(gt=0)
+    is_partial: bool = False
+    station: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("filled_at")
+    @classmethod
+    def _filled_at_not_in_future(cls, value: datetime) -> datetime:
+        if value > datetime.now():
+            raise ValueError("filled_at cannot be in the future")
+        return value
+
+    @field_validator("station", "notes")
+    @classmethod
+    def _blank_strings_to_none(cls, value: str | None) -> str | None:
+        return value or None
+
+
+class FillUpCreate(FillUpBase):
+    """Request body for creating a fill-up."""
+
+
+class FillUpUpdate(BaseModel):
+    """Request body for a partial fill-up update."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    filled_at: datetime | None = None
+    odometer_km: float | None = Field(default=None, ge=0)
+    volume_l: float | None = Field(default=None, gt=0)
+    price_per_liter: float | None = Field(default=None, gt=0)
+    is_partial: bool | None = None
+    station: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("filled_at")
+    @classmethod
+    def _filled_at_not_in_future(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value > datetime.now():
+            raise ValueError("filled_at cannot be in the future")
+        return value
+
+    @field_validator("station", "notes")
+    @classmethod
+    def _blank_strings_to_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    @model_validator(mode="after")
+    def _required_fields_cannot_be_null(self) -> FillUpUpdate:
+        for field in ("filled_at", "odometer_km", "volume_l", "price_per_liter"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class FillUpRead(FillUpBase):
+    """Fill-up representation returned by the API."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True, str_strip_whitespace=True)
+
+    id: UUID
+    vehicle_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("created_at", "updated_at")
+    def _serialize_utc(self, value: datetime) -> str:
+        """Serialize timestamps as RFC 3339 UTC strings, even from SQLite."""
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class FillUpList(BaseModel):
+    """Envelope for a fill-up list response."""
+
+    items: list[FillUpRead]

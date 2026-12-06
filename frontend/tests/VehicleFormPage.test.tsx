@@ -1,0 +1,140 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
+import { VehicleFormPage } from '../src/pages/VehicleFormPage'
+
+const vehicle = {
+  id: 'abc',
+  name: 'Daily driver',
+  make: 'Toyota',
+  model: 'Corolla',
+  year: 2020,
+  license_plate: 'ABC-123',
+  starting_odometer_km: 1000,
+  notes: 'Garage kept',
+  archived_at: null,
+  created_at: '2026-12-04T00:00:00+00:00',
+  updated_at: '2026-12-04T00:00:00+00:00',
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function renderCreate() {
+  return render(
+    <MemoryRouter initialEntries={['/vehicles/new']}>
+      <Routes>
+        <Route path="/vehicles/new" element={<VehicleFormPage mode="create" />} />
+        <Route path="/vehicles" element={<div>Vehicle list</div>} />
+        <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function renderEdit() {
+  return render(
+    <MemoryRouter initialEntries={['/vehicles/abc/edit']}>
+      <Routes>
+        <Route
+          path="/vehicles/:vehicleId/edit"
+          element={<VehicleFormPage mode="edit" />}
+        />
+        <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('VehicleFormPage', () => {
+  it('validates required fields before submitting', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderCreate()
+    fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
+
+    expect(await screen.findByText('Name is required.')).toBeInTheDocument()
+    expect(screen.getByText('Make is required.')).toBeInTheDocument()
+    expect(screen.getByText('Model is required.')).toBeInTheDocument()
+    expect(screen.getByText('Year is required.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText(/^Name/)),
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('creates a vehicle and navigates to its detail page', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ ...vehicle, id: 'new-id' }, 201))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderCreate()
+    fireEvent.change(screen.getByLabelText(/^Name/), {
+      target: { value: ' Daily ' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Make/), {
+      target: { value: ' Toyota ' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Model/), {
+      target: { value: ' Corolla ' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Year/), {
+      target: { value: '2020' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
+
+    expect(await screen.findByText('Vehicle list')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/vehicles'),
+      expect.objectContaining({ method: 'POST' }),
+    )
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      name: 'Daily',
+      make: 'Toyota',
+      model: 'Corolla',
+      year: 2020,
+      license_plate: null,
+      starting_odometer_km: null,
+      notes: null,
+    })
+  })
+
+  it('sends only changed fields when editing', async () => {
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === 'PATCH'
+            ? jsonResponse({ ...vehicle, name: 'Renamed' })
+            : jsonResponse(vehicle),
+        ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderEdit()
+    const name = (await screen.findByDisplayValue('Daily driver')) as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'Renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
+
+    expect(await screen.findByText('Vehicle detail')).toBeInTheDocument()
+
+    const patchCall = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === 'PATCH',
+    )
+    expect(patchCall).toBeDefined()
+    const init = patchCall?.[1] as RequestInit
+    expect(JSON.parse(String(init.body))).toEqual({ name: 'Renamed' })
+  })
+})
