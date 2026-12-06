@@ -112,8 +112,7 @@ describe('document metadata', () => {
     expect(html).toContain('viewport-fit=cover')
   })
 
-  it('themes the browser chrome for light and dark color schemes', () => {
-    expect(html).toContain('name="theme-color" content="#f4f1ea"')
-    expect(html).toContain('name="theme-color" content="#16171a"')
+  it('themes the browser chrome to match the app', () => {
+    expect(html).toContain('name="theme-color" content="#0e1114"')
   })
 })

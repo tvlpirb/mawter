@@ -14,6 +14,7 @@
   --danger-border: #f1b5ad;
   --success: #1f7a3f;
   --shadow: 0 1px 2px rgba(27, 29, 31, 0.08);
+  --radius: 0.5rem;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -55,6 +56,103 @@
     --success: #3fb950;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   }
+}
+
+[data-theme='paper'] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #5a6270;
+  --text-h: #14181f;
+  --border: #e2e6ea;
+  --code-bg: #eef0f3;
+  --accent: #2456d6;
+  --accent-bg: rgba(36, 86, 214, 0.08);
+  --accent-border: rgba(36, 86, 214, 0.4);
+  --on-accent: #ffffff;
+  --danger: #d92d20;
+  --danger-bg: #fef1f0;
+  --danger-border: #f2b8b3;
+  --success: #1d7a4d;
+  --shadow: 0 1px 2px rgba(20, 24, 31, 0.06);
+  color-scheme: light;
+}
+
+[data-theme='carbon'] {
+  --bg: #0e1114;
+  --surface: #161a1e;
+  --text: #a7adb4;
+  --text-h: #eef1f3;
+  --border: #2a3036;
+  --code-bg: #1e2328;
+  --accent: #ff7a1a;
+  --accent-bg: rgba(255, 122, 26, 0.14);
+  --accent-border: rgba(255, 122, 26, 0.45);
+  --on-accent: #161a1e;
+  --danger: #f4645a;
+  --danger-bg: rgba(217, 45, 32, 0.16);
+  --danger-border: rgba(242, 184, 179, 0.4);
+  --success: #4cc38a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+[data-theme='racing'] {
+  --bg: #f5f6f7;
+  --surface: #ffffff;
+  --text: #5c6168;
+  --text-h: #15171a;
+  --border: #e1e4e7;
+  --code-bg: #eef0f2;
+  --accent: #c8102e;
+  --accent-bg: rgba(200, 16, 46, 0.08);
+  --accent-border: rgba(200, 16, 46, 0.4);
+  --on-accent: #ffffff;
+  --danger: #b91c1c;
+  --danger-bg: #fef1f1;
+  --danger-border: #f3b3b3;
+  --success: #15803d;
+  --shadow: 0 1px 2px rgba(21, 23, 26, 0.06);
+  color-scheme: light;
+}
+
+[data-language='material'] {
+  --radius: 1rem;
+}
+
+[data-language='skeuo'] {
+  --radius: 0.6rem;
+}
+
+[data-language='neumorphic'] {
+  --radius: 1.1rem;
+}
+
+[data-language='neobrutal'] {
+  --radius: 0.25rem;
+}
+
+[data-language='bento'] {
+  --radius: 0.9rem;
+}
+
+[data-language='ledger'] {
+  --radius: 0;
+}
+
+[data-language='instrument'] {
+  --radius: 0.4rem;
+}
+
+[data-language='swiss'] {
+  --radius: 0;
+}
+
+[data-density='compact'] {
+  font-size: 14px;
+}
+
+[data-shape='sharp'] {
+  --radius: 0.15rem;
 }
 
 #root {

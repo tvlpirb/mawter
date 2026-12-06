@@ -1,7 +1,7 @@
 # driveIQ — design overview
 
 - Status: Draft
-- Last updated: 2026-12-05
+- Last updated: 2026-12-06
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -108,31 +108,34 @@ content area and denser tables/lists.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/activity`, `/settings`. Client-side routing
   uses React Router (see [ADR 0007](decisions/0007-client-side-routing.md)).
-- Installed/standalone mode respects safe-area insets and the system theme.
+- Installed/standalone mode respects safe-area insets.
 
 Structural routing changes should be recorded in an ADR and reflected here.
 
 ## 6. Visual language
 
-**Known direction**
+**Known**
 
-- Asphalt & Amber: warm paper (`#f4f1ea`) and graphite (`#1b1d1f`) surfaces
-  with a signal-amber accent (`#b45309` light, `#f59e0b` dark) and brake red
-  for destructive actions.
+- **Carbon theme**: a dark instrument-cluster palette — background `#0e1114`,
+  surface `#161a1e`, signal-orange accent `#ff7a1a`, and semantic success and
+  danger colors for states.
+- **Instrument language**: monospace readouts for figures, a subtle accent
+  frame on surfaces, and accent separators.
+- **Compact density** with **rounded** corners is the default.
+- Design tokens are applied via `data-theme`, `data-language`, `data-density`,
+  and `data-shape` attributes on `<html>`, backed by CSS custom properties.
+  Nine languages exist (Flat, Material, Skeuomorphic, Neumorphic, Neobrutal,
+  Bento, Ledger, Instrument, Swiss); Instrument is the default.
 - Automotive cues kept restrained: a gauge brand mark, plate-style tags,
-  tabular odometer readouts, dashed lane dividers, 6–8px radii, and hairline
-  borders.
-- Light and dark themes driven by the system preference.
-- System font stack, a 4/8px spacing scale, tabular numerals, and consistent
-  corner radii.
-- A visible focus ring and WCAG AA contrast in both themes.
+  tabular odometer readouts, and dashed lane dividers.
+- System font stack, tabular numerals, a visible focus ring, and WCAG AA
+  contrast.
 
 **Open**
 
-- Refine the final palette values, type scale, icon set, and brand identity.
+- A dedicated numeric/display font for readouts.
 - Motion and elevation details.
-- The current implementation uses plain CSS and the existing custom
-  properties; introducing a component library would need an ADR.
+- Component-library decision (plain CSS and custom properties for now).
 
 ## 7. Components and states
 

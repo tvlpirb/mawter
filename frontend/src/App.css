@@ -58,7 +58,7 @@
 .nav-link {
   display: block;
   padding: 0.55rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   color: var(--text);
   font-weight: 500;
   text-decoration: none;
@@ -216,7 +216,7 @@
 .panel {
   padding: 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -227,7 +227,7 @@
   min-height: 2.75rem;
   padding: 0.55rem 1rem;
   border: 1px solid transparent;
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -308,14 +308,14 @@
   width: fit-content;
   padding: 0.2rem;
   border: 1px solid var(--border);
-  border-radius: 0.45rem;
+  border-radius: var(--radius);
   background: var(--code-bg);
 }
 
 .segmented__item {
   padding: 0.4rem 0.85rem;
   border: 0;
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -344,7 +344,7 @@
   gap: 0.9rem;
   padding: 0.9rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
   color: inherit;
   text-decoration: none;
@@ -410,7 +410,7 @@
   display: inline-block;
   padding: 0.15rem 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-radius: var(--radius);
   color: var(--text);
   font-size: 0.7rem;
   font-weight: 600;
@@ -424,7 +424,7 @@
   gap: 0.45rem;
   padding: 0.15rem 0.45rem;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-radius: var(--radius);
   background: var(--code-bg);
   color: var(--text-h);
   font-family: var(--mono);
@@ -466,7 +466,7 @@
   gap: 0.75rem;
   padding: 3rem 1.5rem;
   border: 1px dashed var(--border);
-  border-radius: 0.9rem;
+  border-radius: var(--radius);
   text-align: center;
 }
 
@@ -534,7 +534,7 @@
   margin: 0;
   padding: 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -612,7 +612,7 @@
   width: 100%;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   background: var(--bg);
   box-sizing: border-box;
   color: var(--text-h);
@@ -664,7 +664,7 @@
 .alert {
   padding: 0.75rem 1rem;
   border: 1px solid var(--danger-border);
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   background: var(--danger-bg);
   color: var(--danger);
 }
@@ -684,7 +684,7 @@
   max-width: 28rem;
   padding: 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -769,7 +769,7 @@
 .fillup-row {
   position: relative;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -799,7 +799,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.85rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
   transition: transform 0.15s ease;
 }
@@ -852,7 +852,7 @@
   height: 2.5rem;
   place-items: center;
   border: 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text);
   font-size: 1.3rem;
@@ -883,7 +883,7 @@
   min-width: 8rem;
   padding: 0.25rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -892,7 +892,7 @@
   display: block;
   padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text-h);
   font: inherit;
@@ -959,7 +959,7 @@
 .log-card {
   padding: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -1013,7 +1013,7 @@
 .log-summary {
   padding: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -1100,7 +1100,7 @@
   height: 1.6rem;
   place-items: center;
   border: 0;
-  border-radius: 0.3rem;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text);
   font-size: 1.1rem;
@@ -1143,7 +1143,7 @@
   min-width: 12rem;
   padding: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -1163,7 +1163,7 @@
   align-items: center;
   gap: 0.6rem;
   padding: 0.5rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius);
   color: var(--text-h);
   font-weight: 600;
   text-decoration: none;
@@ -1171,6 +1171,366 @@
 
 .fab-menu__item:hover {
   background: var(--accent-bg);
+}
+
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.theme-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-option--active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.theme-option__dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.design-label {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+[data-density='compact'] .card,
+[data-density='compact'] .panel,
+[data-density='compact'] .log-card,
+[data-density='compact'] .log-summary {
+  padding: 0.6rem;
+}
+
+[data-density='compact'] .page {
+  gap: 0.5rem;
+}
+
+[data-density='compact'] .field-grid,
+[data-density='compact'] .linked-fields {
+  gap: 0.5rem;
+}
+
+[data-density='compact'] .field input,
+[data-density='compact'] .field textarea {
+  padding: 0.4rem 0.5rem;
+}
+
+[data-density='compact'] .log-list {
+  gap: 0.4rem;
+}
+
+[data-density='compact'] .log-card__grid {
+  margin-top: 0.4rem;
+}
+
+/* Design language: Material — elevation instead of borders. */
+[data-language='material'] .card,
+[data-language='material'] .panel,
+[data-language='material'] .log-card,
+[data-language='material'] .log-summary,
+[data-language='material'] .dialog {
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+[data-language='material'] .button {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+[data-language='material'] .button--ghost {
+  border-color: transparent;
+  background: var(--accent-bg);
+  box-shadow: none;
+}
+
+[data-language='material'] .field input,
+[data-language='material'] .field textarea {
+  border-color: transparent;
+  border-bottom: 2px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--code-bg);
+}
+
+[data-language='material'] .segmented {
+  border-color: transparent;
+}
+
+[data-language='material'] .fab {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* Design language: Skeuomorphic — gradients, bevels, depth. */
+[data-language='skeuo'] .card,
+[data-language='skeuo'] .panel,
+[data-language='skeuo'] .log-card,
+[data-language='skeuo'] .log-summary,
+[data-language='skeuo'] .dialog {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--surface) 93%, #ffffff),
+    color-mix(in srgb, var(--surface) 90%, #000000)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+[data-language='skeuo'] .button {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+[data-language='skeuo'] .button--primary {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 90%, #ffffff),
+    color-mix(in srgb, var(--accent) 86%, #000000)
+  );
+}
+
+[data-language='skeuo'] .button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+
+[data-language='skeuo'] .field input,
+[data-language='skeuo'] .field textarea {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* Design language: Neumorphic — soft dual shadows. */
+[data-language='neumorphic'] .card,
+[data-language='neumorphic'] .panel,
+[data-language='neumorphic'] .log-card,
+[data-language='neumorphic'] .log-summary {
+  border-color: transparent;
+  background: var(--bg);
+  box-shadow:
+    6px 6px 14px rgba(0, 0, 0, 0.07),
+    -6px -6px 14px color-mix(in srgb, var(--bg) 70%, #ffffff);
+}
+
+[data-language='neumorphic'] .button {
+  border-color: transparent;
+  box-shadow:
+    4px 4px 10px rgba(0, 0, 0, 0.08),
+    -4px -4px 10px color-mix(in srgb, var(--bg) 70%, #ffffff);
+}
+
+[data-language='neumorphic'] .button:active {
+  box-shadow:
+    inset 4px 4px 10px rgba(0, 0, 0, 0.08),
+    inset -4px -4px 10px color-mix(in srgb, var(--bg) 70%, #ffffff);
+}
+
+[data-language='neumorphic'] .field input,
+[data-language='neumorphic'] .field textarea {
+  border-color: transparent;
+  background: var(--bg);
+  box-shadow:
+    inset 4px 4px 10px rgba(0, 0, 0, 0.08),
+    inset -4px -4px 10px color-mix(in srgb, var(--bg) 70%, #ffffff);
+}
+
+/* Design language: Neobrutalism — thick borders, hard offset shadows. */
+[data-language='neobrutal'] .card,
+[data-language='neobrutal'] .panel,
+[data-language='neobrutal'] .log-card,
+[data-language='neobrutal'] .log-summary,
+[data-language='neobrutal'] .dialog {
+  border: 2px solid var(--text-h);
+  box-shadow: 5px 5px 0 color-mix(in srgb, var(--text-h) 25%, transparent);
+}
+
+[data-language='neobrutal'] .button {
+  border: 2px solid var(--text-h);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--text-h) 25%, transparent);
+}
+
+[data-language='neobrutal'] .button--ghost {
+  background: var(--surface);
+}
+
+[data-language='neobrutal'] .button:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 color-mix(in srgb, var(--text-h) 25%, transparent);
+}
+
+[data-language='neobrutal'] .field input,
+[data-language='neobrutal'] .field textarea {
+  border: 2px solid var(--text-h);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--text-h) 18%, transparent);
+}
+
+[data-language='neobrutal'] .segmented {
+  border: 2px solid var(--text-h);
+}
+
+[data-language='neobrutal'] .tabbar {
+  border-top: 2px solid var(--text-h);
+}
+
+/* Design language: Bento — flat tiles arranged in a grid. */
+[data-language='bento'] .card,
+[data-language='bento'] .panel,
+[data-language='bento'] .log-card,
+[data-language='bento'] .log-summary {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+[data-language='bento'] .home {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+  text-align: left;
+}
+
+[data-language='bento'] .home__header {
+  grid-column: 1 / -1;
+  align-items: flex-start;
+}
+
+[data-language='bento'] .home__card {
+  max-width: none;
+}
+
+/* Design language: Ledger — ruled rows, monospace figures, no card chrome. */
+[data-language='ledger'] .card,
+[data-language='ledger'] .panel,
+[data-language='ledger'] .log-card,
+[data-language='ledger'] .log-summary {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+[data-language='ledger'] .log-summary {
+  border-top: 1px solid var(--border);
+}
+
+[data-language='ledger'] .log-list {
+  gap: 0;
+}
+
+[data-language='ledger'] .button,
+[data-language='ledger'] .field input,
+[data-language='ledger'] .field textarea,
+[data-language='ledger'] .segmented {
+  box-shadow: none;
+}
+
+[data-language='ledger'] .log-card__cost,
+[data-language='ledger'] .log-card__cell,
+[data-language='ledger'] .log-card__odometer,
+[data-language='ledger'] .log-summary__value {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+/* Design language: Instrument — monospace readouts, subtle accent frames. */
+[data-language='instrument'] .log-summary__value,
+[data-language='instrument'] .log-card__cost,
+[data-language='instrument'] .log-card__cell,
+[data-language='instrument'] .log-card__odometer {
+  font-family: var(--mono);
+}
+
+[data-language='instrument'] .card,
+[data-language='instrument'] .panel,
+[data-language='instrument'] .log-card,
+[data-language='instrument'] .log-summary {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+[data-language='instrument'] .log-month__header {
+  border-top: 1px solid var(--accent-border);
+}
+
+/* Design language: Swiss — sharp type, ruled headers, no shadows. */
+[data-language='swiss'] .card,
+[data-language='swiss'] .panel,
+[data-language='swiss'] .log-card,
+[data-language='swiss'] .log-summary {
+  box-shadow: none;
+  padding: 1.25rem;
+}
+
+[data-language='swiss'] .button {
+  box-shadow: none;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+[data-language='swiss'] h1,
+[data-language='swiss'] h2,
+[data-language='swiss'] h3 {
+  letter-spacing: -0.02em;
+}
+
+[data-language='swiss'] .log-month__header {
+  border-top-width: 2px;
+}
+
+/* Status badges (design lab / future maintenance states). */
+.status-badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.status-badge--done {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+
+.status-badge--overdue {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.status-badge--due {
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.status-badge--scheduled {
+  color: var(--text);
+  background: var(--code-bg);
+}
+
+.log-card__meta {
+  margin-top: 0.4rem;
+  color: var(--text);
+  font-size: 0.8rem;
 }
 
 @media (min-width: 768px) {
