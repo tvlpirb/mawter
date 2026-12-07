@@ -41,3 +41,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0002](0002-fill-up-logging.md) | Shipped | Fill-up logging |
 | [0003](0003-native-navigation.md) | Draft | Native-like navigation and back gestures |
 | [0004](0004-offline-sync.md) | Draft | Offline use and sync |
+| [0005](0005-import-export.md) | Draft | Import and export |

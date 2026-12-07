@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
+import { listFillUps } from '../api/fill-ups'
 import {
   useArchiveVehicle,
   useDeleteVehicle,
@@ -12,6 +13,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FillUpList } from '../components/FillUpList'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { VehicleAvatar } from '../components/VehicleAvatar'
+import { serializeVehicleCsv } from '../import-export/csv'
+import { downloadTextFile } from '../import-export/download'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
@@ -30,6 +33,8 @@ export function VehicleDetailPage() {
   const deleteMutation = useDeleteVehicle(vehicleId ?? '')
 
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   const busy =
     archiveMutation.isPending ||
@@ -81,6 +86,24 @@ export function VehicleDetailPage() {
     })
   }
 
+  const exportVehicle = async () => {
+    setExporting(true)
+    setExportError('')
+    try {
+      const fillUps = await listFillUps(vehicle.id)
+      const slug =
+        vehicle.name
+          .replace(/[^a-z0-9]+/gi, '-')
+          .replace(/^-+|-+$/g, '')
+          .toLowerCase() || 'vehicle'
+      downloadTextFile(`${slug}.csv`, serializeVehicleCsv({ vehicle, fillUps }))
+    } catch (error) {
+      setExportError(errorMessage(error))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <section className="page">
       <p className="breadcrumb">
@@ -90,6 +113,12 @@ export function VehicleDetailPage() {
       {actionError ? (
         <div className="alert" role="alert">
           {errorMessage(actionError)}
+        </div>
+      ) : null}
+
+      {exportError ? (
+        <div className="alert" role="alert">
+          {exportError}
         </div>
       ) : null}
 
@@ -110,6 +139,14 @@ export function VehicleDetailPage() {
           >
             Edit
           </Link>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => void exportVehicle()}
+            disabled={exporting}
+          >
+            Export
+          </button>
           {vehicle.archived_at ? (
             <>
               <button

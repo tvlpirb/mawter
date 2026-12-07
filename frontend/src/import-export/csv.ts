@@ -1,0 +1,349 @@
+import type { FillUp } from '../api/fill-ups'
+import type { Vehicle } from '../api/vehicles'
+import { newId } from '../offline/id'
+
+export type ParsedFillUp = {
+  guid: string
+  filledAt: string
+  odometerKm: number
+  volumeL: number
+  pricePerLiter: number | null
+  isPartial: boolean
+  station: string | null
+  notes: string | null
+}
+
+export type ParsedVehicle = {
+  guid: string
+  name: string
+  make: string
+  model: string
+  year: number
+  plate: string | null
+  notes: string | null
+  active: boolean
+  fillUps: ParsedFillUp[]
+}
+
+export type ExportEntry = {
+  vehicle: Vehicle
+  fillUps: FillUp[]
+}
+
+const VEHICLE_HEADER = [
+  'Name',
+  'Description',
+  'DistUnit',
+  'FuelUnit',
+  'ConsumptionUnit',
+  'ImportCSVDateFormat',
+  'VIN',
+  'Insurance',
+  'Plate',
+  'Make',
+  'Model',
+  'Year',
+  'TankCount',
+  'Tank1Type',
+  'Tank2Type',
+  'Active',
+  'Tank1Capacity',
+  'Tank2Capacity',
+  'FuelUnitTank2',
+  'FuelConsumptionTank2',
+  'guid',
+  'lastupdated',
+]
+
+const LOG_HEADER = [
+  'Data',
+  'Odo (km)',
+  'Fuel (litres)',
+  'Full',
+  'Price (optional)',
+  'l/100km (optional)',
+  'latitude (optional)',
+  'longitude (optional)',
+  'City (optional)',
+  'Notes (optional)',
+  'Missed',
+  'TankNumber',
+  'FuelType',
+  'VolumePrice',
+  'StationID (optional)',
+  'ExcludeDistance',
+  'UniqueId',
+  'TankCalc',
+  'Weather',
+  'guid',
+  'lastupdated',
+]
+
+function quote(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`
+}
+
+function csvLine(fields: string[]): string {
+  return fields.map(quote).join(',')
+}
+
+/** Newlines inside a quoted field would break line-based CSV parsing. */
+function sanitize(value: string | null): string {
+  return (value ?? '').replace(/[\r\n]+/g, ' ').trim()
+}
+
+function formatDecimal(value: number, decimals: number): string {
+  return String(Number(value.toFixed(decimals)))
+}
+
+function toEpochMs(iso: string): string {
+  const ms = Date.parse(iso)
+  return String(Number.isFinite(ms) ? ms : Date.now())
+}
+
+function filledAtForExport(filledAt: string): string {
+  return filledAt.slice(0, 16).replace('T', ' ')
+}
+
+function vehicleRow(vehicle: Vehicle): string[] {
+  return [
+    sanitize(vehicle.name),
+    sanitize(vehicle.notes),
+    '0',
+    '0',
+    '0',
+    'yyyy-MM-dd',
+    '',
+    '',
+    sanitize(vehicle.license_plate),
+    sanitize(vehicle.make),
+    sanitize(vehicle.model),
+    String(vehicle.year),
+    '1',
+    '100',
+    '0',
+    vehicle.archived_at ? '0' : '1',
+    '0.0',
+    '0.0',
+    '0',
+    '0',
+    vehicle.id,
+    toEpochMs(vehicle.updated_at),
+  ]
+}
+
+function logRow(fillUp: FillUp, uniqueId: number): string[] {
+  const total = fillUp.volume_l * fillUp.price_per_liter
+  return [
+    filledAtForExport(fillUp.filled_at),
+    formatDecimal(fillUp.odometer_km, 1),
+    formatDecimal(fillUp.volume_l, 3),
+    fillUp.is_partial ? '0' : '1',
+    formatDecimal(total, 2),
+    '',
+    '0.0',
+    '0.0',
+    sanitize(fillUp.station),
+    sanitize(fillUp.notes),
+    '0',
+    '1',
+    '110',
+    formatDecimal(fillUp.price_per_liter, 4),
+    '0',
+    '0.0',
+    String(uniqueId),
+    '0.0',
+    '',
+    fillUp.id,
+    toEpochMs(fillUp.updated_at),
+  ]
+}
+
+/** One vehicle's Fuelio-compatible CSV block (`## Vehicle` + `## Log`). */
+export function serializeVehicleCsv(entry: ExportEntry): string {
+  const fillUps = [...entry.fillUps].sort((a, b) =>
+    a.filled_at === b.filled_at
+      ? a.odometer_km - b.odometer_km
+      : a.filled_at < b.filled_at
+        ? -1
+        : 1,
+  )
+  const lines: string[] = [
+    csvLine(['## Vehicle']),
+    csvLine(VEHICLE_HEADER),
+    csvLine(vehicleRow(entry.vehicle)),
+    csvLine(['## Log']),
+    csvLine(LOG_HEADER),
+    ...fillUps.map((fillUp, index) => csvLine(logRow(fillUp, index + 1))),
+  ]
+  return lines.join('\n')
+}
+
+/** A full export: every vehicle's block, one after another. */
+export function serializeFullCsv(entries: ExportEntry[]): string {
+  return entries.map(serializeVehicleCsv).join('\n')
+}
+
+function parseCsvLine(line: string): string[] {
+  const fields: string[] = []
+  let current = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"'
+          i += 1
+        } else {
+          inQuotes = false
+        }
+      } else {
+        current += ch
+      }
+    } else if (ch === '"') {
+      inQuotes = true
+    } else if (ch === ',') {
+      fields.push(current)
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  fields.push(current)
+  return fields
+}
+
+function get(fields: string[], header: string[], name: string): string {
+  const index = header.indexOf(name)
+  return index >= 0 ? (fields[index] ?? '').trim() : ''
+}
+
+function parseFilledAt(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(value)
+  if (!match) {
+    return null
+  }
+  return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:00`
+}
+
+function toNumber(value: string): number | null {
+  if (value.trim() === '') {
+    return null
+  }
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+/** Parse a Fuelio CSV into vehicles and their fill-ups. */
+export function parseCsv(text: string): { vehicles: ParsedVehicle[]; errors: string[] } {
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const vehicles: ParsedVehicle[] = []
+  const errors: string[] = []
+
+  let current: ParsedVehicle | null = null
+  let section: 'vehicle-header' | 'vehicle-row' | 'log-header' | 'log-row' = 'vehicle-header'
+  let header: string[] = []
+
+  const parseVehicleRow = (fields: string[]) => {
+    if (!current) {
+      return
+    }
+    const distUnit = get(fields, header, 'DistUnit')
+    const fuelUnit = get(fields, header, 'FuelUnit')
+    if ((distUnit !== '' && distUnit !== '0') || (fuelUnit !== '' && fuelUnit !== '0')) {
+      errors.push('Skipping a vehicle that uses non-metric units.')
+      vehicles.pop()
+      current = null
+      return
+    }
+    const year = toNumber(get(fields, header, 'Year'))
+    current.guid = get(fields, header, 'guid') || newId()
+    current.name = get(fields, header, 'Name')
+    current.make = get(fields, header, 'Make')
+    current.model = get(fields, header, 'Model')
+    current.year = year ?? 0
+    current.plate = get(fields, header, 'Plate') || null
+    current.notes = get(fields, header, 'Description') || null
+    current.active = get(fields, header, 'Active') !== '0'
+  }
+
+  const parseLogRow = (fields: string[]) => {
+    if (!current) {
+      return
+    }
+    const filledAt = parseFilledAt(get(fields, header, 'Data'))
+    const odometerKm = toNumber(get(fields, header, 'Odo (km)'))
+    const volumeL = toNumber(get(fields, header, 'Fuel (litres)'))
+    if (filledAt === null || odometerKm === null || volumeL === null) {
+      errors.push('Skipping a fill-up with missing or invalid date/odometer/volume.')
+      return
+    }
+    let pricePerLiter = toNumber(get(fields, header, 'VolumePrice'))
+    if (pricePerLiter === null) {
+      const price = toNumber(get(fields, header, 'Price (optional)'))
+      if (price !== null && volumeL > 0) {
+        pricePerLiter = Math.round((price / volumeL) * 10000) / 10000
+      }
+    }
+    if (pricePerLiter === null) {
+      errors.push('Skipping a fill-up without a price.')
+      return
+    }
+    current.fillUps.push({
+      guid: get(fields, header, 'guid') || newId(),
+      filledAt,
+      odometerKm,
+      volumeL,
+      pricePerLiter,
+      isPartial: get(fields, header, 'Full') === '0',
+      station: get(fields, header, 'City (optional)') || null,
+      notes: get(fields, header, 'Notes (optional)') || null,
+    })
+  }
+
+  for (const line of lines) {
+    if (line.trim() === '') {
+      continue
+    }
+    const fields = parseCsvLine(line)
+    if (fields.length === 1) {
+      if (fields[0] === '## Vehicle') {
+        current = {
+          guid: '',
+          name: '',
+          make: '',
+          model: '',
+          year: 0,
+          plate: null,
+          notes: null,
+          active: true,
+          fillUps: [],
+        }
+        vehicles.push(current)
+        header = []
+        section = 'vehicle-header'
+        continue
+      }
+      if (fields[0] === '## Log') {
+        header = []
+        section = 'log-header'
+        continue
+      }
+    }
+
+    if (section === 'vehicle-header') {
+      header = fields
+      section = 'vehicle-row'
+    } else if (section === 'vehicle-row') {
+      parseVehicleRow(fields)
+    } else if (section === 'log-header') {
+      header = fields
+      section = 'log-row'
+    } else {
+      parseLogRow(fields)
+    }
+  }
+
+  return { vehicles: vehicles.filter((vehicle) => vehicle.guid !== ''), errors }
+}
