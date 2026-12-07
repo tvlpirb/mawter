@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+} from 'react-router-dom'
 
 import { VehicleFormPage } from '../src/pages/VehicleFormPage'
 import { TestQueryProvider } from './test-utils'
@@ -141,5 +148,34 @@ describe('VehicleFormPage', () => {
     expect(patchCall).toBeDefined()
     const init = patchCall?.[1] as RequestInit
     expect(JSON.parse(String(init.body))).toEqual({ name: 'Renamed' })
+  })
+
+  it('replaces the edit form in history after saving', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL) => Promise.resolve(jsonResponse(vehicle))),
+    )
+
+    const router = createMemoryRouter(
+      createRoutesFromElements(
+        <Route>
+          <Route path="/vehicles/:vehicleId/edit" element={<VehicleFormPage mode="edit" />} />
+          <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+        </Route>,
+      ),
+      { initialEntries: ['/vehicles/abc', '/vehicles/abc/edit'] },
+    )
+    render(
+      <TestQueryProvider>
+        <RouterProvider router={router} />
+      </TestQueryProvider>,
+    )
+
+    await screen.findByDisplayValue('Daily driver')
+    fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles/abc'))
+    await router.navigate(-1)
+    expect(router.state.location.pathname).not.toBe('/vehicles/abc/edit')
   })
 })

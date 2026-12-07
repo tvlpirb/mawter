@@ -476,7 +476,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
       } else {
         await createMutation.mutateAsync(payload)
       }
-      navigate(`/vehicles/${vehicleId}`)
+      navigate(`/vehicles/${vehicleId}`, { replace: true })
     } catch (submitError) {
       if (submitError instanceof ApiError) {
         setFieldErrors(submitError.fieldErrors)
@@ -498,7 +498,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to={`/vehicles/${vehicleId ?? ''}`}>← Back</Link>
+          <Link to={`/vehicles/${vehicleId ?? ''}`} replace>← Back</Link>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -512,7 +512,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo}>← Back</Link>
+        <Link to={backTo} replace>← Back</Link>
       </p>
 
       <header className="page-header">
@@ -746,7 +746,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo}>
+          <Link className="button button--ghost" to={backTo} replace>
             Cancel
           </Link>
           <button

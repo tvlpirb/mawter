@@ -262,10 +262,10 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         if (Object.keys(changes).length > 0) {
           await updateMutation.mutateAsync(changes)
         }
-        navigate(`/vehicles/${vehicleId}`)
+        navigate(`/vehicles/${vehicleId}`, { replace: true })
       } else {
         await createMutation.mutateAsync(payload)
-        navigate('/vehicles', { state: { notice: 'Vehicle added.' } })
+        navigate('/vehicles', { replace: true, state: { notice: 'Vehicle added.' } })
       }
     } catch (error) {
       if (error instanceof ApiError) {
@@ -284,7 +284,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles">← Vehicles</Link>
+          <Link to="/vehicles" replace>← Vehicles</Link>
         </p>
         <ErrorState message="Vehicle not found." />
       </section>
@@ -299,7 +299,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles">← Vehicles</Link>
+          <Link to="/vehicles" replace>← Vehicles</Link>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -312,7 +312,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo}>← Back</Link>
+        <Link to={backTo} replace>← Back</Link>
       </p>
 
       <header className="page-header">
@@ -465,7 +465,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo}>
+          <Link className="button button--ghost" to={backTo} replace>
             Cancel
           </Link>
           <button
