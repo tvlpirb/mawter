@@ -1655,6 +1655,30 @@
   animation: none;
 }
 
+/* Persistent chrome gets its own snapshot name so it is never folded into
+   the root image (which mobile browsers re-position as the URL bar moves).
+   Their old/new images are painted with no animation. */
+.tabbar {
+  view-transition-name: app-tabbar;
+}
+
+.rail {
+  view-transition-name: app-rail;
+}
+
+.sync-status {
+  view-transition-name: app-sync-status;
+}
+
+::view-transition-old(app-tabbar),
+::view-transition-new(app-tabbar),
+::view-transition-old(app-rail),
+::view-transition-new(app-rail),
+::view-transition-old(app-sync-status),
+::view-transition-new(app-sync-status) {
+  animation: none;
+}
+
 html {
   scrollbar-gutter: stable;
 }
