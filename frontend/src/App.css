@@ -1681,6 +1681,9 @@
 
 html {
   scrollbar-gutter: stable;
+  /* Stop the browser from nudging the scroll position as the new screen
+     replaces the old one. */
+  overflow-anchor: none;
 }
 
 ::view-transition-old(content) {

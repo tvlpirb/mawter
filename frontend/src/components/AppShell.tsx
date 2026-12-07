@@ -85,6 +85,19 @@ export function AppShell() {
     prevPathRef.current = newPath
   }, [location.pathname, navigationType, navigate])
 
+  // The browser's own history scroll restoration runs separately from ours
+  // and makes the restored position visibly jump; take full control.
+  useEffect(() => {
+    if (!('scrollRestoration' in history)) {
+      return
+    }
+    const previous = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    return () => {
+      history.scrollRestoration = previous
+    }
+  }, [])
+
   // Remember the scroll position of every screen so back and tab returns can
   // resume exactly where the user left off.
   useEffect(() => {
