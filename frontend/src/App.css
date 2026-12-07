@@ -1918,6 +1918,28 @@
   }
 }
 
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.dialog-backdrop--closing {
+  animation: backdrop-out 160ms ease both;
+  pointer-events: none;
+}
+
+.dialog-backdrop--closing .dialog {
+  animation: dialog-out 160ms ease both;
+}
+
 @keyframes menu-in {
   from {
     opacity: 0;
@@ -1990,6 +2012,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dialog-backdrop,
+  .dialog-backdrop--closing,
+  .dialog-backdrop--closing .dialog,
   .dialog,
   .fillup-menu,
   .fab-menu,

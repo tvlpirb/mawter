@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 type Props = {
@@ -12,7 +12,17 @@ type Props = {
   onCancel: () => void
 }
 
-/** A small modal confirmation dialog with focus and Escape handling. */
+const EXIT_MS = 160
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
+/** A small modal confirmation dialog with focus, Escape, and exit animation. */
 export function ConfirmDialog({
   open,
   title,
@@ -24,13 +34,43 @@ export function ConfirmDialog({
   onCancel,
 }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
+  const [mounted, setMounted] = useState(open)
+  const [closing, setClosing] = useState(false)
+
+  // Keep the dialog mounted briefly after it closes so it can animate out.
+  // oxlint-disable react/set-state-in-effect
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      setClosing(false)
+      return
+    }
+    if (!mounted) {
+      return
+    }
+    setClosing(true)
+    const timer = setTimeout(
+      () => {
+        setMounted(false)
+        setClosing(false)
+      },
+      prefersReducedMotion() ? 0 : EXIT_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [open, mounted])
+  // oxlint-enable react/set-state-in-effect
 
   useEffect(() => {
     if (!open) {
       return
     }
 
+    previousFocus.current = (document.activeElement as HTMLElement | null) ?? null
     cancelRef.current?.focus()
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) {
@@ -38,16 +78,20 @@ export function ConfirmDialog({
       }
     }
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      previousFocus.current?.focus?.()
+    }
   }, [open, busy, onCancel])
 
-  if (!open) {
+  if (!mounted) {
     return null
   }
 
   return createPortal(
     <div
-      className="dialog-backdrop"
+      className={`dialog-backdrop${closing ? ' dialog-backdrop--closing' : ''}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) {
           onCancel()
