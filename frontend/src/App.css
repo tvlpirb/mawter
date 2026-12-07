@@ -1648,7 +1648,17 @@
 }
 
 /* View Transitions: keep the tab rail/bar static and animate only the
-   content column. Direction comes from html[data-nav]. */
+   content column. Direction comes from html[data-nav]. The root snapshot
+   must not cross-fade, or the tab bar flashes with it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
 ::view-transition-old(content) {
   animation: nav-out 160ms ease both;
 }
