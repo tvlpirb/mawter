@@ -14,7 +14,6 @@ import {
   tabDef,
   tabKeyFromPath,
   TABS,
-  type TabKey,
 } from '../navigation'
 
 /**
@@ -30,21 +29,34 @@ export function AppShell() {
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const activeKey = tabKeyFromPath(location.pathname)
-  const tabScroll = useRef<Partial<Record<TabKey, number>>>({})
+  const scrollPositions = useRef<Map<string, number>>(new Map())
+  const currentPathRef = useRef(location.pathname)
   const prevPathRef = useRef(location.pathname)
 
   const atHome = location.pathname === '/'
   const atVehiclesRoot = location.pathname === '/vehicles'
 
   // Tell the View Transition which way to move (forward, back, or across
-  // tabs) before the new screen is captured.
+  // tabs) before the new screen is captured, and restore scroll for returns.
   useLayoutEffect(() => {
+    const prevPath = prevPathRef.current
     const direction =
       directionFromState(location.state) ??
-      navigationDirection(prevPathRef.current, location.pathname, navigationType)
+      navigationDirection(prevPath, location.pathname, navigationType)
+
     if (document.documentElement.dataset.nav !== direction) {
       document.documentElement.dataset.nav = direction
     }
+
+    // Attribute scroll events from our own scrollTo to the incoming screen.
+    currentPathRef.current = location.pathname
+
+    const sameTab = tabKeyFromPath(prevPath) === tabKeyFromPath(location.pathname)
+    const restore = direction === 'back' || !sameTab
+    window.scrollTo(
+      0,
+      restore ? (scrollPositions.current.get(location.pathname) ?? 0) : 0,
+    )
   }, [location.pathname, location.state, navigationType])
 
   // Remember each tab's current route so a later tap returns to the same level.
@@ -73,29 +85,15 @@ export function AppShell() {
     prevPathRef.current = newPath
   }, [location.pathname, navigationType, navigate])
 
-  // Track the active tab's window scroll so it can be restored on return.
+  // Remember the scroll position of every screen so back and tab returns can
+  // resume exactly where the user left off.
   useEffect(() => {
-    const key = tabKeyFromPath(location.pathname)
-    if (!key) {
-      return
-    }
     const onScroll = () => {
-      tabScroll.current[key] = window.scrollY
+      scrollPositions.current.set(currentPathRef.current, window.scrollY)
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [location.pathname])
-
-  // Restore scroll on navigation: tab roots resume their saved position,
-  // deeper screens start at the top.
-  useEffect(() => {
-    const key = tabKeyFromPath(location.pathname)
-    if (key && isTabRoot(location.pathname)) {
-      window.scrollTo(0, tabScroll.current[key] ?? 0)
-    } else {
-      window.scrollTo(0, 0)
-    }
-  }, [location.pathname])
+  }, [])
 
   const tabPaths = loadTabPaths()
   const navItems = TABS.map((tab) => {
