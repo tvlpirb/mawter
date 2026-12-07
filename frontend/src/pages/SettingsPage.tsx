@@ -101,6 +101,15 @@ export function SettingsPage() {
           <p className="eyebrow">Preferences</p>
           <h1>Settings</h1>
         </div>
+        {signOut ? (
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => void signOut()}
+          >
+            Sign out
+          </button>
+        ) : null}
       </header>
 
       <div className="panel">
@@ -187,24 +196,6 @@ export function SettingsPage() {
 
         <p className="muted">Theme and install help are coming later.</p>
       </div>
-
-      {signOut ? (
-        <div className="panel">
-          <fieldset className="fieldset">
-            <legend>Account</legend>
-            <p className="muted">
-              Signing out removes this account's data from this device.
-            </p>
-            <button
-              type="button"
-              className="button button--ghost"
-              onClick={() => void signOut()}
-            >
-              Sign out
-            </button>
-          </fieldset>
-        </div>
-      ) : null}
 
       <ConfirmDialog
         open={pendingImport !== null}
