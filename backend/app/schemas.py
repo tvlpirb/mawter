@@ -215,3 +215,13 @@ class FillUpList(BaseModel):
     """Envelope for a fill-up list response."""
 
     items: list[FillUpRead]
+
+
+class CurrentUser(BaseModel):
+    """The signed-in account returned by ``GET /api/v1/me``."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: UUID
+    email: str
+    display_name: str | None

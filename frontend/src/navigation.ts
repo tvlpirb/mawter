@@ -1,4 +1,4 @@
-export type TabKey = 'home' | 'vehicles' | 'activity' | 'settings'
+export type TabKey = 'home' | 'vehicles' | 'stats' | 'activity' | 'settings'
 
 export interface TabDef {
   key: TabKey
@@ -9,6 +9,7 @@ export interface TabDef {
 export const TABS: readonly TabDef[] = [
   { key: 'home', root: '/', label: 'Home' },
   { key: 'vehicles', root: '/vehicles', label: 'Vehicles' },
+  { key: 'stats', root: '/stats', label: 'Stats' },
   { key: 'activity', root: '/activity', label: 'Activity' },
   { key: 'settings', root: '/settings', label: 'Settings' },
 ]
@@ -20,6 +21,11 @@ export function tabKeyFromPath(pathname: string): TabKey | null {
   }
   if (pathname.startsWith('/vehicles')) {
     return 'vehicles'
+  }
+  // Per-vehicle statistics (/vehicles/:id/stats) belong to Vehicles; the
+  // fleet page is the top-level /stats tab.
+  if (pathname === '/stats') {
+    return 'stats'
   }
   if (pathname.startsWith('/activity')) {
     return 'activity'

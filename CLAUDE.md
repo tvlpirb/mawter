@@ -4,12 +4,14 @@ Guidance for working in this repository.
 
 ## What this is
 
-driveIQ is a single-user car logger (fuel fill-ups, maintenance, trips for
-one or more vehicles). The repository has a FastAPI backend with a migrated
-SQLite database and a `GET /health` endpoint, an installable React PWA shell
-with Home, Vehicles, Activity, and Settings screens, and the first domain
-slice: vehicle management across the API and UI. Fill-ups, maintenance, and
-trips are not implemented yet.
+driveIQ is a multi-user car logger (fuel fill-ups for one or more vehicles,
+with statistics and Fuelio-compatible import/export). Accounts are handled by
+Clerk; every `/api/v1` request is authenticated and data is scoped to the
+caller. The repository has a FastAPI backend with a migrated SQLite database
+and a `GET /health` endpoint, and an installable React PWA with Home, Vehicles,
+Stats, Activity, Settings, and a sign-in screen. Reads are cached locally and
+offline writes queue until the API is reachable. Maintenance and trips are not
+implemented yet.
 
 Two components live in one repository:
 
@@ -59,13 +61,19 @@ cp .env.example .env
   `uv run alembic upgrade head`. The API never migrates on startup. Add
   revisions under `backend/migrations/versions/`; keep them portable (no
   SQLite-only DDL) in case the project moves to PostgreSQL.
-- **Configuration through the root `.env`.** The six variables are documented
-  in `.env.example`. Backend settings live in `app/config.py` (pydantic
-  settings); Vite reads the same file via `envDir: ".."`. Never commit `.env`.
+- **Configuration through the root `.env`.** Every variable is documented in
+  `.env.example`, including the Clerk issuer and publishable key. Backend
+  settings live in `app/config.py` (pydantic settings); Vite reads the same
+  file via `envDir: ".."`. Never commit `.env`.
 - **Path-filtered CI.** `backend-ci.yml` runs for `backend/**`,
   `docs/openapi.yaml`, and itself; `frontend-ci.yml` runs for `frontend/**`
   and itself. Do not mark them required until an always-run aggregator job
   exists.
+- **Authentication and isolation.** Clerk tokens are verified in
+  `app/auth.py`; every `/api/v1` route depends on `get_current_user`. Scope
+  queries through `app/access.py` (`owner_id` or `vehicle_members`); never
+  trust a client-supplied owner. Sharing roles are owner / editor / viewer
+  (ADR 0012). `/health` stays public.
 - **Health semantics.** `GET /health` runs `SELECT 1` per request and returns
   200 `{"status":"ok","database":"connected"}` or 503
   `{"status":"unhealthy","database":"disconnected"}`.

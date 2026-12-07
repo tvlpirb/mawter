@@ -2,8 +2,10 @@ import { get, set } from 'idb-keyval'
 
 import type { FillUpInput, FillUpUpdate } from '../api/fill-ups'
 import type { VehicleInput, VehicleUpdate } from '../api/vehicles'
+import { userScopedKey } from '../auth/session'
 
-const KEY = 'driveiq.offlineOps'
+/** Queued writes are stored per account so users never see each other's. */
+const keyOf = () => userScopedKey('driveiq.offlineOps')
 
 /** A queued write, replayed against the REST API when back online. */
 export type OfflineOp =
@@ -37,7 +39,7 @@ function notify(): void {
 
 export async function listOps(): Promise<OfflineOp[]> {
   try {
-    return (await get<OfflineOp[]>(KEY)) ?? []
+    return (await get<OfflineOp[]>(keyOf())) ?? []
   } catch {
     return []
   }
@@ -46,13 +48,13 @@ export async function listOps(): Promise<OfflineOp[]> {
 export async function enqueueOp(op: OfflineOp): Promise<void> {
   const ops = await listOps()
   ops.push(op)
-  await set(KEY, ops)
+  await set(keyOf(), ops)
   notify()
 }
 
 export async function removeOp(id: string): Promise<void> {
   const ops = await listOps()
-  await set(KEY, ops.filter((op) => op.id !== id))
+  await set(keyOf(), ops.filter((op) => op.id !== id))
   notify()
 }
 

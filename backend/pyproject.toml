@@ -9,6 +9,7 @@ dependencies = [
     "sqlalchemy>=2.0.44,<3",
     "alembic>=1.18,<2",
     "pydantic-settings>=2.13,<3",
+    "pyjwt[crypto]>=2.9,<3",
 ]
 
 [dependency-groups]

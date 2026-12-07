@@ -50,3 +50,27 @@ def test_cors_origins_from_environment_with_spaces() -> None:
 
 def test_get_settings_is_cached() -> None:
     assert get_settings() is get_settings()
+
+
+def test_issuer_is_derived_from_publishable_key() -> None:
+    """The issuer falls out of the publishable key when CLERK_ISSUER is unset."""
+    import base64
+
+    host = "example-instance.clerk.accounts.dev$"
+    encoded = base64.b64encode(host.encode()).decode()
+    settings = Settings(vite_clerk_publishable_key=f"pk_test_{encoded}")
+
+    assert settings.resolved_issuer() == "https://example-instance.clerk.accounts.dev"
+    assert (
+        settings.resolved_jwks_url()
+        == "https://example-instance.clerk.accounts.dev/.well-known/jwks.json"
+    )
+
+
+def test_explicit_issuer_wins() -> None:
+    settings = Settings(
+        clerk_issuer="https://explicit.example.com/",
+        vite_clerk_publishable_key="pk_test_bm90LXVzZWQ=",
+    )
+
+    assert settings.resolved_issuer() == "https://explicit.example.com"

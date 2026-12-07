@@ -97,6 +97,16 @@ describe('persistent tab navigation', () => {
     )
   })
 
+  it('opens the fleet statistics from the Stats tab', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Stats'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
+    expect(
+      await screen.findByRole('heading', { name: 'All vehicles' }),
+    ).toBeInTheDocument()
+  })
+
   it('returns to the deepest level reached on a tab, then re-tap resets it', async () => {
     const router = renderApp('/')
 

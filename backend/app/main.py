@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import router as account_router
 from app.config import Settings, get_settings
 from app.db import build_engine, build_session_factory, lifespan
 from app.fill_ups import router as fill_ups_router
@@ -37,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.include_router(health_router)
+    app.include_router(account_router)
     app.include_router(vehicles_router)
     app.include_router(fill_ups_router)
     return app

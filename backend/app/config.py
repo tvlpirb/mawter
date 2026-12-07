@@ -6,6 +6,8 @@ Values fall back to local-development defaults when unset.
 
 from __future__ import annotations
 
+import base64
+import binascii
 from functools import lru_cache
 from typing import Annotated
 
@@ -22,6 +24,15 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # Clerk issuer URL (e.g. https://your-app.clerk.accounts.dev). Tokens are
+    # verified against its JWKS; when unset it is derived from the publishable
+    # key, and if neither is present every API request is rejected.
+    clerk_issuer: str = ""
+    # Optional override; defaults to "{issuer}/.well-known/jwks.json".
+    clerk_jwks_url: str = ""
+    # The frontend's publishable key (`pk_test_…`/`pk_live_…`). Its base64
+    # payload contains the instance host, which is the token issuer.
+    vite_clerk_publishable_key: str = ""
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -30,6 +41,33 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    def resolved_issuer(self) -> str:
+        """Return the token issuer, deriving it from the publishable key."""
+        if self.clerk_issuer:
+            return self.clerk_issuer.rstrip("/")
+        key = self.vite_clerk_publishable_key.strip()
+        if not key:
+            return ""
+        parts = key.split("_", 2)
+        if len(parts) != 3:
+            return ""
+        payload = parts[2]
+        payload += "=" * (-len(payload) % 4)
+        try:
+            host = base64.b64decode(payload).decode("utf-8").rstrip("$")
+        except binascii.Error, UnicodeDecodeError:
+            return ""
+        return f"https://{host}" if host else ""
+
+    def resolved_jwks_url(self) -> str:
+        """Return the configured JWKS endpoint, deriving it from the issuer."""
+        if self.clerk_jwks_url:
+            return self.clerk_jwks_url
+        issuer = self.resolved_issuer()
+        if issuer:
+            return f"{issuer}/.well-known/jwks.json"
+        return ""
 
 
 @lru_cache

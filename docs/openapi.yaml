@@ -9,8 +9,11 @@ info:
 servers:
   - url: http://localhost:8000
     description: Local development
+security:
+  - bearerAuth: []
 tags:
   - name: health
+  - name: account
   - name: vehicles
   - name: fill-ups
 paths:
@@ -20,7 +23,9 @@ paths:
       summary: Report service and database health
       description: |
         Performs a cheap database connectivity check and reports overall
-        service status. Read-only; safe to call frequently.
+        service status. Read-only; safe to call frequently. Public: no token
+        is required.
+      security: []
       tags:
         - health
       responses:
@@ -36,6 +41,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthUnhealthy"
+  /api/v1/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get the signed-in account
+      description: Returns the account represented by the bearer token.
+      tags:
+        - account
+      responses:
+        "200":
+          description: The current account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/vehicles:
     get:
       operationId: listVehicles
@@ -272,6 +293,15 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token issued by the configured identity provider (Clerk). Sent
+        as `Authorization: Bearer <token>` and verified against the provider's
+        JWKS.
   parameters:
     VehicleId:
       name: vehicle_id
@@ -296,6 +326,10 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/HTTPValidationError"
+    Unauthorized:
+      description: Missing, invalid, or expired bearer token.
+    Forbidden:
+      description: The account lacks permission for this action.
     NotFound:
       description: Vehicle not found.
       content:
@@ -309,6 +343,22 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    CurrentUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - display_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        display_name:
+          type: [string, "null"]
     HealthOk:
       type: object
       additionalProperties: false

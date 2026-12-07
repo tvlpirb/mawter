@@ -1,4 +1,5 @@
 import { resolveApiBaseUrl } from './config'
+import { getAuthToken, signalUnauthorized } from '../auth/token'
 
 export const REQUEST_TIMEOUT_MS = 10_000
 
@@ -79,6 +80,10 @@ export async function apiRequest<T>(
   if (init.body) {
     headers.set('Content-Type', 'application/json')
   }
+  const token = await getAuthToken()
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
 
   try {
     const response = await fetch(`${resolveApiBaseUrl()}${path}`, {
@@ -86,6 +91,12 @@ export async function apiRequest<T>(
       headers,
       signal: controller.signal,
     })
+
+    // Only treat a 401 as a session failure when we actually sent a token; a
+    // missing token during sign-in should not trigger a sign-out loop.
+    if (response.status === 401 && token) {
+      signalUnauthorized()
+    }
 
     if (!response.ok) {
       let body: unknown = null

@@ -83,7 +83,7 @@
   left: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface);
@@ -1873,5 +1873,24 @@
 .activity-row__economy {
   font-size: 0.85rem;
   font-weight: 600;
+  color: var(--accent);
+}
+
+/* Authentication gate */
+.auth-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  min-height: 100svh;
+  padding: 1.5rem;
+  background: var(--bg);
+}
+
+.auth-screen__brand {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   color: var(--accent);
 }

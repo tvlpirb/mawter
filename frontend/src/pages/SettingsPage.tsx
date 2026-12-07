@@ -3,6 +3,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { errorMessage } from '../api/client'
 import { listFillUps } from '../api/fill-ups'
 import { listVehicles } from '../api/vehicles'
+import { useAppAuth } from '../auth/useAppAuth'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CURRENCY_OPTIONS } from '../currency'
 import { useCurrency } from '../currency-context'
@@ -23,6 +24,7 @@ type PendingImport = {
 export function SettingsPage() {
   const { units, setUnits } = useUnits()
   const { symbol, setSymbol } = useCurrency()
+  const { signOut } = useAppAuth()
 
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -185,6 +187,24 @@ export function SettingsPage() {
 
         <p className="muted">Theme and install help are coming later.</p>
       </div>
+
+      {signOut ? (
+        <div className="panel">
+          <fieldset className="fieldset">
+            <legend>Account</legend>
+            <p className="muted">
+              Signing out removes this account's data from this device.
+            </p>
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => void signOut()}
+            >
+              Sign out
+            </button>
+          </fieldset>
+        </div>
+      ) : null}
 
       <ConfirmDialog
         open={pendingImport !== null}

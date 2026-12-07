@@ -1,0 +1,120 @@
+"""Authenticate requests with a managed provider's JWT (ADR 0012).
+
+Clerk issues the access token; this module verifies its signature against the
+provider's JWKS and maps its subject to a local ``User``. The first account to
+sign in claims any legacy rows that predate ownership (``owner_id IS NULL``).
+"""
+
+from __future__ import annotations
+
+import logging
+from functools import lru_cache
+from typing import Annotated, Any
+
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import PyJWKClient
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.config import Settings, get_settings
+from app.db import get_session
+from app.models import User, Vehicle
+from app.schemas import CurrentUser
+
+logger = logging.getLogger(__name__)
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+SettingsDependency = Annotated[Settings, Depends(get_settings)]
+SessionDependency = Annotated[Session, Depends(get_session)]
+
+router = APIRouter(prefix="/api/v1", tags=["account"])
+
+
+@lru_cache(maxsize=4)
+def _jwks_client(url: str) -> PyJWKClient:
+    return PyJWKClient(url)
+
+
+def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def get_current_claims(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    settings: SettingsDependency,
+) -> dict[str, Any]:
+    """Verify the bearer token and return its claims."""
+    if credentials is None:
+        raise _unauthorized()
+    issuer = settings.resolved_issuer()
+    if not issuer:
+        logger.error("Rejecting request: set CLERK_ISSUER or VITE_CLERK_PUBLISHABLE_KEY")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured.",
+        )
+
+    token = credentials.credentials
+    try:
+        signing_key = _jwks_client(settings.resolved_jwks_url()).get_signing_key_from_jwt(token)
+        claims: dict[str, Any] = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256"],
+            issuer=issuer,
+            options={"verify_aud": False},
+        )
+    except jwt.PyJWTError as error:
+        logger.info("Rejected token: %s", error)
+        raise _unauthorized("Invalid or expired token") from error
+    except Exception as error:  # JWKS fetch/parse failures
+        logger.warning("Could not verify token: %s", error)
+        raise _unauthorized("Could not verify token") from error
+
+    if not claims.get("sub"):
+        raise _unauthorized("Token has no subject")
+    return claims
+
+
+def get_current_user(
+    claims: Annotated[dict[str, Any], Depends(get_current_claims)],
+    session: SessionDependency,
+) -> User:
+    """Return the local user for the token, creating it on first sign-in."""
+    subject = str(claims["sub"])
+    user = session.scalar(select(User).where(User.provider_subject == subject))
+    if user is not None:
+        return user
+
+    user = User(
+        provider_subject=subject,
+        email=str(claims.get("email") or f"{subject}@users.invalid"),
+        display_name=claims.get("name"),
+    )
+    session.add(user)
+    session.flush()
+
+    # The very first account adopts any pre-ownership data.
+    user_count = session.scalar(select(func.count()).select_from(User))
+    if user_count == 1:
+        session.execute(update(Vehicle).where(Vehicle.owner_id.is_(None)).values(owner_id=user.id))
+
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+CurrentUserDependency = Annotated[User, Depends(get_current_user)]
+
+
+@router.get("/me", response_model=CurrentUser)
+def read_current_user(user: CurrentUserDependency) -> User:
+    """Return the signed-in account."""
+    return user

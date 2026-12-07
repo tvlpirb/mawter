@@ -38,7 +38,10 @@ Labels used below:
 
 - Mobile and desktop are both first-class; neither is a second-class
   adaptation.
-- Primary user: one owner maintaining one or more personal vehicles.
+- Primary user: an owner maintaining one or more personal vehicles.
+- Multiple users are supported: each signs in through a managed provider and
+  sees only their own data, with optional per-vehicle sharing. See
+  [ADR 0012](decisions/0012-authentication-and-data-isolation.md).
 
 **Proposed**
 
@@ -77,8 +80,10 @@ Labels used below:
 | --- | --- |
 | Home | Current-vehicle summary, quick actions, recent activity, connection state |
 | Vehicles | Vehicle list, detail, add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
+| Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
-| Settings | Account-wide units, currency, theme, data export, install help |
+| Settings | Account-wide units, currency, theme, data export, install help, sign out |
+| Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
 
 Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
@@ -95,9 +100,10 @@ content area and denser tables/lists.
 
 **Known**
 
-- Mobile: bottom tab bar with **Home**, **Vehicles**, **Activity**, **Settings**.
-  A contextual **Add** action lives on the relevant list screen rather than in
-  a global floating button.
+- Mobile: bottom tab bar with **Home**, **Vehicles**, **Stats**, **Activity**,
+  **Settings**. A contextual **Add** action lives on the relevant list screen
+  rather than in a global floating button.
+- Signed-out users see the sign-in screen; the tab bar is not shown.
 - Tablet and desktop: persistent left rail with the same destinations. Desktop
   gets a true wide layout with denser lists and tables, not a stretched mobile
   column.
@@ -183,14 +189,17 @@ region.
 - The app shell is precached; API requests stay network-only.
 - The connectivity indicator reports **Disconnected** when the API is
   unreachable.
-- v1 requires the API for data reads and writes. There is no offline data
-  cache and no offline write queue; mutations are disabled or fail with a
-  retry affordance. See [ADR 0003](decisions/0003-online-only-data.md).
+- Data is local-first: the query cache persists to IndexedDB and offline writes
+  queue and replay when back online. See
+  [ADR 0011](decisions/0011-local-first-offline-sync.md).
+- With accounts, the cache and write queue are namespaced per user and purged
+  on sign-out; sync pauses when the token cannot be refreshed. See
+  [ADR 0012](decisions/0012-authentication-and-data-isolation.md).
 
 **Open**
 
-- Whether and when to add offline reads or an offline write queue.
-- If writes become queueable: unsynced states, retry, and conflict rules.
+- Splitting local storage per user on shared devices, and behaviour when a
+  session expires while offline.
 
 ## 10. Content and tone
 

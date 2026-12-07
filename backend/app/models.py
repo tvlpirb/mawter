@@ -13,8 +13,10 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    PrimaryKeyConstraint,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -27,6 +29,27 @@ def utcnow() -> datetime:
 
 class Base(DeclarativeBase):
     """Declarative base for all domain models."""
+
+
+class User(Base):
+    """An account, keyed by the identity provider's subject claim."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("provider_subject", name="uq_users_provider_subject"),
+        UniqueConstraint("email", name="uq_users_email"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
 
 
 class Vehicle(Base):
@@ -48,6 +71,11 @@ class Vehicle(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # Nullable only for rows that predate accounts; the first account claims
+    # them on sign-in (ADR 0012). New rows always set an owner.
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     make: Mapped[str] = mapped_column(String(80), nullable=False)
     model: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -99,4 +127,32 @@ class FillUp(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class VehicleMember(Base):
+    """Grants a user access to a vehicle they do not own.
+
+    The owner is implicit through ``Vehicle.owner_id``; members are ``editor``
+    or ``viewer`` (ADR 0012).
+    """
+
+    __tablename__ = "vehicle_members"
+    __table_args__ = (
+        PrimaryKeyConstraint("vehicle_id", "user_id", name="pk_vehicle_members"),
+        CheckConstraint(
+            "role IN ('editor', 'viewer')",
+            name="ck_vehicle_members_role",
+        ),
+    )
+
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
     )

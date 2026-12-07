@@ -10,21 +10,16 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.access import get_vehicle_access, require_write
+from app.auth import get_current_user
 from app.db import get_session
-from app.models import FillUp, Vehicle
+from app.models import FillUp, User
 from app.schemas import FillUpCreate, FillUpList, FillUpRead, FillUpUpdate
 
 router = APIRouter(prefix="/api/v1/vehicles", tags=["fill-ups"])
 
 SessionDependency = Annotated[Session, Depends(get_session)]
-
-
-def _get_vehicle(session: Session, vehicle_id: UUID) -> Vehicle:
-    """Return a vehicle or raise a 404."""
-    vehicle = session.get(Vehicle, vehicle_id)
-    if vehicle is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found")
-    return vehicle
+UserDependency = Annotated[User, Depends(get_current_user)]
 
 
 def _get_fill_up(session: Session, vehicle_id: UUID, fill_up_id: UUID) -> FillUp:
@@ -82,9 +77,9 @@ def _assert_odometer_ordering(
 
 
 @router.get("/{vehicle_id}/fill-ups", response_model=FillUpList)
-def list_fill_ups(vehicle_id: UUID, session: SessionDependency) -> FillUpList:
+def list_fill_ups(vehicle_id: UUID, user: UserDependency, session: SessionDependency) -> FillUpList:
     """List a vehicle's fill-ups, newest first."""
-    _get_vehicle(session, vehicle_id)
+    get_vehicle_access(session, user, vehicle_id)
     entries = session.scalars(
         select(FillUp)
         .where(FillUp.vehicle_id == vehicle_id)
@@ -98,14 +93,23 @@ def list_fill_ups(vehicle_id: UUID, session: SessionDependency) -> FillUpList:
     response_model=FillUpRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_fill_up(vehicle_id: UUID, payload: FillUpCreate, session: SessionDependency) -> FillUp:
+def create_fill_up(
+    vehicle_id: UUID,
+    payload: FillUpCreate,
+    user: UserDependency,
+    session: SessionDependency,
+) -> FillUp:
     """Create a fill-up, returning the existing one when its id is supplied."""
-    _get_vehicle(session, vehicle_id)
+    require_write(get_vehicle_access(session, user, vehicle_id))
     data = payload.model_dump()
     fill_up_id = data.pop("id", None)
     if fill_up_id is not None:
         existing = session.get(FillUp, fill_up_id)
         if existing is not None:
+            if existing.vehicle_id != vehicle_id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail="Fill-up not found"
+                )
             return existing
     _assert_odometer_ordering(
         session,
@@ -128,10 +132,11 @@ def update_fill_up(
     vehicle_id: UUID,
     fill_up_id: UUID,
     payload: FillUpUpdate,
+    user: UserDependency,
     session: SessionDependency,
 ) -> FillUp:
     """Apply a partial update to a fill-up."""
-    _get_vehicle(session, vehicle_id)
+    require_write(get_vehicle_access(session, user, vehicle_id))
     fill_up = _get_fill_up(session, vehicle_id, fill_up_id)
 
     changes = payload.model_dump(exclude_unset=True)
@@ -157,9 +162,14 @@ def update_fill_up(
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
 )
-def delete_fill_up(vehicle_id: UUID, fill_up_id: UUID, session: SessionDependency) -> Response:
+def delete_fill_up(
+    vehicle_id: UUID,
+    fill_up_id: UUID,
+    user: UserDependency,
+    session: SessionDependency,
+) -> Response:
     """Delete a fill-up."""
-    _get_vehicle(session, vehicle_id)
+    require_write(get_vehicle_access(session, user, vehicle_id))
     fill_up = _get_fill_up(session, vehicle_id, fill_up_id)
     session.delete(fill_up)
     session.commit()

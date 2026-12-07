@@ -1,33 +1,76 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 import react from '@vitejs/plugin-react'
+import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// Serve the dev app over HTTPS when local certificates exist (created by
+// scripts/gen-certs.sh). Authentication requires a secure context.
+const certDir = fileURLToPath(new URL('../certs', import.meta.url))
+const certFile = `${certDir}/dev-cert.pem`
+const keyFile = `${certDir}/dev-key.pem`
+const https =
+  existsSync(certFile) && existsSync(keyFile)
+    ? { cert: readFileSync(certFile), key: readFileSync(keyFile) }
+    : undefined
+
+const envDir = fileURLToPath(new URL('..', import.meta.url))
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [
-    react(),
-    // Installable PWA. The web app manifest is checked into public/ so it is
-    // explicit and testable; Workbox generates the service worker at build.
-    VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: false,
-      manifest: false,
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/health/, /^\/api\//],
-        cleanupOutdatedCaches: true,
-      },
-      devOptions: { enabled: false },
-    }),
-  ],
-  // Read the repository-root .env so the frontend shares configuration with
-  // the backend (see docs/design.md, "Existing decisions and conventions").
-  envDir: '..',
-  test: {
-    environment: 'jsdom',
-    globals: false,
-    setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.{ts,tsx}'],
-  },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, envDir, '')
+  const apiPort = env.API_PORT || '8000'
+  // Proxy the API through the dev server so the browser only ever talks to
+  // one origin. This avoids CORS and cross-origin certificate trust problems
+  // in development; production serves both from the same origin too.
+  const apiProxy = {
+    '/api': {
+      target: `https://localhost:${apiPort}`,
+      changeOrigin: false,
+      secure: false,
+    },
+    '/health': {
+      target: `https://localhost:${apiPort}`,
+      changeOrigin: false,
+      secure: false,
+    },
+  }
+
+  return {
+    server: {
+      ...(https ? { https } : {}),
+      proxy: apiProxy,
+    },
+    plugins: [
+      react(),
+      // Installable PWA. The web app manifest is checked into public/ so it
+      // is explicit and testable; Workbox generates the service worker at
+      // build.
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: false,
+        manifest: false,
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/health/, /^\/api\//],
+          cleanupOutdatedCaches: true,
+        },
+        devOptions: { enabled: false },
+      }),
+    ],
+    // Read the repository-root .env so the frontend shares configuration with
+    // the backend (see docs/design.md, "Existing decisions and conventions").
+    envDir: '..',
+    test: {
+      environment: 'jsdom',
+      globals: false,
+      setupFiles: ['./tests/setup.ts'],
+      include: ['tests/**/*.test.{ts,tsx}'],
+      // Tests render the app without a Clerk provider; keep the real key out.
+      env: { VITE_CLERK_PUBLISHABLE_KEY: '' },
+    },
+  }
 })

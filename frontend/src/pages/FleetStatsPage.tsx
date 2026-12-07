@@ -75,12 +75,6 @@ export function FleetStatsPage() {
 
   return (
     <section className="page">
-      <p className="breadcrumb">
-        <Link to="/" replace>
-          ← Home
-        </Link>
-      </p>
-
       <header className="page-header">
         <div>
           <p className="eyebrow">Statistics</p>

@@ -42,11 +42,35 @@ lan_ip() {
 }
 LAN_IP="$(lan_ip)"
 
+# --- TLS -------------------------------------------------------------------
+# Authentication requires a secure context, so serve HTTPS when certificates
+# from ./scripts/gen-certs.sh are present. Both the API and the web app use TLS
+# to avoid mixed-content failures.
+CERT_FILE="$ROOT_DIR/certs/dev-cert.pem"
+KEY_FILE="$ROOT_DIR/certs/dev-key.pem"
+TLS=0
+if [[ -f "$CERT_FILE" && -f "$KEY_FILE" ]]; then
+  TLS=1
+fi
+SCHEME="$([[ "$TLS" == "1" ]] && echo https || echo http)"
+
+# Allow the web app's own origin. With TLS that is the https origin, which the
+# http default in .env does not cover.
+if [[ "$TLS" == "1" ]]; then
+  for LOCAL_ORIGIN in \
+    "https://localhost:${FRONTEND_PORT}" \
+    "https://127.0.0.1:${FRONTEND_PORT}"; do
+    case ",${CORS_ORIGINS}," in
+      *",${LOCAL_ORIGIN},"*) ;;
+      *) CORS_ORIGINS="${CORS_ORIGINS:+${CORS_ORIGINS},}${LOCAL_ORIGIN}" ;;
+    esac
+  done
+fi
+
 # When the API is bound to all interfaces, also allow the frontend served from
-# the LAN address (a phone or tablet) to call it. The bind itself is the only
-# requirement for non-browser clients; CORS only matters for the web app.
+# the LAN address (a phone or tablet) to call it.
 if [[ "$API_HOST" == "0.0.0.0" && -n "$LAN_IP" ]]; then
-  LAN_ORIGIN="http://${LAN_IP}:${FRONTEND_PORT}"
+  LAN_ORIGIN="${SCHEME}://${LAN_IP}:${FRONTEND_PORT}"
   case ",${CORS_ORIGINS}," in
     *",${LAN_ORIGIN},"*) ;;
     *) CORS_ORIGINS="${CORS_ORIGINS:+${CORS_ORIGINS},}${LAN_ORIGIN}" ;;
@@ -55,8 +79,12 @@ if [[ "$API_HOST" == "0.0.0.0" && -n "$LAN_IP" ]]; then
   # A phone browser cannot reach this machine's "localhost", so point the web
   # app at the API via the LAN address instead. The desktop reaches the same
   # address fine, so this one setting serves both.
-  VITE_API_BASE_URL="http://${LAN_IP}:${API_PORT}"
+  VITE_API_BASE_URL="${SCHEME}://${LAN_IP}:${API_PORT}"
 fi
+# Vite proxies /api and /health to the API, so the browser only talks to the
+# dev server's own origin. That avoids CORS and cross-origin certificate trust
+# problems (an empty base URL makes requests relative).
+VITE_API_BASE_URL="/"
 export CORS_ORIGINS
 export VITE_API_BASE_URL
 
@@ -123,7 +151,12 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-(cd backend && exec .venv/bin/uvicorn app.main:app --host "$API_HOST" --port "$API_PORT" --reload) \
+UVICORN_TLS=()
+if [[ "$TLS" == "1" ]]; then
+  UVICORN_TLS=(--ssl-keyfile "$KEY_FILE" --ssl-certfile "$CERT_FILE")
+fi
+
+(cd backend && exec .venv/bin/uvicorn app.main:app --host "$API_HOST" --port "$API_PORT" "${UVICORN_TLS[@]}" --reload) \
   >"$API_LOG" 2>&1 &
 SERVICE_PIDS+=("$!")
 
@@ -136,14 +169,17 @@ TAIL_PIDS+=("$!")
 tail -n +1 -F "$WEB_LOG" 2>/dev/null | sed -u 's/^/[web] /' &
 TAIL_PIDS+=("$!")
 
-echo "[dev] API:        http://localhost:$API_PORT/health"
+echo "[dev] API:        $SCHEME://localhost:$API_PORT/health"
 if [[ -n "$LAN_IP" ]]; then
-  echo "[dev] API (LAN):  http://$LAN_IP:$API_PORT/health"
+  echo "[dev] API (LAN):  $SCHEME://$LAN_IP:$API_PORT/health"
 fi
-echo "[dev] Web:        http://localhost:$FRONTEND_PORT"
+echo "[dev] Web:        $SCHEME://localhost:$FRONTEND_PORT"
 if [[ -n "$LAN_IP" ]]; then
-  echo "[dev] Web (LAN):  http://$LAN_IP:$FRONTEND_PORT"
+  echo "[dev] Web (LAN):  $SCHEME://$LAN_IP:$FRONTEND_PORT"
 fi
 echo "[dev] Press Ctrl-C to stop both."
+if [[ "$TLS" == "0" ]]; then
+  echo "[dev] Serving HTTP. Run ./scripts/gen-certs.sh and restart for HTTPS (required for auth)."
+fi
 
 wait
