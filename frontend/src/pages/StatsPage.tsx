@@ -6,11 +6,14 @@ import { useFillUps, useVehicle } from '../api/queries'
 import type { FillUp } from '../api/fill-ups'
 import { StatCards } from '../components/StatCards'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { GranularityPicker } from '../components/GranularityPicker'
+import { TimeRangePicker } from '../components/TimeRangePicker'
 import { TrendChart } from '../components/TrendChart'
 import { formatMoney, formatPricePerUnit } from '../currency'
 import { useCurrency } from '../currency-context'
 import { economyUnitLabel, loadEconomyUnit, type EconomyUnit } from '../economy'
-import { buildStatSeries, buildStats } from '../stats'
+import { aggregateSeries, buildStatSeries, buildStats } from '../stats'
+import { filterFillUpsByRange, type TimeRange } from '../time-range'
 import {
   formatNumber,
   odometerUnitLabel,
@@ -31,10 +34,25 @@ export function StatsPage() {
   const vehicle = vehicleQuery.data ?? null
   const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
 
-  const stats = useMemo(() => buildStats(fillUps), [fillUps])
-  const series = useMemo(
+  const [range, setRange] = useState<TimeRange>('all')
+  const [period, setPeriod] = useState<'week' | 'month'>('month')
+  const filteredFillUps = useMemo(
+    () => filterFillUpsByRange(fillUps, range),
+    [fillUps, range],
+  )
+  const stats = useMemo(() => buildStats(filteredFillUps), [filteredFillUps])
+  const rawSeries = useMemo(
     () => buildStatSeries(stats, units, economyUnit),
     [stats, units, economyUnit],
+  )
+  const series = useMemo(
+    () => ({
+      economy: rawSeries.economy,
+      spend: aggregateSeries(rawSeries.spend, period, 'sum'),
+      price: aggregateSeries(rawSeries.price, period, 'average'),
+      distance: aggregateSeries(rawSeries.distance, period, 'sum'),
+    }),
+    [rawSeries, period],
   )
 
   if (vehicleQuery.isPending || fillUpsQuery.isPending) {
@@ -65,7 +83,13 @@ export function StatsPage() {
           <p className="eyebrow">Statistics</p>
           <h1>{vehicle.name}</h1>
         </div>
+        <Link className="button button--ghost" to="/stats" viewTransition>
+          All vehicles
+        </Link>
       </header>
+
+      <TimeRangePicker value={range} onChange={setRange} />
+      <GranularityPicker value={period} onChange={setPeriod} />
 
       {stats.fillUpCount > 0 ? (
         <>
@@ -91,12 +115,13 @@ export function StatsPage() {
           ) : null}
 
           <TrendChart
-            title={`Spend (${symbol})`}
+            title={`Spend per ${period} (${symbol})`}
             points={series.spend}
             variant="bar"
             formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
             formatValue={(value) => formatMoney(value, symbol)}
             yUnit={symbol}
+            showAverage
           />
 
           {series.price.length >= 1 ? (
@@ -109,11 +134,12 @@ export function StatsPage() {
                 `${formatPricePerUnit(value, symbol)}/${volumeUnitLabel(units)}`
               }
               yUnit={`${symbol}/${volumeUnitLabel(units)}`}
+              showAverage
             />
           ) : null}
 
           <TrendChart
-            title={`Distance (${odometerUnitLabel(units)})`}
+            title={`Distance per ${period} (${odometerUnitLabel(units)})`}
             points={series.distance}
             variant="line"
             formatTick={(value) => formatNumber(value, 0)}
@@ -121,6 +147,7 @@ export function StatsPage() {
               `${formatNumber(value, 0)} ${odometerUnitLabel(units)}`
             }
             yUnit={odometerUnitLabel(units)}
+            showAverage
           />
         </>
       ) : (

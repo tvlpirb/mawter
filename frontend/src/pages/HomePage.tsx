@@ -20,7 +20,7 @@ import {
   type EconomyUnit,
 } from '../economy'
 import { buildFillUpLog } from '../fillup-log'
-import { buildStatSeries, buildStats } from '../stats'
+import { buildStatSeries, buildStats, aggregateSeries } from '../stats'
 import { formatNumber, formatOdometer, volumeUnitLabel } from '../units'
 import { useUnits } from '../units-context'
 
@@ -68,10 +68,14 @@ export function HomePage() {
   const selectedVehicle =
     vehicles.find((vehicle) => vehicle.id === effectiveSelectedId) ?? null
   const stats = useMemo(() => buildStats(fillUps), [fillUps])
-  const series = useMemo(
-    () => buildStatSeries(stats, units, economyUnit),
-    [stats, units, economyUnit],
-  )
+  const series = useMemo(() => {
+    const raw = buildStatSeries(stats, units, economyUnit)
+    return {
+      economy: raw.economy,
+      spend: aggregateSeries(raw.spend, 'month', 'sum'),
+      price: aggregateSeries(raw.price, 'month', 'average'),
+    }
+  }, [stats, units, economyUnit])
   const recent = useMemo(
     () => buildFillUpLog(fillUps).flatMap((month) => month.entries).slice(0, 3),
     [fillUps],
@@ -185,12 +189,13 @@ export function HomePage() {
                   {series.spend.length >= 1 ? (
                     <ChartSlide to={statsUrl}>
                       <TrendChart
-                        title={`Spend (${symbol})`}
+                        title={`Spend per month (${symbol})`}
                         points={series.spend}
                         variant="bar"
                         formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
                         formatValue={(value) => formatMoney(value, symbol)}
                         yUnit={symbol}
+                        showAverage
                       />
                     </ChartSlide>
                   ) : null}
@@ -206,6 +211,7 @@ export function HomePage() {
                           `${formatPricePerUnit(value, symbol)}/${volumeUnitLabel(units)}`
                         }
                         yUnit={`${symbol}/${volumeUnitLabel(units)}`}
+                        showAverage
                       />
                     </ChartSlide>
                   ) : null}

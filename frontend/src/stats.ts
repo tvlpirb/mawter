@@ -1,4 +1,5 @@
 import type { FillUp } from './api/fill-ups'
+import type { Vehicle } from './api/vehicles'
 import { formatDateShort } from './dates'
 import { convertKmPerL, deriveEconomies, type EconomyUnit } from './economy'
 import { buildFillUpSummary, type FillUpSummary } from './fillup-log'
@@ -29,8 +30,101 @@ export type VehicleStats = FillUpSummary & {
 }
 
 export type TrendPoint = {
+  /** Source date (`YYYY-MM-DD…`), used to bucket points by period. */
+  date?: string
   label: string
   value: number
+}
+
+/** How chart points are bucketed: one per fill-up, calendar week, or month. */
+export type Granularity = 'fill' | 'week' | 'month'
+
+export type AggregateMode = 'sum' | 'average'
+
+function parseLocalDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+  if (!match) {
+    return null
+  }
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+}
+
+/** Monday-based week start for a date. */
+function startOfWeek(date: Date): Date {
+  const start = new Date(date)
+  const offset = (start.getDay() + 6) % 7
+  start.setDate(start.getDate() - offset)
+  return start
+}
+
+function periodKey(date: string, granularity: 'week' | 'month'): string | null {
+  const parsed = parseLocalDate(date)
+  if (!parsed) {
+    return null
+  }
+  if (granularity === 'month') {
+    return date.slice(0, 7)
+  }
+  const week = startOfWeek(parsed)
+  const month = String(week.getMonth() + 1).padStart(2, '0')
+  const day = String(week.getDate()).padStart(2, '0')
+  return `${week.getFullYear()}-${month}-${day}`
+}
+
+function periodLabel(key: string, granularity: 'week' | 'month'): string {
+  const parsed = parseLocalDate(key)
+  if (!parsed) {
+    return key
+  }
+  if (granularity === 'month') {
+    return new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      year: 'numeric',
+    }).format(parsed)
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+  }).format(parsed)
+}
+
+/**
+ * Bucket points into weeks or months. `sum` totals the values (spend, distance)
+ * while `average` averages them (price per litre). Points without a date are
+ * passed through unchanged.
+ */
+export function aggregateSeries(
+  points: TrendPoint[],
+  granularity: Granularity,
+  mode: AggregateMode = 'sum',
+): TrendPoint[] {
+  if (granularity === 'fill') {
+    return points
+  }
+
+  const groups = new Map<string, { sum: number; count: number }>()
+  const passthrough: TrendPoint[] = []
+  for (const point of points) {
+    const key = point.date ? periodKey(point.date, granularity) : null
+    if (key === null) {
+      passthrough.push(point)
+      continue
+    }
+    const group = groups.get(key) ?? { sum: 0, count: 0 }
+    group.sum += point.value
+    group.count += 1
+    groups.set(key, group)
+  }
+
+  const aggregated = Array.from(groups)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([key, group]) => ({
+      date: key,
+      label: periodLabel(key, granularity),
+      value: mode === 'sum' ? group.sum : group.sum / group.count,
+    }))
+
+  return [...passthrough, ...aggregated]
 }
 
 export type StatSeries = {
@@ -53,21 +147,27 @@ export function buildStatSeries(
 
   for (const point of stats.series) {
     const label = formatDateShort(point.fillUp.filled_at)
+    const date = point.fillUp.filled_at
     if (point.economyKmPerL !== null) {
       economy.push({
+        date,
         label,
         value: convertKmPerL(point.economyKmPerL, economyUnit),
       })
     }
-    spend.push({ label, value: point.cost })
+    spend.push({ date, label, value: point.cost })
     price.push({
+      date,
       label,
       value: convertPricePerLiterToDisplay(point.pricePerLiter, units),
     })
-    distance.push({
-      label,
-      value: convertKilometersToDisplay(point.fillUp.odometer_km, units),
-    })
+    if (point.distanceKm !== null) {
+      distance.push({
+        date,
+        label,
+        value: convertKilometersToDisplay(point.distanceKm, units),
+      })
+    }
   }
 
   return { economy, spend, price, distance }
@@ -116,5 +216,57 @@ export function buildStats(fillUps: FillUp[]): VehicleStats {
     worstEconomyKmPerL:
       economyValues.length > 0 ? Math.min(...economyValues) : null,
     series,
+  }
+}
+
+export type FleetVehicle = {
+  vehicle: Vehicle
+  totalCost: number
+  totalVolumeL: number
+  totalDistanceKm: number
+}
+
+export type FleetStats = {
+  vehicleCount: number
+  fillUpCount: number
+  totalCost: number
+  totalVolumeL: number
+  totalDistanceKm: number
+  averageEconomyKmPerL: number | null
+  costPerDistance: number | null
+  averagePricePerLiter: number | null
+  perVehicle: FleetVehicle[]
+}
+
+/** Aggregate totals and averages across a fleet of vehicles. */
+export function buildFleetStats(
+  entries: { vehicle: Vehicle; fillUps: FillUp[] }[],
+): FleetStats {
+  const perVehicle: FleetVehicle[] = entries.map(({ vehicle, fillUps }) => {
+    const stats = buildStats(fillUps)
+    return {
+      vehicle,
+      totalCost: stats.totalCost,
+      totalVolumeL: stats.totalVolumeL,
+      totalDistanceKm: stats.totalDistanceKm,
+    }
+  })
+
+  const totalCost = perVehicle.reduce((sum, v) => sum + v.totalCost, 0)
+  const totalVolumeL = perVehicle.reduce((sum, v) => sum + v.totalVolumeL, 0)
+  const totalDistanceKm = perVehicle.reduce((sum, v) => sum + v.totalDistanceKm, 0)
+  const fillUpCount = entries.reduce((sum, entry) => sum + entry.fillUps.length, 0)
+
+  return {
+    vehicleCount: entries.length,
+    fillUpCount,
+    totalCost,
+    totalVolumeL,
+    totalDistanceKm,
+    averageEconomyKmPerL:
+      totalVolumeL > 0 ? totalDistanceKm / totalVolumeL : null,
+    costPerDistance: totalDistanceKm > 0 ? totalCost / totalDistanceKm : null,
+    averagePricePerLiter: totalVolumeL > 0 ? totalCost / totalVolumeL : null,
+    perVehicle: [...perVehicle].sort((a, b) => b.totalCost - a.totalCost),
   }
 }

@@ -3,6 +3,7 @@ import { Route } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { ActivityPage } from './pages/ActivityPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
+import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StatsPage } from './pages/StatsPage'
@@ -31,6 +32,7 @@ export const appRoutes = (
     </Route>
     <Route path="activity" element={<ActivityPage />} />
     <Route path="settings" element={<SettingsPage />} />
+    <Route path="stats" element={<FleetStatsPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </Route>
 )

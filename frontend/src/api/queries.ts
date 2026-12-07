@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   archiveVehicle,
@@ -60,6 +60,31 @@ export function useFillUps(vehicleId: string | undefined) {
     queryFn: () => listFillUps(vehicleId ?? ''),
     enabled: Boolean(vehicleId),
   })
+}
+
+/** Active vehicles paired with their fill-ups, for fleet and activity views. */
+export function useFleetData() {
+  const vehiclesQuery = useVehicles('active')
+  const vehicles = vehiclesQuery.data ?? []
+  const fillUpsQueries = useQueries({
+    queries: vehicles.map((vehicle) => ({
+      queryKey: queryKeys.fillUps.list(vehicle.id),
+      queryFn: () => listFillUps(vehicle.id),
+    })),
+  })
+
+  return {
+    entries: vehicles.map((vehicle, index) => ({
+      vehicle,
+      fillUps: fillUpsQueries[index]?.data ?? [],
+    })),
+    pending:
+      vehiclesQuery.isPending || fillUpsQueries.some((query) => query.isPending),
+    error:
+      vehiclesQuery.error ??
+      fillUpsQueries.find((query) => query.error)?.error ??
+      null,
+  }
 }
 
 function invalidateVehicleLists(queryClient: ReturnType<typeof useQueryClient>) {

@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -25,6 +26,10 @@ type Props = {
   formatValue: (value: number) => string
   /** Unit shown beside the y-axis. */
   yUnit: string
+  /** Draw a dashed reference line at the mean of the points. */
+  showAverage?: boolean
+  /** Label shown beside the average line (defaults to the formatted mean). */
+  averageLabel?: string
 }
 
 type TooltipProps = {
@@ -58,6 +63,8 @@ export function TrendChart({
   formatTick,
   formatValue,
   yUnit,
+  showAverage = false,
+  averageLabel,
 }: Props) {
   const theme = readChartTheme()
 
@@ -66,6 +73,23 @@ export function TrendChart({
   }
 
   const data = points.map((point) => ({ label: point.label, value: point.value }))
+  const average =
+    points.reduce((sum, point) => sum + point.value, 0) / points.length
+
+  const averageLine = showAverage ? (
+    <ReferenceLine
+      y={average}
+      stroke={theme.text}
+      strokeDasharray="4 4"
+      strokeOpacity={0.6}
+      label={{
+        value: averageLabel ?? `Avg ${formatValue(average)}`,
+        position: 'insideTopRight',
+        fill: theme.text,
+        fontSize: 10,
+      }}
+    />
+  ) : null
 
   const axes = (
     <>
@@ -111,6 +135,7 @@ export function TrendChart({
           {variant === 'line' ? (
             <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               {axes}
+              {averageLine}
               <Line
                 type="monotone"
                 dataKey="value"
@@ -123,6 +148,7 @@ export function TrendChart({
           ) : (
             <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
               {axes}
+              {averageLine}
               <Bar dataKey="value" fill={theme.accent} radius={[3, 3, 0, 0]} />
             </BarChart>
           )}

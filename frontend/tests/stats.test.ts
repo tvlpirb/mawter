@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FillUp } from '../src/api/fill-ups'
-import { buildStats } from '../src/stats'
+import { buildStats, aggregateSeries, buildStatSeries } from '../src/stats'
 
 function fillUp(overrides: Partial<FillUp>): FillUp {
   return {
@@ -76,5 +76,66 @@ describe('buildStats', () => {
       'f2',
       'f3',
     ])
+  })
+})
+
+describe('buildStatSeries', () => {
+  it('reports distance driven per fill, not the odometer reading', () => {
+    const fillUps = [
+      fillUp({ id: 'f1', filled_at: '2026-01-01T10:00:00', odometer_km: 1000 }),
+      fillUp({ id: 'f2', filled_at: '2026-02-01T10:00:00', odometer_km: 1200 }),
+      fillUp({ id: 'f3', filled_at: '2026-03-01T10:00:00', odometer_km: 1500 }),
+    ]
+    const series = buildStatSeries(buildStats(fillUps), 'metric', 'l_per_100km')
+
+    // First fill has no prior reading; the others are odometer deltas.
+    expect(series.distance.map((point) => point.value)).toEqual([200, 300])
+    const monthly = aggregateSeries(series.distance, 'month', 'sum')
+    expect(monthly.map((point) => point.value)).toEqual([200, 300])
+  })
+})
+
+describe('aggregateSeries', () => {
+  const points = [
+    { date: '2026-12-01T10:00:00', label: 'Dec 1', value: 10 },
+    { date: '2026-12-08T10:00:00', label: 'Dec 8', value: 20 },
+    { date: '2026-12-15T10:00:00', label: 'Dec 15', value: 30 },
+    { date: '2027-01-05T10:00:00', label: 'Jan 5', value: 40 },
+  ]
+
+  it('returns points unchanged for per-fill granularity', () => {
+    expect(aggregateSeries(points, 'fill')).toEqual(points)
+  })
+
+  it('sums values per month', () => {
+    const result = aggregateSeries(points, 'month', 'sum')
+
+    expect(result.map((point) => point.value)).toEqual([60, 40])
+    expect(result[0]?.date).toBe('2026-12')
+  })
+
+  it('averages values per month', () => {
+    const result = aggregateSeries(points, 'month', 'average')
+
+    expect(result.map((point) => point.value)).toEqual([20, 40])
+  })
+
+  it('buckets by Monday-based week in sum mode', () => {
+    const result = aggregateSeries(points, 'week', 'sum')
+
+    // 2026-12-01 is a Tuesday -> week of Nov 30; 12-08 and 12-15 are Tuesdays
+    // in their own weeks; 2027-01-05 is its own week.
+    expect(result).toHaveLength(4)
+  })
+
+  it('passes through points without a date', () => {
+    const result = aggregateSeries(
+      [{ label: 'A', value: 5 }, ...points],
+      'month',
+      'sum',
+    )
+
+    expect(result[0]).toEqual({ label: 'A', value: 5 })
+    expect(result).toHaveLength(3)
   })
 })
