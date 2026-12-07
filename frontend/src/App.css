@@ -1947,6 +1947,23 @@
   }
 }
 
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.fillup-menu--closing {
+  animation: menu-out 120ms ease both;
+  pointer-events: none;
+}
+
+.menu-backdrop--closing {
+  animation: backdrop-out 120ms ease both;
+  pointer-events: none;
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -2016,8 +2033,10 @@
   .dialog-backdrop--closing .dialog,
   .dialog,
   .fillup-menu,
+  .fillup-menu--closing,
   .fab-menu,
   .menu-backdrop,
+  .menu-backdrop--closing,
   .sync-status,
   .alert {
     animation: none;

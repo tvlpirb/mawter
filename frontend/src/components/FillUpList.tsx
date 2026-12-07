@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useDeleteFillUp, useFillUps } from '../api/queries'
+import { usePresence } from '../hooks/usePresence'
 import type { FillUp } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -48,6 +49,9 @@ export function FillUpList({ vehicle }: Props) {
     loadEconomyUnit(units),
   )
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [lastMenuId, setLastMenuId] = useState<string | null>(null)
+  const { mounted: menuMounted, closing: menuClosing } = usePresence(menuId !== null, 120)
+  const retainedMenuId = menuId ?? lastMenuId
   const [pendingDelete, setPendingDelete] = useState<FillUp | null>(null)
 
   const query = useFillUps(vehicle.id)
@@ -251,21 +255,29 @@ export function FillUpList({ vehicle }: Props) {
                         aria-label={`Actions for ${fillUp.filled_at}`}
                         aria-haspopup="menu"
                         aria-expanded={menuId === fillUp.id}
-                        onClick={() =>
-                          setMenuId(menuId === fillUp.id ? null : fillUp.id)
-                        }
+                        onClick={() => {
+                          if (menuId === fillUp.id) {
+                            setMenuId(null)
+                          } else {
+                            setLastMenuId(fillUp.id)
+                            setMenuId(fillUp.id)
+                          }
+                        }}
                       >
                         ⋯
                       </button>
-                      {menuId === fillUp.id ? (
+                      {menuMounted && retainedMenuId === fillUp.id ? (
                         <>
                           <button
                             type="button"
-                            className="menu-backdrop"
+                            className={`menu-backdrop${menuClosing ? ' menu-backdrop--closing' : ''}`}
                             aria-label="Close actions"
                             onClick={() => setMenuId(null)}
                           />
-                          <div className="fillup-menu" role="menu">
+                          <div
+                            className={`fillup-menu${menuClosing ? ' fillup-menu--closing' : ''}`}
+                            role="menu"
+                          >
                             <Link
                               className="fillup-menu__item"
                               role="menuitem"

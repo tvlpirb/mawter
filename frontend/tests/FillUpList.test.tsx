@@ -117,6 +117,29 @@ describe('FillUpList', () => {
     expect(await screen.findByTitle('Partial fill')).toBeInTheDocument()
   })
 
+  it('animates the row menu closed before unmounting', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ items: [fillUp()] })),
+    )
+
+    renderList()
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Actions for 2026-12-01T10:00:00',
+      }),
+    )
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close actions' }))
+    // Still mounted while it animates out.
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    )
+  })
+
   it('deletes a fill-up after confirming from the row menu', async () => {
     const entry = fillUp()
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {

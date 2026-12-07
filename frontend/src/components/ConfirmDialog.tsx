@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+
+import { usePresence } from '../hooks/usePresence'
 
 type Props = {
   open: boolean
@@ -14,14 +16,6 @@ type Props = {
 
 const EXIT_MS = 160
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
 /** A small modal confirmation dialog with focus, Escape, and exit animation. */
 export function ConfirmDialog({
   open,
@@ -35,31 +29,8 @@ export function ConfirmDialog({
 }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
-  const [mounted, setMounted] = useState(open)
-  const [closing, setClosing] = useState(false)
-
   // Keep the dialog mounted briefly after it closes so it can animate out.
-  // oxlint-disable react/set-state-in-effect
-  useEffect(() => {
-    if (open) {
-      setMounted(true)
-      setClosing(false)
-      return
-    }
-    if (!mounted) {
-      return
-    }
-    setClosing(true)
-    const timer = setTimeout(
-      () => {
-        setMounted(false)
-        setClosing(false)
-      },
-      prefersReducedMotion() ? 0 : EXIT_MS,
-    )
-    return () => clearTimeout(timer)
-  }, [open, mounted])
-  // oxlint-enable react/set-state-in-effect
+  const { mounted, closing } = usePresence(open, EXIT_MS)
 
   useEffect(() => {
     if (!open) {
