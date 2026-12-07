@@ -1,6 +1,12 @@
 import type { FillUp } from './api/fill-ups'
-import { deriveEconomies } from './economy'
+import { formatDateShort } from './dates'
+import { convertKmPerL, deriveEconomies, type EconomyUnit } from './economy'
 import { buildFillUpSummary, type FillUpSummary } from './fillup-log'
+import {
+  convertKilometersToDisplay,
+  convertPricePerLiterToDisplay,
+  type UnitSystem,
+} from './units'
 
 export type StatPoint = {
   fillUp: FillUp
@@ -20,6 +26,51 @@ export type VehicleStats = FillUpSummary & {
   worstEconomyKmPerL: number | null
   /** Per-fill-up points in chronological order, oldest first. */
   series: StatPoint[]
+}
+
+export type TrendPoint = {
+  label: string
+  value: number
+}
+
+export type StatSeries = {
+  economy: TrendPoint[]
+  spend: TrendPoint[]
+  price: TrendPoint[]
+  distance: TrendPoint[]
+}
+
+/** Chart series in the app's display units, oldest first. */
+export function buildStatSeries(
+  stats: VehicleStats,
+  units: UnitSystem,
+  economyUnit: EconomyUnit,
+): StatSeries {
+  const economy: TrendPoint[] = []
+  const spend: TrendPoint[] = []
+  const price: TrendPoint[] = []
+  const distance: TrendPoint[] = []
+
+  for (const point of stats.series) {
+    const label = formatDateShort(point.fillUp.filled_at)
+    if (point.economyKmPerL !== null) {
+      economy.push({
+        label,
+        value: convertKmPerL(point.economyKmPerL, economyUnit),
+      })
+    }
+    spend.push({ label, value: point.cost })
+    price.push({
+      label,
+      value: convertPricePerLiterToDisplay(point.pricePerLiter, units),
+    })
+    distance.push({
+      label,
+      value: convertKilometersToDisplay(point.fillUp.odometer_km, units),
+    })
+  }
+
+  return { economy, spend, price, distance }
 }
 
 /** Whole-vehicle totals, averages, and a chronological per-fill-up series. */

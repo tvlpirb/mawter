@@ -5,6 +5,7 @@ import { ActivityPage } from './pages/ActivityPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { StatsPage } from './pages/StatsPage'
 import { VehicleDetailPage } from './pages/VehicleDetailPage'
 import { VehicleFormPage } from './pages/VehicleFormPage'
 
@@ -17,6 +18,7 @@ export const appRoutes = (
     <Route path="vehicles">
       <Route path="new" element={<VehicleFormPage mode="create" />} />
       <Route path=":vehicleId" element={<VehicleDetailPage />} />
+      <Route path=":vehicleId/stats" element={<StatsPage />} />
       <Route path=":vehicleId/edit" element={<VehicleFormPage mode="edit" />} />
       <Route
         path=":vehicleId/fill-ups/new"

@@ -1,154 +1,132 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 
-export type TrendPoint = {
-  label: string
-  value: number
-}
+import { readChartTheme } from '../chart-theme'
+import type { TrendPoint } from '../stats'
+
+export type TrendPointType = TrendPoint
 
 type Props = {
   title: string
   points: TrendPoint[]
   variant: 'line' | 'bar'
+  /** Axis tick formatter, e.g. a compact number. */
+  formatTick: (value: number) => string
+  /** Tooltip value formatter, including the unit. */
+  formatValue: (value: number) => string
+  /** Unit shown beside the y-axis. */
+  yUnit: string
+}
+
+type TooltipProps = {
+  active?: boolean
+  payload?: Array<{ value?: number | string }>
+  label?: string | number
   formatValue: (value: number) => string
 }
 
-const HEIGHT = 140
-const PAD = 6
+function ChartTooltip({ active, payload, label, formatValue }: TooltipProps) {
+  if (!active || !payload || payload.length === 0) {
+    return null
+  }
+  const value = payload[0]?.value
+  const numeric = typeof value === 'number' ? value : Number(value)
+  return (
+    <div className="chart-tooltip">
+      <span className="chart-tooltip__label">{label}</span>
+      <strong className="chart-tooltip__value">
+        {formatValue(Number.isFinite(numeric) ? numeric : 0)}
+      </strong>
+    </div>
+  )
+}
 
-/** A minimal single-series line or bar chart that follows the app theme. */
-export function TrendChart({ title, points, variant, formatValue }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(300)
-  const [hover, setHover] = useState<number | null>(null)
-
-  useEffect(() => {
-    const element = containerRef.current
-    if (!element) {
-      return
-    }
-    if (typeof ResizeObserver === 'undefined') {
-      setWidth(element.clientWidth || 300)
-      return
-    }
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (entry) {
-        setWidth(entry.contentRect.width || 300)
-      }
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
+/** A theme-aware single-series line or bar chart with labelled axes. */
+export function TrendChart({
+  title,
+  points,
+  variant,
+  formatTick,
+  formatValue,
+  yUnit,
+}: Props) {
+  const theme = readChartTheme()
 
   if (points.length === 0) {
     return null
   }
 
-  const plotWidth = width - 2 * PAD
-  const plotHeight = HEIGHT - 2 * PAD
-  const values = points.map((point) => point.value)
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const range = max - min || 1
-  const n = points.length
+  const data = points.map((point) => ({ label: point.label, value: point.value }))
 
-  const x = (index: number) =>
-    n <= 1 ? width / 2 : PAD + (index * plotWidth) / (n - 1)
-  const y = (value: number) =>
-    PAD + plotHeight - ((value - min) / range) * plotHeight
-
-  const gridValues = [min, min + range / 2, max]
-
-  const handleMove = (clientX: number) => {
-    const rect = containerRef.current?.getBoundingClientRect()
-    if (!rect || rect.width === 0) {
-      return
-    }
-    const ratio = (clientX - rect.left) / rect.width
-    const index = Math.round(ratio * (n - 1))
-    setHover(Math.max(0, Math.min(n - 1, index)))
-  }
+  const axes = (
+    <>
+      <CartesianGrid stroke={theme.grid} strokeDasharray="3 3" vertical={false} />
+      <XAxis
+        dataKey="label"
+        tick={{ fill: theme.text, fontSize: 11 }}
+        tickLine={false}
+        axisLine={{ stroke: theme.grid }}
+        minTickGap={24}
+      />
+      <YAxis
+        tick={{ fill: theme.text, fontSize: 11 }}
+        tickLine={false}
+        axisLine={false}
+        tickFormatter={formatTick}
+        width={52}
+        label={{
+          value: yUnit,
+          angle: -90,
+          position: 'insideLeft',
+          style: { fill: theme.text, fontSize: 11, textAnchor: 'middle' },
+        }}
+      />
+      <Tooltip
+        content={<ChartTooltip formatValue={formatValue} />}
+        cursor={
+          variant === 'line'
+            ? { stroke: theme.text, strokeDasharray: '3 3', strokeOpacity: 0.4 }
+            : { fill: theme.grid, fillOpacity: 0.3 }
+        }
+      />
+    </>
+  )
 
   return (
     <div className="trend-chart">
       <div className="trend-chart__header">
         <h3>{title}</h3>
-        {hover !== null ? (
-          <span className="trend-chart__value">
-            {formatValue(points[hover].value)}
-          </span>
-        ) : null}
       </div>
-      <div
-        ref={containerRef}
-        className="trend-chart__plot"
-        onMouseMove={(event) => handleMove(event.clientX)}
-        onMouseLeave={() => setHover(null)}
-      >
-        <svg
-          width={width}
-          height={HEIGHT}
-          role="img"
-          aria-label={title}
-          data-testid="trend-chart"
-        >
-          {gridValues.map((value, index) => (
-            <line
-              key={index}
-              x1={PAD}
-              x2={width - PAD}
-              y1={y(value)}
-              y2={y(value)}
-              className="trend-chart__grid"
-            />
-          ))}
-
-          {variant === 'bar' ? (
-            points.map((point, index) => {
-              const barWidth = Math.max(4, plotWidth / n - 4)
-              return (
-                <rect
-                  key={index}
-                  x={x(index) - barWidth / 2}
-                  y={y(point.value)}
-                  width={barWidth}
-                  height={HEIGHT - PAD - y(point.value)}
-                  rx={2}
-                  className="trend-chart__bar"
-                />
-              )
-            })
+      <div className="trend-chart__plot">
+        <ResponsiveContainer width="100%" height="100%">
+          {variant === 'line' ? (
+            <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+              {axes}
+              <Line
+                type="monotone"
+                dataKey="value"
+                stroke={theme.accent}
+                strokeWidth={2}
+                dot={false}
+                activeDot={{ r: 4, fill: theme.accent }}
+              />
+            </LineChart>
           ) : (
-            <polyline
-              points={points.map((point, index) => `${x(index)},${y(point.value)}`).join(' ')}
-              fill="none"
-              className="trend-chart__line"
-            />
+            <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+              {axes}
+              <Bar dataKey="value" fill={theme.accent} radius={[3, 3, 0, 0]} />
+            </BarChart>
           )}
-
-          {hover !== null ? (
-            <line
-              x1={x(hover)}
-              x2={x(hover)}
-              y1={PAD}
-              y2={HEIGHT - PAD}
-              className="trend-chart__crosshair"
-            />
-          ) : null}
-        </svg>
-        {hover !== null ? (
-          <div
-            className="trend-chart__tooltip"
-            style={{ left: `${(x(hover) / width) * 100}%` }}
-          >
-            <span>{points[hover].label}</span>
-            <strong>{formatValue(points[hover].value)}</strong>
-          </div>
-        ) : null}
-      </div>
-      <div className="trend-chart__footer">
-        <span>{points[0].label}</span>
-        <span>{points[points.length - 1].label}</span>
+        </ResponsiveContainer>
       </div>
     </div>
   )

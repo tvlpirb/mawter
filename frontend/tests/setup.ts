@@ -22,3 +22,28 @@ if (typeof docWithViewTransition.startViewTransition !== 'function') {
   }
   docWithViewTransition.startViewTransition = startViewTransition
 }
+
+// Recharts' ResponsiveContainer measures its size via ResizeObserver. Provide
+// a stub that reports a fixed size so charts render in jsdom.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  class ResizeObserver {
+    private readonly callback: ResizeObserverCallback
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback
+    }
+    observe(target: Element): void {
+      this.callback(
+        [
+          {
+            target,
+            contentRect: { width: 300, height: 200 },
+          },
+        ] as ResizeObserverEntry[],
+        this as unknown as ResizeObserver,
+      )
+    }
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  ;(globalThis as { ResizeObserver: unknown }).ResizeObserver = ResizeObserver
+}

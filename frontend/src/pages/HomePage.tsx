@@ -4,30 +4,24 @@ import { Link, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useFillUps, useVehicles } from '../api/queries'
 import type { FillUp } from '../api/fill-ups'
+import { ChartCarousel, ChartSlide } from '../components/ChartCarousel'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { StatCards } from '../components/StatCards'
 import { TrendChart } from '../components/TrendChart'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { formatMoney, formatPricePerUnit } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateShort } from '../dates'
 import {
-  convertKmPerL,
   economyUnitLabel,
   formatEconomy,
   loadEconomyUnit,
   type EconomyUnit,
 } from '../economy'
 import { buildFillUpLog } from '../fillup-log'
-import { buildStats } from '../stats'
-import {
-  convertPricePerLiterToDisplay,
-  formatCostPerDistance,
-  formatNumber,
-  formatOdometer,
-  formatVolume,
-  volumeUnitLabel,
-} from '../units'
+import { buildStatSeries, buildStats } from '../stats'
+import { formatNumber, formatOdometer, volumeUnitLabel } from '../units'
 import { useUnits } from '../units-context'
 
 const ACTIVE_VEHICLE_KEY = 'driveiq.activeVehicle'
@@ -48,15 +42,6 @@ function saveActiveVehicleId(id: string): void {
   } catch {
     // A blocked storage API should not break the app.
   }
-}
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="stat-card">
-      <span className="stat-card__label">{label}</span>
-      <span className="stat-card__value">{value}</span>
-    </div>
-  )
 }
 
 export function HomePage() {
@@ -83,34 +68,22 @@ export function HomePage() {
   const selectedVehicle =
     vehicles.find((vehicle) => vehicle.id === effectiveSelectedId) ?? null
   const stats = useMemo(() => buildStats(fillUps), [fillUps])
+  const series = useMemo(
+    () => buildStatSeries(stats, units, economyUnit),
+    [stats, units, economyUnit],
+  )
   const recent = useMemo(
     () => buildFillUpLog(fillUps).flatMap((month) => month.entries).slice(0, 3),
     [fillUps],
   )
 
-  const economySeries = useMemo(
-    () =>
-      stats.series
-        .filter((point) => point.economyKmPerL !== null)
-        .map((point) => ({
-          label: formatDateShort(point.fillUp.filled_at),
-          value: convertKmPerL(point.economyKmPerL as number, economyUnit),
-        })),
-    [stats.series, economyUnit],
-  )
-
-  const spendSeries = useMemo(
-    () =>
-      stats.series.map((point) => ({
-        label: formatDateShort(point.fillUp.filled_at),
-        value: point.cost,
-      })),
-    [stats.series],
-  )
-
   const loading =
     vehiclesQuery.isPending || (fillUpsQuery.isPending && Boolean(effectiveSelectedId))
   const loadError = vehiclesQuery.error ?? fillUpsQuery.error
+
+  const statsUrl = effectiveSelectedId
+    ? `/vehicles/${effectiveSelectedId}/stats`
+    : '/vehicles'
 
   const selectVehicle = (id: string) => {
     setSelectedId(id)
@@ -178,75 +151,71 @@ export function HomePage() {
         <>
           {fillUps.length > 0 ? (
             <>
-              <div className="stats-grid">
-                <StatCard
-                  label="Odometer"
-                  value={formatOdometer(
-                    stats.currentOdometerKm ?? selectedVehicle.starting_odometer_km,
-                    units,
-                  )}
-                />
-                <StatCard
-                  label="Distance"
-                  value={formatOdometer(stats.totalDistanceKm, units)}
-                />
-                <StatCard label="Spent" value={formatMoney(stats.totalCost, symbol)} />
-                <StatCard label="Fuel" value={formatVolume(stats.totalVolumeL, units)} />
-                <StatCard
-                  label="Avg economy"
-                  value={formatEconomy(stats.averageEconomyKmPerL, economyUnit)}
-                />
-                <StatCard
-                  label="Cost / distance"
-                  value={
-                    stats.totalDistanceKm > 0
-                      ? formatCostPerDistance(
-                          stats.totalCost,
-                          stats.totalDistanceKm,
-                          units,
-                          symbol,
-                        )
-                      : '—'
-                  }
-                />
-                <StatCard
-                  label="Avg fuel price"
-                  value={
-                    stats.averagePricePerLiter !== null
-                      ? `${formatPricePerUnit(
-                          convertPricePerLiterToDisplay(stats.averagePricePerLiter, units),
-                          symbol,
-                        )}/${volumeUnitLabel(units)}`
-                      : '—'
-                  }
-                />
-                <StatCard label="Fill-ups" value={String(stats.fillUpCount)} />
-              </div>
+              <StatCards
+                stats={stats}
+                vehicle={selectedVehicle}
+                units={units}
+                symbol={symbol}
+                economyUnit={economyUnit}
+              />
 
-              {economySeries.length >= 2 ? (
-                <TrendChart
-                  title={`Economy (${economyUnitLabel(economyUnit)})`}
-                  points={economySeries}
-                  variant="line"
-                  formatValue={(value) =>
-                    `${formatNumber(value, 1)} ${economyUnitLabel(economyUnit)}`
-                  }
-                />
-              ) : null}
+              <section className="home-section">
+                <header className="home-section__header">
+                  <h2>Statistics</h2>
+                  <Link to={statsUrl} viewTransition>
+                    View all
+                  </Link>
+                </header>
+                <ChartCarousel>
+                  {series.economy.length >= 2 ? (
+                    <ChartSlide to={statsUrl}>
+                      <TrendChart
+                        title={`Economy (${economyUnitLabel(economyUnit)})`}
+                        points={series.economy}
+                        variant="line"
+                        formatTick={(value) => formatNumber(value, 1)}
+                        formatValue={(value) =>
+                          `${formatNumber(value, 1)} ${economyUnitLabel(economyUnit)}`
+                        }
+                        yUnit={economyUnitLabel(economyUnit)}
+                      />
+                    </ChartSlide>
+                  ) : null}
 
-              {spendSeries.length >= 1 ? (
-                <TrendChart
-                  title={`Spend (${symbol})`}
-                  points={spendSeries}
-                  variant="bar"
-                  formatValue={(value) => formatMoney(value, symbol)}
-                />
-              ) : null}
+                  {series.spend.length >= 1 ? (
+                    <ChartSlide to={statsUrl}>
+                      <TrendChart
+                        title={`Spend (${symbol})`}
+                        points={series.spend}
+                        variant="bar"
+                        formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
+                        formatValue={(value) => formatMoney(value, symbol)}
+                        yUnit={symbol}
+                      />
+                    </ChartSlide>
+                  ) : null}
+
+                  {series.price.length >= 1 ? (
+                    <ChartSlide to={statsUrl}>
+                      <TrendChart
+                        title={`Fuel price (${symbol}/${volumeUnitLabel(units)})`}
+                        points={series.price}
+                        variant="line"
+                        formatTick={(value) => formatNumber(value, 2)}
+                        formatValue={(value) =>
+                          `${formatPricePerUnit(value, symbol)}/${volumeUnitLabel(units)}`
+                        }
+                        yUnit={`${symbol}/${volumeUnitLabel(units)}`}
+                      />
+                    </ChartSlide>
+                  ) : null}
+                </ChartCarousel>
+              </section>
             </>
           ) : (
             <div className="card home__card">
               <h2>{selectedVehicle.name}</h2>
-              <p>No fill-ups yet. Log your first fill-up to see a summary.</p>
+              <p>No fill-ups yet. Log your first fill-up to see statistics.</p>
             </div>
           )}
 

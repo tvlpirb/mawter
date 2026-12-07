@@ -56,5 +56,8 @@ None.
 ## Decisions
 
 - Selected vehicle only, on Home.
-- Stat cards plus economy and spend trend charts.
-- Charts are lightweight SVG, no charting dependency.
+- Stat cards plus economy, spend, and fuel-price trend charts.
+- Charts use Recharts, are theme-aware, and label their axes with units.
+- On mobile the charts are a swipeable carousel; tapping a chart opens a
+  dedicated statistics screen; hovering (desktop) or tapping a point shows the
+  value.
