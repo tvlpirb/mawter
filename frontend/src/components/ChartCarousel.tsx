@@ -56,9 +56,17 @@ export function ChartCarousel({ children }: { children: ReactNode }) {
 }
 
 /** One tappable chart card that links to the full statistics screen. */
-export function ChartSlide({ to, children }: { to: string; children: ReactNode }) {
+export function ChartSlide({
+  to,
+  state,
+  children,
+}: {
+  to: string
+  state?: Record<string, unknown>
+  children: ReactNode
+}) {
   return (
-    <Link className="chart-slide" to={to} viewTransition>
+    <Link className="chart-slide" to={to} state={state} viewTransition>
       {children}
     </Link>
   )

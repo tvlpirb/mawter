@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useFillUps, useVehicle } from '../api/queries'
@@ -26,6 +26,8 @@ const EMPTY_FILL_UPS: FillUp[] = []
 
 export function StatsPage() {
   const { vehicleId } = useParams()
+  const location = useLocation()
+  const cameFromHome = (location.state as { from?: string } | null)?.from === 'home'
   const { units } = useUnits()
   const { symbol } = useCurrency()
   const [economyUnit] = useState<EconomyUnit>(() => loadEconomyUnit(units))
@@ -64,7 +66,14 @@ export function StatsPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
+          <Link
+            to={cameFromHome ? '/' : '/vehicles'}
+            replace
+            state={BACK_STATE}
+            viewTransition
+          >
+            ← Back
+          </Link>
         </p>
         <ErrorState message={errorMessage(vehicleQuery.error ?? fillUpsQuery.error)} />
       </section>
@@ -74,8 +83,13 @@ export function StatsPage() {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={`/vehicles/${vehicle.id}`} replace state={BACK_STATE} viewTransition>
-          ← {vehicle.name}
+        <Link
+          to={cameFromHome ? '/' : `/vehicles/${vehicle.id}`}
+          replace
+          state={BACK_STATE}
+          viewTransition
+        >
+          {cameFromHome ? '← Home' : `← ${vehicle.name}`}
         </Link>
       </p>
 

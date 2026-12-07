@@ -233,6 +233,16 @@ describe('persistent tab navigation', () => {
     expect(scroller.scrollTop).toBe(500)
   })
 
+  it('returns to the tab you came from when pressing back', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Stats'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
+
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)

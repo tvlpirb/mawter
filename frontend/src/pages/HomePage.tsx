@@ -166,13 +166,13 @@ export function HomePage() {
               <section className="home-section">
                 <header className="home-section__header">
                   <h2>Statistics</h2>
-                  <Link to={statsUrl} viewTransition>
+                  <Link to={statsUrl} state={{ from: 'home' }} viewTransition>
                     View all
                   </Link>
                 </header>
                 <ChartCarousel>
                   {series.economy.length >= 2 ? (
-                    <ChartSlide to={statsUrl}>
+                    <ChartSlide to={statsUrl} state={{ from: 'home' }}>
                       <TrendChart
                         title={`Economy (${economyUnitLabel(economyUnit)})`}
                         points={series.economy}
@@ -187,7 +187,7 @@ export function HomePage() {
                   ) : null}
 
                   {series.spend.length >= 1 ? (
-                    <ChartSlide to={statsUrl}>
+                    <ChartSlide to={statsUrl} state={{ from: 'home' }}>
                       <TrendChart
                         title={`Spend per month (${symbol})`}
                         points={series.spend}
@@ -201,7 +201,7 @@ export function HomePage() {
                   ) : null}
 
                   {series.price.length >= 1 ? (
-                    <ChartSlide to={statsUrl}>
+                    <ChartSlide to={statsUrl} state={{ from: 'home' }}>
                       <TrendChart
                         title={`Fuel price (${symbol}/${volumeUnitLabel(units)})`}
                         points={series.price}
