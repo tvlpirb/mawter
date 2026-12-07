@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client'
 import { listFillUps } from '../api/fill-ups'
 import { listVehicles } from '../api/vehicles'
 import { useAppAuth } from '../auth/useAppAuth'
+import { usePwaInstall } from '../pwa/install'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CURRENCY_OPTIONS } from '../currency'
 import { useCurrency } from '../currency-context'
@@ -25,6 +26,7 @@ export function SettingsPage() {
   const { units, setUnits } = useUnits()
   const { symbol, setSymbol } = useCurrency()
   const { signOut } = useAppAuth()
+  const { installed, canInstall, ios, install } = usePwaInstall()
 
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -194,7 +196,35 @@ export function SettingsPage() {
           ) : null}
         </fieldset>
 
-        <p className="muted">Theme and install help are coming later.</p>
+        <fieldset className="fieldset">
+          <legend>Install app</legend>
+          {installed ? (
+            <p className="muted">
+              Installed. You're using the standalone app, without a browser bar.
+            </p>
+          ) : canInstall ? (
+            <>
+              <p className="muted">
+                Install driveIQ to open it full-screen, without the browser bar.
+              </p>
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => void install()}
+              >
+                Install driveIQ
+              </button>
+            </>
+          ) : (
+            <p className="muted">
+              {ios
+                ? 'In Safari, tap Share, then “Add to Home Screen” to install.'
+                : 'Use your browser menu, then “Install app” or “Add to Home screen”.'}
+            </p>
+          )}
+        </fieldset>
+
+        <p className="muted">Theme selection is coming later.</p>
       </div>
 
       <ConfirmDialog
