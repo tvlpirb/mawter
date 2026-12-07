@@ -6,6 +6,7 @@ import { useFillUps, useVehicle } from '../api/queries'
 import type { FillUp } from '../api/fill-ups'
 import { StatCards } from '../components/StatCards'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { BACK_STATE } from '../navigation'
 import { GranularityPicker } from '../components/GranularityPicker'
 import { TimeRangePicker } from '../components/TimeRangePicker'
 import { TrendChart } from '../components/TrendChart'
@@ -63,7 +64,7 @@ export function StatsPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles">← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
         </p>
         <ErrorState message={errorMessage(vehicleQuery.error ?? fillUpsQuery.error)} />
       </section>
@@ -73,7 +74,7 @@ export function StatsPage() {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={`/vehicles/${vehicle.id}`} replace>
+        <Link to={`/vehicles/${vehicle.id}`} replace state={BACK_STATE}>
           ← {vehicle.name}
         </Link>
       </p>

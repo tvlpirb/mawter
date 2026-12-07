@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useFleetData } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { BACK_STATE } from '../navigation'
 import { TimeRangePicker } from '../components/TimeRangePicker'
 import { TrendChart } from '../components/TrendChart'
 import { formatMoney, formatPricePerUnit } from '../currency'
@@ -66,7 +67,7 @@ export function FleetStatsPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/">← Home</Link>
+          <Link to="/" replace state={BACK_STATE}>← Home</Link>
         </p>
         <ErrorState message={errorMessage(error)} />
       </section>

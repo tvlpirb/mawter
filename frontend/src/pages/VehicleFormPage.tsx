@@ -9,6 +9,7 @@ import {
   type VehicleUpdate,
 } from '../api/vehicles'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { BACK_STATE } from '../navigation'
 import {
   convertDisplayToKilometers,
   odometerToInput,
@@ -284,7 +285,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
         </p>
         <ErrorState message="Vehicle not found." />
       </section>
@@ -299,7 +300,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -312,7 +313,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo} replace>← Back</Link>
+        <Link to={backTo} replace state={BACK_STATE}>← Back</Link>
       </p>
 
       <header className="page-header">
@@ -465,7 +466,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo} replace>
+          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE}>
             Cancel
           </Link>
           <button

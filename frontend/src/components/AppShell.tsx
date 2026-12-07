@@ -6,6 +6,7 @@ import { VehiclesPage } from '../pages/VehiclesPage'
 import { DataPrefetch } from '../offline/prefetch'
 import { SyncStatus } from './SyncStatus'
 import {
+  directionFromState,
   isTabRoot,
   loadTabPaths,
   navigationDirection,
@@ -38,15 +39,13 @@ export function AppShell() {
   // Tell the View Transition which way to move (forward, back, or across
   // tabs) before the new screen is captured.
   useLayoutEffect(() => {
-    const direction = navigationDirection(
-      prevPathRef.current,
-      location.pathname,
-      navigationType,
-    )
+    const direction =
+      directionFromState(location.state) ??
+      navigationDirection(prevPathRef.current, location.pathname, navigationType)
     if (document.documentElement.dataset.nav !== direction) {
       document.documentElement.dataset.nav = direction
     }
-  }, [location.pathname, navigationType])
+  }, [location.pathname, location.state, navigationType])
 
   // Remember each tab's current route so a later tap returns to the same level.
   useEffect(() => {

@@ -116,3 +116,19 @@ export function navigationDirection(
   }
   return 'tab'
 }
+
+/** Link state that marks a navigation as going back, for the transition. */
+export const BACK_STATE = { navDirection: 'back' } as const
+
+export type NavState = { navDirection?: string } | null
+
+/** The direction implied by a history entry's state, if it marks a back nav. */
+export function directionFromState(state: unknown): NavDirection | null {
+  if (state && typeof state === 'object') {
+    const value = (state as { navDirection?: unknown }).navDirection
+    if (value === 'back') {
+      return 'back'
+    }
+  }
+  return null
+}

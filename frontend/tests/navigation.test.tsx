@@ -186,6 +186,21 @@ describe('persistent tab navigation', () => {
     await waitFor(() => expect(document.documentElement.dataset.nav).toBe('back'))
   })
 
+  it('animates the in-app back link like a system back', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+    fireEvent.click(await screen.findByRole('link', { name: /Civic/ }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+
+    fireEvent.click(await screen.findByText('← Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+    expect(document.documentElement.dataset.nav).toBe('back')
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)

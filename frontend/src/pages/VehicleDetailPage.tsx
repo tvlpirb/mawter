@@ -12,6 +12,7 @@ import {
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FillUpList } from '../components/FillUpList'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { BACK_STATE } from '../navigation'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { serializeVehicleCsv } from '../import-export/csv'
 import { downloadTextFile } from '../import-export/download'
@@ -47,7 +48,7 @@ export function VehicleDetailPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles">← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
         </p>
         <ErrorState message="Vehicle not found." />
       </section>
@@ -62,7 +63,7 @@ export function VehicleDetailPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles">← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
         </p>
         <ErrorState
           message={errorMessage(vehicleQuery.error)}
@@ -107,7 +108,7 @@ export function VehicleDetailPage() {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to="/vehicles">← Vehicles</Link>
+        <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
       </p>
 
       {actionError ? (
