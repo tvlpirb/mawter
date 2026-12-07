@@ -263,10 +263,14 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         if (Object.keys(changes).length > 0) {
           await updateMutation.mutateAsync(changes)
         }
-        navigate(`/vehicles/${vehicleId}`, { replace: true })
+        navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
       } else {
         await createMutation.mutateAsync(payload)
-        navigate('/vehicles', { replace: true, state: { notice: 'Vehicle added.' } })
+        navigate('/vehicles', {
+          replace: true,
+          viewTransition: true,
+          state: { notice: 'Vehicle added.' },
+        })
       }
     } catch (error) {
       if (error instanceof ApiError) {
@@ -285,7 +289,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
         </p>
         <ErrorState message="Vehicle not found." />
       </section>
@@ -300,7 +304,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -313,7 +317,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo} replace state={BACK_STATE}>← Back</Link>
+        <Link to={backTo} replace state={BACK_STATE} viewTransition>← Back</Link>
       </p>
 
       <header className="page-header">
@@ -466,7 +470,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE}>
+          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE} viewTransition>
             Cancel
           </Link>
           <button

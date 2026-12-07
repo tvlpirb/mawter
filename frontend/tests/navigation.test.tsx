@@ -196,9 +196,13 @@ describe('persistent tab navigation', () => {
       expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
     )
 
+    const transition = vi.spyOn(document, 'startViewTransition')
+
     fireEvent.click(await screen.findByText('← Vehicles'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
     expect(document.documentElement.dataset.nav).toBe('back')
+    await waitFor(() => expect(transition).toHaveBeenCalled())
+    transition.mockRestore()
   })
 
   it('does not refetch a tab when returning to it', async () => {

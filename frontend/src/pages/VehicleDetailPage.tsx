@@ -48,7 +48,7 @@ export function VehicleDetailPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
         </p>
         <ErrorState message="Vehicle not found." />
       </section>
@@ -63,7 +63,7 @@ export function VehicleDetailPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
         </p>
         <ErrorState
           message={errorMessage(vehicleQuery.error)}
@@ -83,7 +83,7 @@ export function VehicleDetailPage() {
 
   const confirmDelete = () => {
     deleteMutation.mutate(undefined, {
-      onSuccess: () => navigate('/vehicles', { replace: true }),
+      onSuccess: () => navigate('/vehicles', { replace: true, viewTransition: true }),
     })
   }
 
@@ -108,7 +108,7 @@ export function VehicleDetailPage() {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
+        <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
       </p>
 
       {actionError ? (

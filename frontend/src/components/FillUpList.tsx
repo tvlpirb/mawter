@@ -282,6 +282,7 @@ export function FillUpList({ vehicle }: Props) {
                               className="fillup-menu__item"
                               role="menuitem"
                               to={`/vehicles/${vehicle.id}/fill-ups/${fillUp.id}/edit`}
+                              viewTransition
                               onClick={() => setMenuId(null)}
                             >
                               Edit

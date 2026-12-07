@@ -67,7 +67,7 @@ export function FleetStatsPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/" replace state={BACK_STATE}>← Home</Link>
+          <Link to="/" replace state={BACK_STATE} viewTransition>← Home</Link>
         </p>
         <ErrorState message={errorMessage(error)} />
       </section>

@@ -477,7 +477,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
       } else {
         await createMutation.mutateAsync(payload)
       }
-      navigate(`/vehicles/${vehicleId}`, { replace: true })
+      navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
     } catch (submitError) {
       if (submitError instanceof ApiError) {
         setFieldErrors(submitError.fieldErrors)
@@ -499,7 +499,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to={`/vehicles/${vehicleId ?? ''}`} replace state={BACK_STATE}>← Back</Link>
+          <Link to={`/vehicles/${vehicleId ?? ''}`} replace state={BACK_STATE} viewTransition>← Back</Link>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -513,7 +513,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo} replace state={BACK_STATE}>← Back</Link>
+        <Link to={backTo} replace state={BACK_STATE} viewTransition>← Back</Link>
       </p>
 
       <header className="page-header">
@@ -747,7 +747,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE}>
+          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE} viewTransition>
             Cancel
           </Link>
           <button

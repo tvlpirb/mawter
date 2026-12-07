@@ -64,7 +64,7 @@ export function StatsPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE}>← Vehicles</Link>
+          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
         </p>
         <ErrorState message={errorMessage(vehicleQuery.error ?? fillUpsQuery.error)} />
       </section>
@@ -74,7 +74,7 @@ export function StatsPage() {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={`/vehicles/${vehicle.id}`} replace state={BACK_STATE}>
+        <Link to={`/vehicles/${vehicle.id}`} replace state={BACK_STATE} viewTransition>
           ← {vehicle.name}
         </Link>
       </p>
