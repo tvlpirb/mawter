@@ -99,8 +99,14 @@ def list_fill_ups(vehicle_id: UUID, session: SessionDependency) -> FillUpList:
     status_code=status.HTTP_201_CREATED,
 )
 def create_fill_up(vehicle_id: UUID, payload: FillUpCreate, session: SessionDependency) -> FillUp:
-    """Create a fill-up."""
+    """Create a fill-up, returning the existing one when its id is supplied."""
     _get_vehicle(session, vehicle_id)
+    data = payload.model_dump()
+    fill_up_id = data.pop("id", None)
+    if fill_up_id is not None:
+        existing = session.get(FillUp, fill_up_id)
+        if existing is not None:
+            return existing
     _assert_odometer_ordering(
         session,
         vehicle_id,
@@ -108,7 +114,9 @@ def create_fill_up(vehicle_id: UUID, payload: FillUpCreate, session: SessionDepe
         filled_at=payload.filled_at,
         odometer_km=payload.odometer_km,
     )
-    fill_up = FillUp(vehicle_id=vehicle_id, **payload.model_dump())
+    fill_up = FillUp(vehicle_id=vehicle_id, **data)
+    if fill_up_id is not None:
+        fill_up.id = fill_up_id
     session.add(fill_up)
     session.commit()
     session.refresh(fill_up)

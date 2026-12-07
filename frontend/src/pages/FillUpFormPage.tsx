@@ -8,13 +8,9 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
-import { useCreateFillUp, useUpdateFillUp } from '../api/queries'
-import {
-  listFillUps,
-  type FillUp,
-  type FillUpInput,
-} from '../api/fill-ups'
-import { getVehicle, type Vehicle } from '../api/vehicles'
+import { useCreateFillUp, useFillUps, useUpdateFillUp, useVehicle } from '../api/queries'
+import { type FillUp, type FillUpInput } from '../api/fill-ups'
+import type { Vehicle } from '../api/vehicles'
 import { useCurrency } from '../currency-context'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { splitFilledAt, todayISO } from '../dates'
@@ -331,12 +327,12 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const { units } = useUnits()
   const { symbol } = useCurrency()
 
-  const [vehicle, setVehicle] = useState<Vehicle | null>(null)
-  const [fillUps, setFillUps] = useState<FillUp[]>([])
-  const [editing, setEditing] = useState<FillUp | null>(null)
+  const vehicleQuery = useVehicle(vehicleId)
+  const fillUpsQuery = useFillUps(vehicleId)
+  const vehicle = vehicleQuery.data ?? null
+  const fillUps = fillUpsQuery.data ?? []
+
   const [values, setValues] = useState<FormValues>(EMPTY)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [loadError, setLoadError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [validFields, setValidFields] = useState<Record<string, boolean>>({})
   const [formError, setFormError] = useState('')
@@ -345,49 +341,36 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const createMutation = useCreateFillUp(vehicleId ?? '')
   const updateMutation = useUpdateFillUp(vehicleId ?? '', fillUpId ?? '')
 
+  const editing = isEdit
+    ? (fillUps.find((entry) => entry.id === fillUpId) ?? null)
+    : null
+  const loading = vehicleQuery.isPending || fillUpsQuery.isPending
+  const loadError = vehicleQuery.isError
+    ? errorMessage(vehicleQuery.error)
+    : fillUpsQuery.isError
+      ? errorMessage(fillUpsQuery.error)
+      : isEdit && !loading && !editing
+        ? 'Fill-up not found.'
+        : ''
+
+  // Sync freshly-loaded data into the editable form state once it is ready.
+  // oxlint-disable react/set-state-in-effect
   useEffect(() => {
-    if (!vehicleId) {
+    if (loading || loadError) {
       return
     }
-
-    let active = true
-    Promise.all([getVehicle(vehicleId), listFillUps(vehicleId)])
-      .then(([loadedVehicle, loadedFillUps]) => {
-        if (!active) {
-          return
-        }
-        setVehicle(loadedVehicle)
-        setFillUps(loadedFillUps)
-
-        if (isEdit) {
-          const target = loadedFillUps.find((entry) => entry.id === fillUpId)
-          if (!target) {
-            setLoadError('Fill-up not found.')
-            setStatus('error')
-            return
-          }
-          setEditing(target)
-          setValues(toValues(target, units))
-        } else {
-          setValues({ ...EMPTY, date: todayISO(), time: nowTime() })
-        }
-        setStatus('ready')
-      })
-      .catch((loadFailure) => {
-        if (!active) {
-          return
-        }
-        setLoadError(errorMessage(loadFailure))
-        setStatus('error')
-      })
-
-    return () => {
-      active = false
+    if (isEdit && editing) {
+      setValues(toValues(editing, units))
+    } else if (!isEdit) {
+      setValues({ ...EMPTY, date: todayISO(), time: nowTime() })
     }
-  }, [vehicleId, fillUpId, isEdit, units])
+  }, [loading, loadError, isEdit, editing, units])
+  // oxlint-enable react/set-state-in-effect
 
   const baseKm =
-    status === 'ready' ? previousOdometerKm(fillUps, vehicle, editing ?? undefined) : null
+    !loading && !loadError
+      ? previousOdometerKm(fillUps, vehicle, editing ?? undefined)
+      : null
   const distanceEnabled = baseKm !== null
 
   const applyValue = (next: FormValues) => {
@@ -498,11 +481,11 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     }
   }
 
-  if (status === 'loading') {
+  if (loading) {
     return <LoadingState label="Loading fill-up…" />
   }
 
-  if (status === 'error') {
+  if (loadError) {
     return (
       <section className="page">
         <p className="breadcrumb">

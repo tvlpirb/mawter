@@ -61,6 +61,8 @@ class VehicleBase(BaseModel):
 class VehicleCreate(VehicleBase):
     """Request body for creating a vehicle."""
 
+    id: UUID | None = Field(default=None)
+
 
 class VehicleUpdate(BaseModel):
     """Request body for a partial vehicle update."""
@@ -152,6 +154,8 @@ class FillUpBase(BaseModel):
 
 class FillUpCreate(FillUpBase):
     """Request body for creating a fill-up."""
+
+    id: UUID | None = Field(default=None)
 
 
 class FillUpUpdate(BaseModel):

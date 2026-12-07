@@ -50,8 +50,16 @@ def list_vehicles(
 
 @router.post("", response_model=VehicleRead, status_code=status.HTTP_201_CREATED)
 def create_vehicle(payload: VehicleCreate, session: SessionDependency) -> Vehicle:
-    """Create a vehicle."""
-    vehicle = Vehicle(**payload.model_dump())
+    """Create a vehicle, returning the existing one when its id is supplied."""
+    data = payload.model_dump()
+    vehicle_id = data.pop("id", None)
+    if vehicle_id is not None:
+        existing = session.get(Vehicle, vehicle_id)
+        if existing is not None:
+            return existing
+    vehicle = Vehicle(**data)
+    if vehicle_id is not None:
+        vehicle.id = vehicle_id
     session.add(vehicle)
     session.commit()
     session.refresh(vehicle)

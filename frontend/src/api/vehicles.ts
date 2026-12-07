@@ -17,6 +17,7 @@ export type Vehicle = {
 }
 
 export type VehicleInput = {
+  id?: string
   name: string
   make: string
   model: string

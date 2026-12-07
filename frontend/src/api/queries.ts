@@ -8,6 +8,7 @@ import {
   listVehicles,
   restoreVehicle,
   updateVehicle,
+  type Vehicle,
   type VehicleInput,
   type VehicleStatus,
   type VehicleUpdate,
@@ -17,9 +18,13 @@ import {
   deleteFillUp,
   listFillUps,
   updateFillUp,
+  type FillUp,
   type FillUpInput,
   type FillUpUpdate,
 } from './fill-ups'
+import { isOnline } from '../offline/connectivity'
+import { newId } from '../offline/id'
+import { enqueueOp } from '../offline/queue'
 
 export const queryKeys = {
   vehicles: {
@@ -57,98 +62,206 @@ export function useFillUps(vehicleId: string | undefined) {
   })
 }
 
-function useInvalidateVehicleLists() {
-  const queryClient = useQueryClient()
-  return () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.lists })
+function invalidateVehicleLists(queryClient: ReturnType<typeof useQueryClient>) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.lists })
 }
 
-function useInvalidateVehicleListsAndFillUps() {
-  const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles.lists }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.fillUps.all }),
-    ])
+function invalidateFillUps(queryClient: ReturnType<typeof useQueryClient>) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.fillUps.all })
 }
 
-function useInvalidateFillUps() {
-  const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.fillUps.all })
+function nowISO(): string {
+  return new Date().toISOString()
 }
 
 export function useCreateVehicle() {
-  const invalidate = useInvalidateVehicleLists()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: VehicleInput) => createVehicle(input),
-    onSuccess: invalidate,
+    mutationFn: async (input: VehicleInput) => {
+      const id = input.id ?? newId()
+      const body: VehicleInput & { id: string } = { ...input, id }
+      if (isOnline()) {
+        const created = await createVehicle(body)
+        await invalidateVehicleLists(queryClient)
+        return created
+      }
+      const now = nowISO()
+      const optimistic: Vehicle = {
+        id,
+        name: body.name,
+        make: body.make,
+        model: body.model,
+        year: body.year,
+        license_plate: body.license_plate ?? null,
+        starting_odometer_km: body.starting_odometer_km ?? null,
+        notes: body.notes ?? null,
+        archived_at: null,
+        created_at: now,
+        updated_at: now,
+      }
+      queryClient.setQueryData<Vehicle[]>(queryKeys.vehicles.list('active'), (prev = []) => [
+        optimistic,
+        ...prev,
+      ])
+      await enqueueOp({ id, kind: 'create-vehicle', body })
+      return optimistic
+    },
   })
 }
 
 export function useUpdateVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
-  const invalidate = useInvalidateVehicleLists()
   return useMutation({
-    mutationFn: (input: VehicleUpdate) => updateVehicle(vehicleId, input),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
-      return invalidate()
+    mutationFn: async (input: VehicleUpdate) => {
+      if (isOnline()) {
+        const updated = await updateVehicle(vehicleId, input)
+        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
+        await invalidateVehicleLists(queryClient)
+        return updated
+      }
+      const current = queryClient.getQueryData<Vehicle>(queryKeys.vehicles.detail(vehicleId))
+      const optimistic: Vehicle | null = current
+        ? { ...current, ...input, updated_at: nowISO() }
+        : null
+      if (optimistic) {
+        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), optimistic)
+      }
+      await enqueueOp({ id: newId(), kind: 'update-vehicle', vehicleId, body: input })
+      return optimistic ?? { ...(current ?? ({} as Vehicle)), ...input }
     },
   })
 }
 
 export function useArchiveVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
-  const invalidate = useInvalidateVehicleLists()
   return useMutation({
-    mutationFn: () => archiveVehicle(vehicleId),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
-      return invalidate()
+    mutationFn: async () => {
+      if (isOnline()) {
+        const updated = await archiveVehicle(vehicleId)
+        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
+        await invalidateVehicleLists(queryClient)
+        return updated
+      }
+      const current = queryClient.getQueryData<Vehicle>(queryKeys.vehicles.detail(vehicleId))
+      if (current) {
+        const optimistic: Vehicle = { ...current, archived_at: nowISO(), updated_at: nowISO() }
+        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), optimistic)
+      }
+      await enqueueOp({ id: newId(), kind: 'archive-vehicle', vehicleId })
+      return current
     },
   })
 }
 
 export function useRestoreVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
-  const invalidate = useInvalidateVehicleLists()
   return useMutation({
-    mutationFn: () => restoreVehicle(vehicleId),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
-      return invalidate()
+    mutationFn: async () => {
+      if (isOnline()) {
+        const updated = await restoreVehicle(vehicleId)
+        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
+        await invalidateVehicleLists(queryClient)
+        return updated
+      }
+      const current = queryClient.getQueryData<Vehicle>(queryKeys.vehicles.detail(vehicleId))
+      if (current) {
+        const optimistic: Vehicle = { ...current, archived_at: null, updated_at: nowISO() }
+        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), optimistic)
+      }
+      await enqueueOp({ id: newId(), kind: 'restore-vehicle', vehicleId })
+      return current
     },
   })
 }
 
 export function useDeleteVehicle(vehicleId: string) {
-  const invalidate = useInvalidateVehicleListsAndFillUps()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => deleteVehicle(vehicleId),
-    onSuccess: invalidate,
+    mutationFn: async () => {
+      if (isOnline()) {
+        await deleteVehicle(vehicleId)
+        await invalidateVehicleLists(queryClient)
+        await invalidateFillUps(queryClient)
+        return
+      }
+      for (const status of ['active', 'archived'] as const) {
+        queryClient.setQueryData<Vehicle[]>(queryKeys.vehicles.list(status), (prev = []) =>
+          prev.filter((vehicle) => vehicle.id !== vehicleId),
+        )
+      }
+      await enqueueOp({ id: newId(), kind: 'delete-vehicle', vehicleId })
+    },
   })
 }
 
 export function useCreateFillUp(vehicleId: string) {
-  const invalidate = useInvalidateFillUps()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: FillUpInput) => createFillUp(vehicleId, input),
-    onSuccess: invalidate,
+    mutationFn: async (input: FillUpInput) => {
+      const id = input.id ?? newId()
+      const body: FillUpInput & { id: string } = { ...input, id }
+      if (isOnline()) {
+        const created = await createFillUp(vehicleId, body)
+        await invalidateFillUps(queryClient)
+        return created
+      }
+      const now = nowISO()
+      const optimistic: FillUp = {
+        id,
+        vehicle_id: vehicleId,
+        filled_at: body.filled_at,
+        odometer_km: body.odometer_km,
+        volume_l: body.volume_l,
+        price_per_liter: body.price_per_liter,
+        is_partial: body.is_partial,
+        station: body.station ?? null,
+        notes: body.notes ?? null,
+        created_at: now,
+        updated_at: now,
+      }
+      queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) => [
+        ...prev,
+        optimistic,
+      ])
+      await enqueueOp({ id, kind: 'create-fill-up', vehicleId, body })
+      return optimistic
+    },
   })
 }
 
 export function useUpdateFillUp(vehicleId: string, fillUpId: string) {
-  const invalidate = useInvalidateFillUps()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: FillUpUpdate) => updateFillUp(vehicleId, fillUpId, input),
-    onSuccess: invalidate,
+    mutationFn: async (input: FillUpUpdate) => {
+      if (isOnline()) {
+        const updated = await updateFillUp(vehicleId, fillUpId, input)
+        await invalidateFillUps(queryClient)
+        return updated
+      }
+      queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) =>
+        prev.map((entry) =>
+          entry.id === fillUpId ? { ...entry, ...input, updated_at: nowISO() } : entry,
+        ),
+      )
+      await enqueueOp({ id: newId(), kind: 'update-fill-up', vehicleId, fillUpId, body: input })
+      return null
+    },
   })
 }
 
 export function useDeleteFillUp(vehicleId: string) {
-  const invalidate = useInvalidateFillUps()
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (fillUpId: string) => deleteFillUp(vehicleId, fillUpId),
-    onSuccess: invalidate,
+    mutationFn: async (fillUpId: string) => {
+      if (isOnline()) {
+        await deleteFillUp(vehicleId, fillUpId)
+        await invalidateFillUps(queryClient)
+        return
+      }
+      queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) =>
+        prev.filter((entry) => entry.id !== fillUpId),
+      )
+      await enqueueOp({ id: newId(), kind: 'delete-fill-up', vehicleId, fillUpId })
+    },
   })
 }

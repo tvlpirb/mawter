@@ -3,6 +3,8 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 
 import { HomePage } from '../pages/HomePage'
 import { VehiclesPage } from '../pages/VehiclesPage'
+import { DataPrefetch } from '../offline/prefetch'
+import { SyncStatus } from './SyncStatus'
 import {
   isTabRoot,
   loadTabPaths,
@@ -70,6 +72,8 @@ export function AppShell() {
 
   return (
     <div className="shell">
+      <SyncStatus />
+      <DataPrefetch />
       <aside className="rail">
         <Link className="brand" to="/" viewTransition>
           <span className="brand__mark" aria-hidden="true">

@@ -1,0 +1,66 @@
+import { get, set } from 'idb-keyval'
+
+import type { FillUpInput, FillUpUpdate } from '../api/fill-ups'
+import type { VehicleInput, VehicleUpdate } from '../api/vehicles'
+
+const KEY = 'driveiq.offlineOps'
+
+/** A queued write, replayed against the REST API when back online. */
+export type OfflineOp =
+  | { id: string; kind: 'create-vehicle'; body: VehicleInput & { id: string } }
+  | { id: string; kind: 'update-vehicle'; vehicleId: string; body: VehicleUpdate }
+  | { id: string; kind: 'archive-vehicle'; vehicleId: string }
+  | { id: string; kind: 'restore-vehicle'; vehicleId: string }
+  | { id: string; kind: 'delete-vehicle'; vehicleId: string }
+  | {
+      id: string
+      kind: 'create-fill-up'
+      vehicleId: string
+      body: FillUpInput & { id: string }
+    }
+  | {
+      id: string
+      kind: 'update-fill-up'
+      vehicleId: string
+      fillUpId: string
+      body: FillUpUpdate
+    }
+  | { id: string; kind: 'delete-fill-up'; vehicleId: string; fillUpId: string }
+
+type Listener = () => void
+
+const listeners = new Set<Listener>()
+
+function notify(): void {
+  listeners.forEach((listener) => listener())
+}
+
+export async function listOps(): Promise<OfflineOp[]> {
+  try {
+    return (await get<OfflineOp[]>(KEY)) ?? []
+  } catch {
+    return []
+  }
+}
+
+export async function enqueueOp(op: OfflineOp): Promise<void> {
+  const ops = await listOps()
+  ops.push(op)
+  await set(KEY, ops)
+  notify()
+}
+
+export async function removeOp(id: string): Promise<void> {
+  const ops = await listOps()
+  await set(KEY, ops.filter((op) => op.id !== id))
+  notify()
+}
+
+export async function pendingCount(): Promise<number> {
+  return (await listOps()).length
+}
+
+export function subscribeQueue(listener: Listener): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}

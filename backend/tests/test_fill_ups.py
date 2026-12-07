@@ -60,6 +60,20 @@ def test_create_fill_up_returns_full_resource(client: TestClient) -> None:
     assert body["updated_at"]
 
 
+def test_create_with_client_supplied_id_is_idempotent(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    fill_up_id = "22222222-2222-2222-2222-222222222222"
+
+    first = _fill_up(client, vehicle["id"], id=fill_up_id)
+    assert first["id"] == fill_up_id
+
+    replay = _fill_up(client, vehicle["id"], id=fill_up_id)
+    assert replay["id"] == fill_up_id
+
+    listing = client.get(f"/api/v1/vehicles/{vehicle['id']}/fill-ups").json()
+    assert len(listing["items"]) == 1
+
+
 def test_create_accepts_optional_fields(client: TestClient) -> None:
     vehicle = _vehicle(client)
     body = _fill_up(

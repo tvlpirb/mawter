@@ -1,9 +1,9 @@
 # 0003. Online-only data in v1
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-04
 - Supersedes: —
-- Superseded by: —
+- Superseded by: [0011 — Local-first offline sync](0011-local-first-offline-sync.md)
 
 ## Context
 

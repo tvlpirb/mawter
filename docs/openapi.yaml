@@ -403,6 +403,10 @@ components:
         - model
         - year
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Optional client-supplied UUID; create is idempotent when provided.
         name:
           type: string
           minLength: 1
@@ -536,6 +540,10 @@ components:
         price_per_liter:
           type: number
           exclusiveMinimum: 0
+        id:
+          type: string
+          format: uuid
+          description: Optional client-supplied UUID; create is idempotent when provided.
         is_partial:
           type: boolean
           default: false

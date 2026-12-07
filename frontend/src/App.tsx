@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import {
   createBrowserRouter,
   createRoutesFromElements,
@@ -7,7 +7,7 @@ import {
 
 import './App.css'
 import { CurrencyProvider } from './CurrencyProvider'
-import { queryClient } from './query-client'
+import { persistOptions, queryClient } from './query-client'
 import { appRoutes } from './routes'
 import { UnitsProvider } from './UnitsProvider'
 
@@ -15,13 +15,13 @@ const router = createBrowserRouter(createRoutesFromElements(appRoutes))
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <CurrencyProvider>
         <UnitsProvider>
           <RouterProvider router={router} />
         </UnitsProvider>
       </CurrencyProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   )
 }
 

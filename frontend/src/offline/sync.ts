@@ -1,0 +1,72 @@
+import { ApiError } from '../api/client'
+import {
+  archiveVehicle,
+  createVehicle,
+  deleteVehicle,
+  restoreVehicle,
+  updateVehicle,
+} from '../api/vehicles'
+import {
+  createFillUp,
+  deleteFillUp,
+  updateFillUp,
+} from '../api/fill-ups'
+import { queryClient } from '../query-client'
+import { listOps, removeOp, type OfflineOp } from './queue'
+
+/** A delete replay is already satisfied if the record is gone. */
+function ignoreNotFound(error: unknown): void {
+  if (error instanceof ApiError && error.status === 404) {
+    return
+  }
+  throw error
+}
+
+async function replay(op: OfflineOp): Promise<void> {
+  switch (op.kind) {
+    case 'create-vehicle':
+      await createVehicle(op.body)
+      return
+    case 'update-vehicle':
+      await updateVehicle(op.vehicleId, op.body)
+      return
+    case 'archive-vehicle':
+      await archiveVehicle(op.vehicleId)
+      return
+    case 'restore-vehicle':
+      await restoreVehicle(op.vehicleId)
+      return
+    case 'delete-vehicle':
+      await deleteVehicle(op.vehicleId).catch(ignoreNotFound)
+      return
+    case 'create-fill-up':
+      await createFillUp(op.vehicleId, op.body)
+      return
+    case 'update-fill-up':
+      await updateFillUp(op.vehicleId, op.fillUpId, op.body)
+      return
+    case 'delete-fill-up':
+      await deleteFillUp(op.vehicleId, op.fillUpId).catch(ignoreNotFound)
+      return
+  }
+}
+
+/** Replay queued writes in order; stops at the first failure. */
+export async function runSync(): Promise<number> {
+  const ops = await listOps()
+  let synced = 0
+  for (const op of ops) {
+    try {
+      await replay(op)
+      await removeOp(op.id)
+      synced += 1
+    } catch {
+      break
+    }
+  }
+  if (synced > 0) {
+    await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+    await queryClient.invalidateQueries({ queryKey: ['fill-ups'] })
+  }
+  return synced
+}

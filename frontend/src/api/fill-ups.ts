@@ -15,6 +15,7 @@ export type FillUp = {
 }
 
 export type FillUpInput = {
+  id?: string
   filled_at: string
   odometer_km: number
   volume_l: number

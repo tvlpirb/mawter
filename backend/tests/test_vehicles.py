@@ -43,6 +43,20 @@ def test_create_vehicle_returns_full_resource(client: TestClient) -> None:
     assert body["updated_at"]
 
 
+def test_create_with_client_supplied_id_is_idempotent(client: TestClient) -> None:
+    vehicle_id = "11111111-1111-1111-1111-111111111111"
+
+    first = _create(client, id=vehicle_id)
+    assert first["id"] == vehicle_id
+
+    replay = client.post("/api/v1/vehicles", json=_vehicle(id=vehicle_id))
+    assert replay.status_code == 201
+    assert replay.json()["id"] == vehicle_id
+
+    listing = client.get("/api/v1/vehicles?status=all").json()
+    assert len(listing["items"]) == 1
+
+
 def test_create_trims_and_accepts_optional_fields(client: TestClient) -> None:
     body = _create(
         client,

@@ -2,9 +2,8 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
-import { useCreateVehicle, useUpdateVehicle } from '../api/queries'
+import { useCreateVehicle, useUpdateVehicle, useVehicle } from '../api/queries'
 import {
-  getVehicle,
   type Vehicle,
   type VehicleInput,
   type VehicleUpdate,
@@ -199,44 +198,34 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   const createMutation = useCreateVehicle()
   const updateMutation = useUpdateVehicle(vehicleId ?? '')
 
+  const vehicleQuery = useVehicle(isEdit ? vehicleId : undefined)
+  const vehicle = vehicleQuery.data ?? null
+
   const [values, setValues] = useState<FormValues>(EMPTY)
   const [initial, setInitial] = useState<VehicleInput | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
-    isEdit ? 'loading' : 'ready',
-  )
-  const [loadError, setLoadError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  const loading = isEdit && vehicleQuery.isPending
+  const loadError =
+    isEdit && vehicleQuery.isError
+      ? errorMessage(vehicleQuery.error)
+      : isEdit && !loading && !vehicle
+        ? 'Vehicle not found.'
+        : ''
+
+  // Sync freshly-loaded data into the editable form state once it is ready.
+  // oxlint-disable react/set-state-in-effect
   useEffect(() => {
-    if (!isEdit || !vehicleId) {
+    if (!isEdit || !vehicle) {
       return
     }
-
-    let active = true
-    getVehicle(vehicleId)
-      .then((vehicle) => {
-        if (!active) {
-          return
-        }
-        const next = toValues(vehicle, units)
-        setValues(next)
-        setInitial(toPayload(next, units))
-        setStatus('ready')
-      })
-      .catch((error) => {
-        if (!active) {
-          return
-        }
-        setLoadError(errorMessage(error))
-        setStatus('error')
-      })
-
-    return () => {
-      active = false
-    }
-  }, [isEdit, vehicleId, units])
+    const next = toValues(vehicle, units)
+    setValues(next)
+    setInitial(toPayload(next, units))
+  }, [isEdit, vehicle, units])
+  // oxlint-enable react/set-state-in-effect
 
   const handleChange =
     (field: keyof FormValues) =>
@@ -302,11 +291,11 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     )
   }
 
-  if (status === 'loading') {
+  if (loading) {
     return <LoadingState label="Loading vehicle…" />
   }
 
-  if (status === 'error') {
+  if (loadError) {
     return (
       <section className="page">
         <p className="breadcrumb">
