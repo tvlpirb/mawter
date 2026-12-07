@@ -139,6 +139,13 @@ export function VehicleDetailPage() {
           >
             Edit
           </Link>
+          <Link
+            className="button button--ghost"
+            to={`/vehicles/${vehicle.id}/stats`}
+            viewTransition
+          >
+            Statistics
+          </Link>
           <button
             type="button"
             className="button button--ghost"

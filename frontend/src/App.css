@@ -1790,6 +1790,9 @@
   scroll-snap-align: start;
   text-decoration: none;
   color: inherit;
+  /* Block native horizontal scrolling so a slow drag can scrub the chart's
+     tooltip; fast flicks are handled by the carousel. */
+  touch-action: pan-y;
 }
 
 @media (min-width: 768px) {
