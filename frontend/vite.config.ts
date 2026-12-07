@@ -43,6 +43,12 @@ export default defineConfig(({ mode }) => {
       ...(https ? { https } : {}),
       proxy: apiProxy,
     },
+    // `vite preview` serves the production build, which includes the service
+    // worker. Reuse TLS and the API proxy so the installed app works here.
+    preview: {
+      ...(https ? { https } : {}),
+      proxy: apiProxy,
+    },
     plugins: [
       react(),
       // Installable PWA. The web app manifest is checked into public/ so it
@@ -58,7 +64,10 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/^\/health/, /^\/api\//],
           cleanupOutdatedCaches: true,
         },
-        devOptions: { enabled: false },
+        // Off unless explicitly requested: a dev service worker fights HMR
+        // and can cache stale modules. Set VITE_PWA_DEV=true to test install
+        // on the dev server; `npm run build && npm run preview` is preferred.
+        devOptions: { enabled: env.VITE_PWA_DEV === 'true' },
       }),
     ],
     // Read the repository-root .env so the frontend shares configuration with
