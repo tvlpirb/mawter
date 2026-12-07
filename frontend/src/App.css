@@ -1647,8 +1647,8 @@
   }
 }
 
-/* View Transitions: keep the tab rail/bar static and cross-fade only the
-   content column so navigation feels native without flickering the chrome. */
+/* View Transitions: keep the tab rail/bar static and animate only the
+   content column. Direction comes from html[data-nav]. */
 ::view-transition-old(content) {
   animation: nav-out 160ms ease both;
 }
@@ -1671,9 +1671,79 @@
   }
 }
 
+/* Deeper screen: slide in from the right. */
+html[data-nav='forward'] ::view-transition-old(content) {
+  animation: slide-out-left 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-nav='forward'] ::view-transition-new(content) {
+  animation: slide-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Back: reverse the direction, as a native stack does. */
+html[data-nav='back'] ::view-transition-old(content) {
+  animation: slide-out-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-nav='back'] ::view-transition-new(content) {
+  animation: slide-in-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tab switch or replace: a quiet cross-fade. */
+html[data-nav='tab'] ::view-transition-old(content) {
+  animation: fade-out 120ms ease both;
+}
+
+html[data-nav='tab'] ::view-transition-new(content) {
+  animation: fade-rise-in 180ms ease both;
+}
+
+@keyframes slide-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes slide-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(content),
-  ::view-transition-new(content) {
+  ::view-transition-new(content),
+  html[data-nav] ::view-transition-old(content),
+  html[data-nav] ::view-transition-new(content) {
     animation: none;
   }
 }

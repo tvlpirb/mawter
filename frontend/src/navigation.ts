@@ -89,3 +89,30 @@ export function rememberTabPath(pathname: string): void {
     // Blocked storage should not break in-session navigation.
   }
 }
+
+export type NavDirection = 'forward' | 'back' | 'tab'
+
+/**
+ * Classify a navigation so the View Transition can move in the right
+ * direction: forward slides in from the right, back slides in from the left,
+ * and tab changes cross-fade.
+ */
+export function navigationDirection(
+  prevPathname: string | null,
+  nextPathname: string,
+  action: 'POP' | 'PUSH' | 'REPLACE',
+): NavDirection {
+  if (prevPathname === null) {
+    return 'tab'
+  }
+  if (tabKeyFromPath(prevPathname) !== tabKeyFromPath(nextPathname)) {
+    return 'tab'
+  }
+  if (action === 'POP') {
+    return 'back'
+  }
+  if (action === 'PUSH') {
+    return 'forward'
+  }
+  return 'tab'
+}

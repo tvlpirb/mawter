@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
 import { HomePage } from '../pages/HomePage'
@@ -8,6 +8,7 @@ import { SyncStatus } from './SyncStatus'
 import {
   isTabRoot,
   loadTabPaths,
+  navigationDirection,
   rememberTabPath,
   tabDef,
   tabKeyFromPath,
@@ -33,6 +34,19 @@ export function AppShell() {
 
   const atHome = location.pathname === '/'
   const atVehiclesRoot = location.pathname === '/vehicles'
+
+  // Tell the View Transition which way to move (forward, back, or across
+  // tabs) before the new screen is captured.
+  useLayoutEffect(() => {
+    const direction = navigationDirection(
+      prevPathRef.current,
+      location.pathname,
+      navigationType,
+    )
+    if (document.documentElement.dataset.nav !== direction) {
+      document.documentElement.dataset.nav = direction
+    }
+  }, [location.pathname, navigationType])
 
   // Remember each tab's current route so a later tap returns to the same level.
   useEffect(() => {

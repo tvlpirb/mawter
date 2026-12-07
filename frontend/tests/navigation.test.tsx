@@ -6,6 +6,7 @@ import {
   RouterProvider,
 } from 'react-router-dom'
 
+import { navigationDirection } from '../src/navigation'
 import { appRoutes } from '../src/routes'
 import { CurrencyProvider } from '../src/CurrencyProvider'
 import { UnitsProvider } from '../src/UnitsProvider'
@@ -78,6 +79,7 @@ function tabLink(label: string): HTMLElement {
 
 beforeEach(() => {
   sessionStorage.clear()
+  delete document.documentElement.dataset.nav
   stubApi()
 })
 
@@ -169,6 +171,21 @@ describe('persistent tab navigation', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
   })
 
+  it('sets the view-transition direction for forward and back navigation', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(document.documentElement.dataset.nav).toBe('tab'))
+
+    fireEvent.click(await screen.findByRole('link', { name: /Civic/ }))
+    await waitFor(() =>
+      expect(document.documentElement.dataset.nav).toBe('forward'),
+    )
+
+    await router.navigate(-1)
+    await waitFor(() => expect(document.documentElement.dataset.nav).toBe('back'))
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)
@@ -204,5 +221,25 @@ describe('persistent tab navigation', () => {
       String(call[0]).includes('/api/v1/vehicles?'),
     )
     expect(listCalls).toHaveLength(1)
+  })
+})
+
+describe('navigationDirection', () => {
+  it('treats a push within a tab as forward', () => {
+    expect(navigationDirection('/vehicles', '/vehicles/abc', 'PUSH')).toBe('forward')
+  })
+
+  it('treats a pop within a tab as back', () => {
+    expect(navigationDirection('/vehicles/abc', '/vehicles', 'POP')).toBe('back')
+  })
+
+  it('cross-fades when the tab changes', () => {
+    expect(navigationDirection('/vehicles/abc', '/settings', 'PUSH')).toBe('tab')
+    expect(navigationDirection('/settings', '/vehicles', 'POP')).toBe('tab')
+  })
+
+  it('cross-fades replaces and the first entry', () => {
+    expect(navigationDirection('/vehicles/new', '/vehicles', 'REPLACE')).toBe('tab')
+    expect(navigationDirection(null, '/', 'POP')).toBe('tab')
   })
 })
