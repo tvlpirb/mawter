@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
 import { HomePage } from '../pages/HomePage'
 import { VehiclesPage } from '../pages/VehiclesPage'
@@ -9,6 +9,7 @@ import {
   isTabRoot,
   loadTabPaths,
   rememberTabPath,
+  tabDef,
   tabKeyFromPath,
   TABS,
   type TabKey,
@@ -24,8 +25,11 @@ import {
  */
 export function AppShell() {
   const location = useLocation()
+  const navigate = useNavigate()
+  const navigationType = useNavigationType()
   const activeKey = tabKeyFromPath(location.pathname)
   const tabScroll = useRef<Partial<Record<TabKey, number>>>({})
+  const prevPathRef = useRef(location.pathname)
 
   const atHome = location.pathname === '/'
   const atVehiclesRoot = location.pathname === '/vehicles'
@@ -34,6 +38,27 @@ export function AppShell() {
   useEffect(() => {
     rememberTabPath(location.pathname)
   }, [location.pathname])
+
+  // A back gesture that crosses into another tab should first return to the
+  // tab's root; only a back from a root may leave the tab.
+  useEffect(() => {
+    const prevPath = prevPathRef.current
+    const newPath = location.pathname
+    const prevKey = tabKeyFromPath(prevPath)
+    const newKey = tabKeyFromPath(newPath)
+
+    if (
+      navigationType === 'POP' &&
+      prevKey !== null &&
+      newKey !== null &&
+      prevKey !== newKey &&
+      !isTabRoot(prevPath)
+    ) {
+      navigate(tabDef(prevKey).root, { replace: true })
+    }
+
+    prevPathRef.current = newPath
+  }, [location.pathname, navigationType, navigate])
 
   // Track the active tab's window scroll so it can be restored on return.
   useEffect(() => {

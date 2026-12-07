@@ -135,6 +135,30 @@ describe('persistent tab navigation', () => {
     ).toBeInTheDocument()
   })
 
+  it('backs within a tab before crossing to another tab', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+
+    fireEvent.click(await screen.findByRole('link', { name: /Civic/ }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+
+    fireEvent.click(tabLink('Settings'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+
+    // Back should stay within the Vehicles tab, not land on Settings.
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)
