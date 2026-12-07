@@ -243,6 +243,20 @@ describe('persistent tab navigation', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
+  it('returns to Home from a stats screen opened from Home', async () => {
+    const router = renderApp('/')
+
+    await router.navigate(`/vehicles/${VEHICLE.id}/stats`, {
+      state: { from: 'home' },
+    })
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}/stats`),
+    )
+
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)

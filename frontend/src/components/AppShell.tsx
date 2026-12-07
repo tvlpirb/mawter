@@ -33,6 +33,7 @@ export function AppShell() {
   const scrollPositions = useRef<Map<string, number>>(new Map())
   const currentPathRef = useRef(location.pathname)
   const prevPathRef = useRef(location.pathname)
+  const prevStateRef = useRef<unknown>(location.state)
 
   const atHome = location.pathname === '/'
   const atVehiclesRoot = location.pathname === '/vehicles'
@@ -75,8 +76,15 @@ export function AppShell() {
     const prevKey = tabKeyFromPath(prevPath)
     const newKey = tabKeyFromPath(newPath)
 
+    // Only intercept back when the deep screen was reached by tapping its
+    // tab. Opened from a link elsewhere (e.g. a Home chart), back should
+    // follow history to where the user actually came from.
+    const cameFromTabTap =
+      (prevStateRef.current as { tabEntry?: boolean } | null)?.tabEntry === true
+
     if (
       navigationType === 'POP' &&
+      cameFromTabTap &&
       prevKey !== null &&
       newKey !== null &&
       prevKey !== newKey &&
@@ -86,7 +94,8 @@ export function AppShell() {
     }
 
     prevPathRef.current = newPath
-  }, [location.pathname, navigationType, navigate])
+    prevStateRef.current = location.state
+  }, [location.pathname, location.state, navigationType, navigate])
 
   // The browser's own history scroll restoration runs separately from ours
   // and makes the restored position visibly jump; take full control.
@@ -118,11 +127,15 @@ export function AppShell() {
   const tabPaths = loadTabPaths()
   const navItems = TABS.map((tab) => {
     const active = tab.key === activeKey
+    const target = active ? tab.root : (tabPaths[tab.key] ?? tab.root)
     return {
       ...tab,
       active,
-      target: active ? tab.root : (tabPaths[tab.key] ?? tab.root),
+      target,
       replace: active,
+      // Mark a tab tap that lands on a remembered deep screen so back can
+      // first return to that tab's root.
+      state: !active && target !== tab.root ? { tabEntry: true } : undefined,
     }
   })
 
@@ -156,6 +169,7 @@ export function AppShell() {
               key={item.key}
               to={item.target}
               replace={item.replace}
+              state={item.state}
               viewTransition
               aria-current={item.active ? 'page' : undefined}
               className={`nav-link${item.active ? ' nav-link--active' : ''}`}
@@ -181,6 +195,7 @@ export function AppShell() {
               key={item.key}
               to={item.target}
               replace={item.replace}
+              state={item.state}
               viewTransition
               aria-current={item.active ? 'page' : undefined}
               className={`tabbar__link${item.active ? ' tabbar__link--active' : ''}`}
