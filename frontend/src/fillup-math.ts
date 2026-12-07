@@ -2,74 +2,91 @@ export type LinkedField = 'volume' | 'price' | 'total'
 
 export type LinkedValues = Record<LinkedField, string>
 
+export type LinkedResult = {
+  values: LinkedValues
+  /** The field auto-computed by this edit, if any. */
+  derivedField: LinkedField | null
+}
+
+const FIELDS: LinkedField[] = ['volume', 'price', 'total']
+
 function round(value: number, decimals: number): string {
   const factor = 10 ** decimals
   return String(Math.round(value * factor) / factor)
+}
+
+function toNumber(value: string): number | null {
+  const trimmed = value.trim()
+  if (trimmed === '') {
+    return null
+  }
+  const number = Number(trimmed)
+  return Number.isFinite(number) ? number : null
 }
 
 /**
  * Derive linked volume / price-per-unit / total-cost values after the user
  * typed ``editedValue`` into ``edited``.
  *
+ * ``derivedField`` tracks which field was auto-computed previously so that a
+ * partial edit (e.g. typing "2" then "2.1" into price) keeps recomputing the
+ * same derived field. When it is null, the single empty field is derived, if
+ * any.
+ *
  * Rules:
  * - Clearing volume or price clears total; clearing total clears price.
- * - When exactly one other field is empty and the two filled values are
- *   numeric, the empty field is computed (total = volume × price, and its
- *   inverses). Otherwise values are left as typed.
+ * - total = volume × price, price = total ÷ volume, volume = total ÷ price.
  */
 export function deriveLinkedValues(
   values: LinkedValues,
   edited: LinkedField,
   editedValue: string,
-): LinkedValues {
+  derivedField: LinkedField | null = null,
+): LinkedResult {
   const next: LinkedValues = { ...values, [edited]: editedValue }
-  const trimmed = editedValue.trim()
 
-  if (trimmed === '') {
-    if (edited === 'volume' || edited === 'price') {
-      next.total = ''
-    } else {
-      next.price = ''
+  if (editedValue.trim() === '') {
+    // Clearing a source invalidates the derived field; clearing the derived
+    // field itself just empties it and leaves its sources alone.
+    if (derivedField !== null && derivedField !== edited) {
+      next[derivedField] = ''
     }
-    return next
+    return { values: next, derivedField: null }
   }
 
-  const others: LinkedField[] = (
-    ['volume', 'price', 'total'] as LinkedField[]
-  ).filter((field) => field !== edited)
-  const empty = others.filter((field) => next[field].trim() === '')
+  const others = FIELDS.filter((field) => field !== edited)
 
-  if (empty.length !== 1) {
-    return next
+  // Keep deriving the previously-derived field while the user edits one of its
+  // sources; otherwise derive the single empty field, if there is one.
+  let target: LinkedField | null =
+    derivedField !== null && derivedField !== edited ? derivedField : null
+  if (target === null) {
+    const empty = others.filter((field) => next[field].trim() === '')
+    target = empty.length === 1 ? empty[0] : null
   }
 
-  const target = empty[0]
-  const source = others.find((field) => field !== target) as LinkedField
-  const a = Number(trimmed)
-  const b = Number(next[source].trim())
-  if (!Number.isFinite(a) || !Number.isFinite(b)) {
-    return next
+  if (target === null) {
+    return { values: next, derivedField: null }
+  }
+
+  const sources = FIELDS.filter((field) => field !== target)
+  const a = toNumber(next[sources[0]])
+  const b = toNumber(next[sources[1]])
+  if (a === null || b === null) {
+    return { values: next, derivedField: target }
   }
 
   let computed: number
   if (target === 'total') {
     computed = a * b
-  } else if (target === 'price') {
-    const volumeValue = edited === 'volume' ? a : b
-    const totalValue = edited === 'total' ? a : b
-    if (volumeValue === 0) {
-      return next
-    }
-    computed = totalValue / volumeValue
   } else {
-    const priceValue = edited === 'price' ? a : b
-    const totalValue = edited === 'total' ? a : b
-    if (priceValue === 0) {
-      return next
+    // target is price (sources volume, total) or volume (sources price, total).
+    if (a === 0) {
+      return { values: next, derivedField: target }
     }
-    computed = totalValue / priceValue
+    computed = b / a
   }
 
   next[target] = round(computed, target === 'price' ? 3 : 2)
-  return next
+  return { values: next, derivedField: target }
 }

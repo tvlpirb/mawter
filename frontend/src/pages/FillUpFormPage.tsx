@@ -333,6 +333,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const fillUps = fillUpsQuery.data ?? []
 
   const [values, setValues] = useState<FormValues>(EMPTY)
+  const [derivedField, setDerivedField] = useState<LinkedField | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [validFields, setValidFields] = useState<Record<string, boolean>>({})
   const [formError, setFormError] = useState('')
@@ -359,6 +360,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     if (loading || loadError) {
       return
     }
+    setDerivedField(null)
     if (isEdit && editing) {
       setValues(toValues(editing, units))
     } else if (!isEdit) {
@@ -418,12 +420,19 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
 
   const handleLinkedChange =
     (field: LinkedField) => (event: ChangeEvent<HTMLInputElement>) => {
-      const linked = deriveLinkedValues(
+      const result = deriveLinkedValues(
         { volume: values.volume, price: values.price, total: values.total },
         field,
         event.target.value,
+        derivedField,
       )
-      const next = { ...values, volume: linked.volume, price: linked.price, total: linked.total }
+      setDerivedField(result.derivedField)
+      const next = {
+        ...values,
+        volume: result.values.volume,
+        price: result.values.price,
+        total: result.values.total,
+      }
       applyValue(next)
       markField(field, next)
     }
