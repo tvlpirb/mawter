@@ -29,6 +29,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const navigationType = useNavigationType()
   const activeKey = tabKeyFromPath(location.pathname)
+  const scrollRef = useRef<HTMLElement | null>(null)
   const scrollPositions = useRef<Map<string, number>>(new Map())
   const currentPathRef = useRef(location.pathname)
   const prevPathRef = useRef(location.pathname)
@@ -53,10 +54,12 @@ export function AppShell() {
 
     const sameTab = tabKeyFromPath(prevPath) === tabKeyFromPath(location.pathname)
     const restore = direction === 'back' || !sameTab
-    window.scrollTo(
-      0,
-      restore ? (scrollPositions.current.get(location.pathname) ?? 0) : 0,
-    )
+    const element = scrollRef.current
+    if (element) {
+      element.scrollTop = restore
+        ? (scrollPositions.current.get(location.pathname) ?? 0)
+        : 0
+    }
   }, [location.pathname, location.state, navigationType])
 
   // Remember each tab's current route so a later tap returns to the same level.
@@ -101,11 +104,15 @@ export function AppShell() {
   // Remember the scroll position of every screen so back and tab returns can
   // resume exactly where the user left off.
   useEffect(() => {
-    const onScroll = () => {
-      scrollPositions.current.set(currentPathRef.current, window.scrollY)
+    const element = scrollRef.current
+    if (!element) {
+      return
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const onScroll = () => {
+      scrollPositions.current.set(currentPathRef.current, element.scrollTop)
+    }
+    element.addEventListener('scroll', onScroll, { passive: true })
+    return () => element.removeEventListener('scroll', onScroll)
   }, [])
 
   const tabPaths = loadTabPaths()
@@ -159,7 +166,7 @@ export function AppShell() {
         </nav>
       </aside>
       <div className="shell__main">
-        <main className="shell__content">
+        <main className="shell__content" ref={scrollRef}>
           <div className="tab-panel" hidden={!atHome}>
             <HomePage />
           </div>

@@ -206,7 +206,6 @@ describe('persistent tab navigation', () => {
   })
 
   it('restores the previous scroll position when cancelling a form', async () => {
-    const scrollSpy = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(500)
     const router = renderApp('/')
 
     fireEvent.click(tabLink('Vehicles'))
@@ -216,22 +215,22 @@ describe('persistent tab navigation', () => {
       expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
     )
 
+    const scroller = document.querySelector('.shell__content') as HTMLElement
     // Record the detail screen's scroll position, then open its edit form.
-    window.dispatchEvent(new Event('scroll'))
+    scroller.scrollTop = 500
+    fireEvent.scroll(scroller)
     fireEvent.click(await screen.findByRole('link', { name: 'Edit' }))
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}/edit`),
     )
-    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0)
+    expect(scroller.scrollTop).toBe(0)
 
     // Cancelling returns to the detail screen at the same offset.
     fireEvent.click(await screen.findByRole('link', { name: 'Cancel' }))
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
     )
-    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 500)
-
-    scrollSpy.mockRestore()
+    expect(scroller.scrollTop).toBe(500)
   })
 
   it('does not refetch a tab when returning to it', async () => {
