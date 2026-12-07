@@ -198,7 +198,7 @@ describe('persistent tab navigation', () => {
 
     const transition = vi.spyOn(document, 'startViewTransition')
 
-    fireEvent.click(await screen.findByText('← Vehicles'))
+    fireEvent.click(await screen.findByText('← Back'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
     expect(document.documentElement.dataset.nav).toBe('back')
     await waitFor(() => expect(transition).toHaveBeenCalled())

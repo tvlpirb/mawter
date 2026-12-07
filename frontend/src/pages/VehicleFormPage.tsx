@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
 import { useCreateVehicle, useUpdateVehicle, useVehicle } from '../api/queries'
@@ -9,7 +9,7 @@ import {
   type VehicleUpdate,
 } from '../api/vehicles'
 import { ErrorState, LoadingState } from '../components/PageState'
-import { BACK_STATE } from '../navigation'
+import { BackLink } from '../components/BackLink'
 import {
   convertDisplayToKilometers,
   odometerToInput,
@@ -289,7 +289,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
+          <BackLink to="/vehicles">← Back</BackLink>
         </p>
         <ErrorState message="Vehicle not found." />
       </section>
@@ -304,7 +304,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to="/vehicles" replace state={BACK_STATE} viewTransition>← Vehicles</Link>
+          <BackLink to="/vehicles">← Back</BackLink>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -317,7 +317,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo} replace state={BACK_STATE} viewTransition>← Back</Link>
+        <BackLink to={backTo}>← Back</BackLink>
       </p>
 
       <header className="page-header">
@@ -470,9 +470,9 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE} viewTransition>
+          <BackLink className="button button--ghost" to={backTo}>
             Cancel
-          </Link>
+          </BackLink>
           <button
             type="submit"
             className="button button--primary"

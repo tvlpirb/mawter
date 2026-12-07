@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
 import { useCreateFillUp, useFillUps, useUpdateFillUp, useVehicle } from '../api/queries'
@@ -13,7 +13,7 @@ import { type FillUp, type FillUpInput } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
 import { useCurrency } from '../currency-context'
 import { ErrorState, LoadingState } from '../components/PageState'
-import { BACK_STATE } from '../navigation'
+import { BackLink } from '../components/BackLink'
 import { splitFilledAt, todayISO } from '../dates'
 import { deriveLinkedValues, type LinkedField } from '../fillup-math'
 import {
@@ -499,7 +499,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link to={`/vehicles/${vehicleId ?? ''}`} replace state={BACK_STATE} viewTransition>← Back</Link>
+          <BackLink to={`/vehicles/${vehicleId ?? ''}`}>← Back</BackLink>
         </p>
         <ErrorState message={loadError} />
       </section>
@@ -513,7 +513,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link to={backTo} replace state={BACK_STATE} viewTransition>← Back</Link>
+        <BackLink to={backTo}>← Back</BackLink>
       </p>
 
       <header className="page-header">
@@ -747,9 +747,9 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="form-actions">
-          <Link className="button button--ghost" to={backTo} replace state={BACK_STATE} viewTransition>
+          <BackLink className="button button--ghost" to={backTo}>
             Cancel
-          </Link>
+          </BackLink>
           <button
             type="submit"
             className="button button--primary"

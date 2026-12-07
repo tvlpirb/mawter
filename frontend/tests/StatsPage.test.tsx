@@ -61,7 +61,7 @@ describe('StatsPage back link', () => {
     stubApi()
     renderStats({ from: 'home' })
 
-    const back = await screen.findByRole('link', { name: '← Home' })
+    const back = await screen.findByRole('link', { name: '← Back' })
     expect(back).toHaveAttribute('href', '/')
   })
 
@@ -69,7 +69,7 @@ describe('StatsPage back link', () => {
     stubApi()
     renderStats()
 
-    const back = await screen.findByRole('link', { name: '← Civic' })
+    const back = await screen.findByRole('link', { name: '← Back' })
     expect(back).toHaveAttribute('href', '/vehicles/abc')
   })
 })

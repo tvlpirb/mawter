@@ -6,7 +6,7 @@ import { useFillUps, useVehicle } from '../api/queries'
 import type { FillUp } from '../api/fill-ups'
 import { StatCards } from '../components/StatCards'
 import { ErrorState, LoadingState } from '../components/PageState'
-import { BACK_STATE } from '../navigation'
+import { BackLink } from '../components/BackLink'
 import { GranularityPicker } from '../components/GranularityPicker'
 import { TimeRangePicker } from '../components/TimeRangePicker'
 import { TrendChart } from '../components/TrendChart'
@@ -66,14 +66,7 @@ export function StatsPage() {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <Link
-            to={cameFromHome ? '/' : '/vehicles'}
-            replace
-            state={BACK_STATE}
-            viewTransition
-          >
-            ← Back
-          </Link>
+          <BackLink to={cameFromHome ? '/' : '/vehicles'}>← Back</BackLink>
         </p>
         <ErrorState message={errorMessage(vehicleQuery.error ?? fillUpsQuery.error)} />
       </section>
@@ -83,14 +76,9 @@ export function StatsPage() {
   return (
     <section className="page">
       <p className="breadcrumb">
-        <Link
-          to={cameFromHome ? '/' : `/vehicles/${vehicle.id}`}
-          replace
-          state={BACK_STATE}
-          viewTransition
-        >
-          {cameFromHome ? '← Home' : `← ${vehicle.name}`}
-        </Link>
+        <BackLink to={cameFromHome ? '/' : `/vehicles/${vehicle.id}`}>
+          ← Back
+        </BackLink>
       </p>
 
       <header className="page-header">
