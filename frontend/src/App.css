@@ -767,21 +767,30 @@
 .dialog-backdrop {
   position: fixed;
   z-index: 1000;
-  display: grid;
-  place-items: center;
   inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 1rem;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgb(0 0 0 / 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  overscroll-behavior: contain;
+  animation: backdrop-in 160ms ease both;
 }
 
 .dialog {
-  width: 100%;
-  max-width: 28rem;
+  box-sizing: border-box;
+  width: min(28rem, 100%);
+  max-height: calc(100svh - 2rem);
+  overflow-y: auto;
   padding: 1.25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
+  animation: dialog-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .dialog h2 {
@@ -1893,4 +1902,123 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--accent);
+}
+
+/* Motion: dialogs, menus, and small functional feedback. */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.button {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 90ms ease;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.vehicle-row,
+.activity-row,
+.recent-row,
+.log-card {
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.vehicle-row:active,
+.activity-row:active {
+  transform: scale(0.995);
+}
+
+@media (hover: hover) {
+  .vehicle-row:hover,
+  .activity-row:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+}
+
+.tabbar__link,
+.nav-link,
+.segmented__item {
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.fillup-menu,
+.fab-menu {
+  animation: menu-in 140ms ease both;
+}
+
+.menu-backdrop {
+  animation: backdrop-in 140ms ease both;
+}
+
+.sync-status,
+.alert {
+  animation: rise-in 180ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-backdrop,
+  .dialog,
+  .fillup-menu,
+  .fab-menu,
+  .menu-backdrop,
+  .sync-status,
+  .alert {
+    animation: none;
+  }
+
+  .button,
+  .vehicle-row,
+  .activity-row,
+  .recent-row,
+  .log-card,
+  .tabbar__link,
+  .nav-link,
+  .segmented__item {
+    transition: none;
+  }
+
+  .button:active:not(:disabled),
+  .vehicle-row:active,
+  .activity-row:active {
+    transform: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .dialog-actions .button {
+    flex: 1;
+  }
 }
