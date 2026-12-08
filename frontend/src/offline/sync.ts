@@ -16,6 +16,11 @@ import {
   deleteMaintenance,
   updateMaintenance,
 } from '../api/maintenance'
+import {
+  createReminder,
+  deleteReminder,
+  updateReminder,
+} from '../api/reminders'
 import { queryClient } from '../query-client'
 import { listOps, removeOp, type OfflineOp } from './queue'
 
@@ -62,6 +67,15 @@ async function replay(op: OfflineOp): Promise<void> {
     case 'delete-maintenance':
       await deleteMaintenance(op.vehicleId, op.recordId).catch(ignoreNotFound)
       return
+    case 'create-reminder':
+      await createReminder(op.vehicleId, op.body)
+      return
+    case 'update-reminder':
+      await updateReminder(op.vehicleId, op.reminderId, op.body)
+      return
+    case 'delete-reminder':
+      await deleteReminder(op.vehicleId, op.reminderId).catch(ignoreNotFound)
+      return
   }
 }
 
@@ -82,6 +96,7 @@ export async function runSync(): Promise<number> {
     await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
     await queryClient.invalidateQueries({ queryKey: ['fill-ups'] })
     await queryClient.invalidateQueries({ queryKey: ['maintenance'] })
+    await queryClient.invalidateQueries({ queryKey: ['reminders'] })
   }
   return synced
 }

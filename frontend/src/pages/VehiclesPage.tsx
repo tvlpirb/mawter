@@ -6,6 +6,7 @@ import { useVehicles } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { VehicleAvatar } from '../components/VehicleAvatar'
+import { VehicleStatusBadge } from '../components/VehicleStatusBadge'
 import { formatDate } from '../dates'
 
 type Filter = 'active' | 'archived'
@@ -101,6 +102,7 @@ export function VehiclesPage() {
                     ) : null}
                   </span>
                 </span>
+                <VehicleStatusBadge vehicle={vehicle} />
                 {vehicle.archived_at ? (
                   <span className="badge">
                     Archived {formatDate(vehicle.archived_at)}

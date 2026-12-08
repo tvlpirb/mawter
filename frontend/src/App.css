@@ -2314,3 +2314,155 @@ html[data-nav='tab'] ::view-transition-new(content) {
     transition: none;
   }
 }
+
+
+/* Maintenance reminders */
+.reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reminders__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.reminders__header h2 {
+  margin: 0;
+}
+
+.reminder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.reminder-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.reminder-row__type {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.reminder-badge {
+  justify-self: end;
+  align-self: start;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.reminder-badge--overdue {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.reminder-badge--due_soon {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.reminder-badge--completed {
+  background: var(--code-bg);
+  color: var(--text);
+  opacity: 0.75;
+}
+
+.reminder-badge--upcoming,
+.reminder-badge--not_started {
+  background: var(--code-bg);
+  color: var(--text);
+}
+
+.reminder-row__meta,
+.reminder-row__due {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+.reminder-row__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.reminder-row__actions a,
+.reminder-row__actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+/* Vehicle list maintenance badge */
+.badge--overdue {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge--due_soon {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+/* Home maintenance nudge */
+.maintenance-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.maintenance-nudge--overdue {
+  border-left-color: var(--danger);
+}
+
+.maintenance-nudge--due_soon {
+  border-left-color: var(--accent);
+}
+
+.maintenance-nudge__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.85rem;
+}
+
+.maintenance-nudge__text strong {
+  color: var(--text-h);
+}
+
+.maintenance-nudge__action {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.8rem;
+}

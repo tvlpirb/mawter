@@ -14,6 +14,15 @@ import {
   type VehicleUpdate,
 } from './vehicles'
 import {
+  createReminder,
+  deleteReminder,
+  listReminders,
+  updateReminder,
+  type MaintenanceReminder,
+  type ReminderInput,
+  type ReminderUpdate,
+} from './reminders'
+import {
   createMaintenance,
   deleteMaintenance,
   listMaintenance,
@@ -34,6 +43,7 @@ import {
 import { isOnline } from '../offline/connectivity'
 import { newId } from '../offline/id'
 import { enqueueOp } from '../offline/queue'
+import { todayISO } from '../dates'
 
 export const queryKeys = {
   vehicles: {
@@ -49,6 +59,10 @@ export const queryKeys = {
   maintenance: {
     all: ['maintenance'] as const,
     list: (vehicleId: string) => ['maintenance', 'list', vehicleId] as const,
+  },
+  reminders: {
+    all: ['reminders'] as const,
+    list: (vehicleId: string) => ['reminders', 'list', vehicleId] as const,
   },
 }
 
@@ -409,6 +423,117 @@ export function useDeleteMaintenance(vehicleId: string) {
         kind: 'delete-maintenance',
         vehicleId,
         recordId,
+      })
+    },
+  })
+}
+
+
+export function useReminders(vehicleId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.reminders.list(vehicleId ?? ''),
+    queryFn: () => listReminders(vehicleId ?? ''),
+    enabled: Boolean(vehicleId),
+  })
+}
+
+function invalidateReminders(queryClient: ReturnType<typeof useQueryClient>) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all })
+}
+
+export function useCreateReminder(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: ReminderInput) => {
+      const id = input.id ?? newId()
+      const body: ReminderInput & { id: string } = { ...input, id }
+      if (isOnline()) {
+        const created = await createReminder(vehicleId, body)
+        await invalidateReminders(queryClient)
+        return created
+      }
+      const now = nowISO()
+      const optimistic: MaintenanceReminder = {
+        id,
+        vehicle_id: vehicleId,
+        service_type: body.service_type,
+        interval_days: body.interval_days,
+        interval_km: body.interval_km,
+        due_on: body.due_on ?? null,
+        baseline_at: body.baseline_at ?? todayISO(),
+        baseline_odometer_km: body.baseline_odometer_km ?? null,
+        created_at: now,
+        updated_at: now,
+      }
+      queryClient.setQueryData<MaintenanceReminder[]>(
+        queryKeys.reminders.list(vehicleId),
+        (prev = []) => [...prev, optimistic],
+      )
+      await enqueueOp({ id, kind: 'create-reminder', vehicleId, body })
+      return optimistic
+    },
+  })
+}
+
+export function useUpdateReminder(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      reminderId,
+      input,
+    }: {
+      reminderId: string
+      input: ReminderUpdate
+    }) => {
+      if (isOnline()) {
+        const updated = await updateReminder(vehicleId, reminderId, input)
+        await invalidateReminders(queryClient)
+        return updated
+      }
+      queryClient.setQueryData<MaintenanceReminder[]>(
+        queryKeys.reminders.list(vehicleId),
+        (prev = []) =>
+          prev.map((entry) =>
+            entry.id === reminderId
+              ? {
+                  ...entry,
+                  ...input,
+                  baseline_at: input.baseline_at ?? entry.baseline_at,
+                  updated_at: nowISO(),
+                }
+              : entry,
+          ),
+      )
+      await enqueueOp({
+        id: newId(),
+        kind: 'update-reminder',
+        vehicleId,
+        reminderId,
+        body: input,
+      })
+      return null
+    },
+  })
+}
+
+export function useDeleteReminder(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (reminderId: string) => {
+      if (isOnline()) {
+        await deleteReminder(vehicleId, reminderId)
+        await invalidateReminders(queryClient)
+        return
+      }
+      queryClient.setQueryData<MaintenanceReminder[]>(
+        queryKeys.reminders.list(vehicleId),
+        (prev = []) => prev.filter((entry) => entry.id !== reminderId),
+      )
+      await enqueueOp({
+        id: newId(),
+        kind: 'delete-reminder',
+        vehicleId,
+        reminderId,
       })
     },
   })

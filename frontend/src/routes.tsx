@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell'
 import { ActivityPage } from './pages/ActivityPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
 import { MaintenanceFormPage } from './pages/MaintenanceFormPage'
+import { ReminderFormPage } from './pages/ReminderFormPage'
 import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -37,6 +38,14 @@ export const appRoutes = (
       <Route
         path=":vehicleId/maintenance/:recordId/edit"
         element={<MaintenanceFormPage mode="edit" />}
+      />
+      <Route
+        path=":vehicleId/reminders/new"
+        element={<ReminderFormPage mode="create" />}
+      />
+      <Route
+        path=":vehicleId/reminders/:reminderId/edit"
+        element={<ReminderFormPage mode="edit" />}
       />
     </Route>
     <Route path="activity" element={<ActivityPage />} />

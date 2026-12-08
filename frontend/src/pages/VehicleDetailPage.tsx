@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { FillUpList } from '../components/FillUpList'
 import { MaintenanceList } from '../components/MaintenanceList'
+import { ReminderList } from '../components/ReminderList'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
 import { VehicleAvatar } from '../components/VehicleAvatar'
@@ -22,6 +23,29 @@ import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
 type Dialog = 'archive' | 'delete' | null
+type LogTab = 'fuel' | 'maintenance'
+
+function logTabKey(vehicleId: string | undefined): string {
+  return `driveiq.vehicleLogTab.${vehicleId ?? 'unknown'}`
+}
+
+function loadLogTab(vehicleId: string | undefined): LogTab {
+  try {
+    return sessionStorage.getItem(logTabKey(vehicleId)) === 'maintenance'
+      ? 'maintenance'
+      : 'fuel'
+  } catch {
+    return 'fuel'
+  }
+}
+
+function saveLogTab(vehicleId: string | undefined, tab: LogTab): void {
+  try {
+    sessionStorage.setItem(logTabKey(vehicleId), tab)
+  } catch {
+    // A blocked storage API should not break navigation.
+  }
+}
 
 export function VehicleDetailPage() {
   const { vehicleId } = useParams()
@@ -36,7 +60,7 @@ export function VehicleDetailPage() {
   const deleteMutation = useDeleteVehicle(vehicleId ?? '')
 
   const [dialog, setDialog] = useState<Dialog>(null)
-  const [logTab, setLogTab] = useState<'fuel' | 'maintenance'>('fuel')
+  const [logTab, setLogTab] = useState<LogTab>(() => loadLogTab(vehicleId))
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
 
@@ -226,7 +250,10 @@ export function VehicleDetailPage() {
         className="vehicle-logs"
         ariaLabel="Vehicle log"
         value={logTab}
-        onChange={setLogTab}
+        onChange={(tab) => {
+          setLogTab(tab)
+          saveLogTab(vehicleId, tab)
+        }}
         options={[
           { value: 'fuel', label: 'Mileage log' },
           { value: 'maintenance', label: 'Maintenance' },
@@ -236,7 +263,10 @@ export function VehicleDetailPage() {
       {logTab === 'fuel' ? (
         <FillUpList vehicle={vehicle} />
       ) : (
-        <MaintenanceList vehicle={vehicle} />
+        <>
+          <ReminderList vehicle={vehicle} />
+          <MaintenanceList vehicle={vehicle} />
+        </>
       )}
 
       <ConfirmDialog

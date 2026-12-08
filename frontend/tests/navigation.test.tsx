@@ -292,6 +292,36 @@ describe('persistent tab navigation', () => {
     )
   })
 
+  it('returns to the Maintenance tab after cancelling add maintenance', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+    fireEvent.click(await screen.findByRole('link', { name: /Civic/ }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Maintenance' }))
+    const addLinks = await screen.findAllByRole('link', { name: 'Add maintenance' })
+    fireEvent.click(addLinks[0])
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/vehicles/${VEHICLE.id}/maintenance/new`,
+      ),
+    )
+
+    fireEvent.click(await screen.findByText('Cancel'))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+    )
+    expect(
+      (await screen.findByRole('tab', { name: 'Maintenance' })).getAttribute(
+        'aria-selected',
+      ),
+    ).toBe('true')
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)

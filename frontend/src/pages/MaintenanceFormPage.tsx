@@ -6,9 +6,12 @@ import type { FillUp } from '../api/fill-ups'
 import type { MaintenanceRecord } from '../api/maintenance'
 import {
   useCreateMaintenance,
+  useCreateReminder,
   useFillUps,
   useMaintenance,
+  useReminders,
   useUpdateMaintenance,
+  useUpdateReminder,
   useVehicle,
 } from '../api/queries'
 import { BackLink } from '../components/BackLink'
@@ -37,6 +40,8 @@ type FormValues = {
   cost: string
   vendor: string
   notes: string
+  reminderDays: string
+  reminderKm: string
 }
 
 const EMPTY: FormValues = {
@@ -47,6 +52,8 @@ const EMPTY: FormValues = {
   cost: '',
   vendor: '',
   notes: '',
+  reminderDays: '',
+  reminderKm: '',
 }
 
 const FIELD_IDS: Record<string, string> = {
@@ -56,6 +63,7 @@ const FIELD_IDS: Record<string, string> = {
   cost: 'maintenance-cost',
   vendor: 'maintenance-vendor',
   notes: 'maintenance-notes',
+  reminder: 'maintenance-reminder-days',
 }
 
 function focusFirstError(errors: Record<string, string>): void {
@@ -102,6 +110,14 @@ function validate(values: FormValues): Record<string, string> {
   }
   if (values.notes.trim().length > 2000) {
     errors.notes = 'Notes must be 2000 characters or fewer.'
+  }
+
+  const days = values.reminderDays.trim()
+  const km = values.reminderKm.trim()
+  if (days && (!Number.isInteger(Number(days)) || Number(days) <= 0)) {
+    errors.reminder = 'Reminder days must be a whole number greater than 0.'
+  } else if (km && (!Number.isFinite(Number(km)) || Number(km) <= 0)) {
+    errors.reminder = 'Reminder kilometres must be greater than 0.'
   }
   return errors
 }
@@ -160,6 +176,9 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
 
   const createMutation = useCreateMaintenance(vehicleId ?? '')
   const updateMutation = useUpdateMaintenance(vehicleId ?? '', recordId ?? '')
+  const remindersQuery = useReminders(vehicleId)
+  const createReminder = useCreateReminder(vehicleId ?? '')
+  const updateReminder = useUpdateReminder(vehicleId ?? '')
 
   const loading =
     vehicleQuery.isPending || maintenanceQuery.isPending || fillUpsQuery.isPending
@@ -196,6 +215,8 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
         cost: editing.cost === null ? '' : String(editing.cost),
         vendor: editing.vendor ?? '',
         notes: editing.notes ?? '',
+        reminderDays: '',
+        reminderKm: '',
       })
     } else if (!isEdit) {
       setValues({
@@ -250,6 +271,34 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       } else {
         await createMutation.mutateAsync(payload)
       }
+
+      const reminderDays = values.reminderDays.trim()
+      const reminderKm = values.reminderKm.trim()
+      if (reminderDays || reminderKm) {
+        const interval = {
+          interval_days: reminderDays ? Number(reminderDays) : null,
+          interval_km: reminderKm
+            ? Math.round(
+                convertDisplayToKilometers(Number(reminderKm), units) * 10,
+              ) / 10
+            : null,
+        }
+        const existing = (remindersQuery.data ?? []).find(
+          (reminder) => reminder.service_type === payload.service_type,
+        )
+        if (existing) {
+          await updateReminder.mutateAsync({
+            reminderId: existing.id,
+            input: { ...interval, due_on: null },
+          })
+        } else {
+          await createReminder.mutateAsync({
+            service_type: payload.service_type,
+            ...interval,
+          })
+        }
+      }
+
       navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
     } catch (error) {
       if (error instanceof ApiError) {
@@ -411,6 +460,38 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
               onChange={change('vendor')}
               autoComplete="off"
               aria-invalid={Boolean(fieldErrors.vendor)}
+            />
+          </Field>
+
+          <Field
+            id="maintenance-reminder-days"
+            label="Remind me every (days)"
+            error={fieldErrors.reminder}
+            hint="Optional. Creates or updates a reminder for this service."
+          >
+            <input
+              id="maintenance-reminder-days"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              value={values.reminderDays}
+              onChange={change('reminderDays')}
+            />
+          </Field>
+
+          <Field
+            id="maintenance-reminder-km"
+            label={`Remind me every (${odometerUnitLabel(units)})`}
+          >
+            <input
+              id="maintenance-reminder-km"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={values.reminderKm}
+              onChange={change('reminderKm')}
             />
           </Field>
 

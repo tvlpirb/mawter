@@ -3,6 +3,7 @@ import { get, set } from 'idb-keyval'
 import type { FillUpInput, FillUpUpdate } from '../api/fill-ups'
 import type { VehicleInput, VehicleUpdate } from '../api/vehicles'
 import type { MaintenanceInput, MaintenanceUpdate } from '../api/maintenance'
+import type { ReminderInput, ReminderUpdate } from '../api/reminders'
 import { userScopedKey } from '../auth/session'
 
 /** Queued writes are stored per account so users never see each other's. */
@@ -47,6 +48,25 @@ export type OfflineOp =
       kind: 'delete-maintenance'
       vehicleId: string
       recordId: string
+    }
+  | {
+      id: string
+      kind: 'create-reminder'
+      vehicleId: string
+      body: ReminderInput & { id: string }
+    }
+  | {
+      id: string
+      kind: 'update-reminder'
+      vehicleId: string
+      reminderId: string
+      body: ReminderUpdate
+    }
+  | {
+      id: string
+      kind: 'delete-reminder'
+      vehicleId: string
+      reminderId: string
     }
 
 type Listener = () => void
