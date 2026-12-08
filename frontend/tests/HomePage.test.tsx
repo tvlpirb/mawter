@@ -106,3 +106,53 @@ describe('HomePage', () => {
     expect(screen.getByRole('tab', { name: 'Weekend' })).toBeInTheDocument()
   })
 })
+
+
+describe('HomePage maintenance', () => {
+  it('links a scheduled service to the vehicle maintenance view', async () => {
+    const vehicle = makeVehicle('v1', 'Civic')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return jsonResponse({
+            items: [
+              {
+                id: 'r1',
+                vehicle_id: 'v1',
+                service_type: 'oil_change',
+                interval_days: 30,
+                interval_km: null,
+                due_on: null,
+                baseline_at: '2026-01-01',
+                baseline_odometer_km: 1000,
+                created_at: '2026-01-01T00:00:00Z',
+                updated_at: '2026-01-01T00:00:00Z',
+              },
+            ],
+          })
+        }
+        if (url.includes('/maintenance')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/fill-ups')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/api/v1/vehicles')) {
+          return jsonResponse({ items: [vehicle] })
+        }
+        return jsonResponse({})
+      }),
+    )
+
+    renderHome()
+
+    const link = await screen.findByRole('link', {
+      name: 'View Oil change maintenance',
+    })
+    expect(link.getAttribute('href')).toContain(
+      '/vehicles/v1?log=maintenance&service=oil_change',
+    )
+  })
+})

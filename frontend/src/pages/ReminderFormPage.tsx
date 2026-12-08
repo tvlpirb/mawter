@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
 import {
@@ -149,6 +149,8 @@ function Field({ id, label, required, error, hint, full, children }: FieldProps)
 export function ReminderFormPage({ mode }: { mode: Mode }) {
   const isEdit = mode === 'edit'
   const { vehicleId, reminderId } = useParams()
+  const [searchParams] = useSearchParams()
+  const requestedType = searchParams.get('service_type')
   const navigate = useNavigate()
   const { units } = useUnits()
 
@@ -215,9 +217,15 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
             : odometerToInput(editing.baseline_odometer_km, units),
       })
     } else if (!isEdit) {
-      setValues({ ...EMPTY, baselineAt: defaultBaseline })
+      const preset = requestedType ? isPresetServiceType(requestedType) : false
+      setValues({
+        ...EMPTY,
+        typeMode: requestedType ? (preset ? requestedType : 'custom') : EMPTY.typeMode,
+        customType: requestedType && !preset ? requestedType : '',
+        baselineAt: defaultBaseline,
+      })
     }
-  }, [loading, loadError, isEdit, editing, units, defaultBaseline])
+  }, [loading, loadError, isEdit, editing, units, defaultBaseline, requestedType])
   // oxlint-enable react/set-state-in-effect
 
   const change =

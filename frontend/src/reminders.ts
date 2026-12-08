@@ -27,6 +27,8 @@ export type ReminderDue = {
   kmRemaining: number | null
   /** True when a matching service record supplied the base. */
   fromService: boolean
+  /** Fraction elapsed toward due, 0..1, across the worst dimension. */
+  progress: number | null
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -39,6 +41,10 @@ function parseDate(value: string): Date {
 export function addDays(value: string, days: number): string {
   const date = new Date(parseDate(value).getTime() + days * DAY_MS)
   return date.toISOString().slice(0, 10)
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value))
 }
 
 function daysBetween(from: string, to: string): number {
@@ -105,6 +111,8 @@ export function describeReminder(
     } else {
       status = 'upcoming'
     }
+    const total = daysBetween(created, reminder.due_on)
+    const elapsed = daysBetween(created, today)
     return {
       reminder,
       status,
@@ -113,6 +121,7 @@ export function describeReminder(
       daysRemaining,
       kmRemaining: null,
       fromService: completed,
+      progress: completed ? 1 : total > 0 ? clamp01(elapsed / total) : null,
     }
   }
 
@@ -149,6 +158,26 @@ export function describeReminder(
     status = 'not_started'
   }
 
+  let dateProgress: number | null = null
+  if (reminder.interval_days !== null && daysRemaining !== null) {
+    dateProgress = clamp01(
+      (reminder.interval_days - daysRemaining) / reminder.interval_days,
+    )
+  }
+  let kmProgress: number | null = null
+  if (
+    reminder.interval_km !== null &&
+    kmRemaining !== null &&
+    baseKm !== null &&
+    current !== null
+  ) {
+    const elapsed = current - baseKm
+    kmProgress = clamp01(elapsed / reminder.interval_km)
+  }
+  const candidates = [dateProgress, kmProgress].filter(
+    (value): value is number => value !== null,
+  )
+
   return {
     reminder,
     status,
@@ -157,6 +186,7 @@ export function describeReminder(
     daysRemaining,
     kmRemaining,
     fromService: record !== null,
+    progress: candidates.length > 0 ? Math.max(...candidates) : null,
   }
 }
 

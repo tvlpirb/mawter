@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -154,6 +155,37 @@ describe('VehicleDetailPage', () => {
     )
   })
 
+  it('opens the maintenance tab when linked with ?log=maintenance', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (String(input).includes('/maintenance')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        if (String(input).includes('/fill-ups')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        return Promise.resolve(jsonResponse(activeVehicle))
+      }),
+    )
+
+    render(
+      <TestQueryProvider>
+        <MemoryRouter initialEntries={['/vehicles/abc?log=maintenance']}>
+          <Routes>
+            <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    expect(
+      (await screen.findByRole('tab', { name: 'Maintenance' })).getAttribute(
+        'aria-selected',
+      ),
+    ).toBe('true')
+  })
+
   it('switches between the mileage and maintenance logs', async () => {
     vi.stubGlobal(
       'fetch',
@@ -204,5 +236,62 @@ describe('VehicleDetailPage', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+})
+
+
+describe('VehicleDetailPage maintenance focus', () => {
+  it('highlights the service named in the URL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        if (url.includes('/maintenance')) {
+          return Promise.resolve(
+            jsonResponse({
+              items: [
+                {
+                  id: 'm1',
+                  vehicle_id: 'abc',
+                  service_type: 'oil_change',
+                  performed_at: '2026-11-01',
+                  odometer_km: 5000,
+                  cost: 120,
+                  vendor: null,
+                  notes: null,
+                  created_at: '2026-11-01T00:00:00Z',
+                  updated_at: '2026-11-01T00:00:00Z',
+                },
+              ],
+            }),
+          )
+        }
+        if (url.includes('/fill-ups')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        return Promise.resolve(jsonResponse(activeVehicle))
+      }),
+    )
+
+    render(
+      <TestQueryProvider>
+        <MemoryRouter
+          initialEntries={['/vehicles/abc?log=maintenance&service=oil_change']}
+        >
+          <Routes>
+            <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    await waitFor(() =>
+      expect(
+        document.querySelector('.schedule-item--highlight'),
+      ).not.toBeNull(),
+    )
   })
 })

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { MaintenanceList } from '../src/components/MaintenanceList'
-import { ReminderList } from '../src/components/ReminderList'
+import { MaintenanceSchedule } from '../src/components/MaintenanceSchedule'
 import { MaintenanceFormPage } from '../src/pages/MaintenanceFormPage'
 import { ReminderFormPage } from '../src/pages/ReminderFormPage'
 import { TestQueryProvider } from './test-utils'
@@ -175,7 +175,7 @@ describe('MaintenanceFormPage', () => {
 })
 
 
-describe('ReminderList', () => {
+describe('MaintenanceSchedule', () => {
   it('shows the derived status for a reminder', async () => {
     stubApi([], [
       {
@@ -195,7 +195,7 @@ describe('ReminderList', () => {
     render(
       <TestQueryProvider>
         <MemoryRouter>
-          <ReminderList vehicle={vehicle} />
+          <MaintenanceSchedule vehicle={vehicle} />
         </MemoryRouter>
       </TestQueryProvider>,
     )
@@ -203,6 +203,85 @@ describe('ReminderList', () => {
     expect(await screen.findByText('Oil change')).toBeInTheDocument()
     expect(screen.getByText('Overdue')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Add reminder' })).toBeInTheDocument()
+    expect(document.querySelector('.schedule-item__progress')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Oil change' }))
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
+  })
+
+  it('marks a reminder done with a prefilled service record', async () => {
+    const fetchMock = stubApi([], [
+      {
+        id: 'r1',
+        vehicle_id: 'v1',
+        service_type: 'oil_change',
+        interval_days: 180,
+        interval_km: null,
+        due_on: null,
+        baseline_at: '2026-01-01',
+        baseline_odometer_km: 1000,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ])
+    render(
+      <TestQueryProvider>
+        <MemoryRouter>
+          <MaintenanceSchedule vehicle={vehicle} />
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark Oil change done' }),
+    )
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/maintenance'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    const postInit = post?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(postInit?.body))).toMatchObject({
+      service_type: 'oil_change',
+      odometer_km: 1000,
+    })
+    expect(await screen.findByText('Logged Oil change.')).toBeInTheDocument()
+  })
+
+  it('collapses services without a reminder behind a disclosure', async () => {
+    stubApi([
+      {
+        id: 'm2',
+        vehicle_id: 'v1',
+        service_type: 'tires',
+        performed_at: '2026-11-01',
+        odometer_km: 14000,
+        cost: 200,
+        vendor: null,
+        notes: null,
+        created_at: '2026-11-01T00:00:00Z',
+        updated_at: '2026-11-01T00:00:00Z',
+      },
+    ])
+
+    render(
+      <TestQueryProvider>
+        <MemoryRouter>
+          <MaintenanceSchedule vehicle={vehicle} />
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    expect(await screen.findByText(/Show all services/)).toBeInTheDocument()
+    expect(screen.queryByText('Tires')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Show all services/ }))
+    expect(screen.getByText('Tires')).toBeInTheDocument()
   })
 })
 
@@ -257,5 +336,46 @@ describe('ReminderFormPage', () => {
     )
 
     expect(await screen.findByText(/Current odometer: 12,345 km/)).toBeInTheDocument()
+  })
+})
+
+
+describe('MaintenanceFormPage prefill', () => {
+  it('preselects the service from the URL', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/maintenance')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/fill-ups')) {
+          return jsonResponse({ items: [] })
+        }
+        return jsonResponse(vehicle)
+      }),
+    )
+
+    render(
+      <TestQueryProvider>
+        <MemoryRouter
+          initialEntries={['/vehicles/v1/maintenance/new?service_type=tires']}
+        >
+          <Routes>
+            <Route
+              path="/vehicles/:vehicleId/maintenance/new"
+              element={<MaintenanceFormPage mode="create" />}
+            />
+            <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+          </Routes>
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    const select = (await screen.findByLabelText(/^Service/)) as HTMLSelectElement
+    expect(select.value).toBe('tires')
   })
 })

@@ -7,7 +7,7 @@ import type { FillUp } from '../api/fill-ups'
 import type { MaintenanceRecord } from '../api/maintenance'
 import { ChartCarousel, ChartSlide } from '../components/ChartCarousel'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
-import { MaintenanceNudge } from '../components/MaintenanceNudge'
+import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { StatCards } from '../components/StatCards'
 import { TrendChart } from '../components/TrendChart'
@@ -165,7 +165,7 @@ export function HomePage() {
 
       {!loading && !loadError && selectedVehicle ? (
         <>
-          <MaintenanceNudge vehicle={selectedVehicle} />
+          <MaintenanceSchedule vehicle={selectedVehicle} variant="compact" />
 
           {fillUps.length > 0 ? (
             <>

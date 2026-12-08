@@ -47,3 +47,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0008](0008-authentication.md) | Draft | Authentication and multi-user accounts |
 | [0009](0009-car-maintenance.md) | Draft | Car maintenance |
 | [0010](0010-maintenance-reminders.md) | Draft | Maintenance reminders |
+| [0011](0011-maintenance-quick-actions.md) | In progress | Maintenance quick actions and starter templates |

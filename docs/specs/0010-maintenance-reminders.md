@@ -84,11 +84,11 @@ Status (worst dimension wins):
 - [x] Due state is computed from the latest matching service record, ignoring
       the baseline once a service exists.
 - [x] Editing or deleting a service record updates due state immediately.
-- [x] The vehicle's Maintenance tab lists reminders with status and due
-      date/odometer, and supports add, edit, and delete.
+- [x] The vehicle's Maintenance tab shows a schedule per service with the
+      last service and next due, and supports add, edit, and delete.
 - [x] The Vehicles list shows the worst status per vehicle (overdue/due soon).
-- [x] Home shows a single most-urgent reminder for the selected vehicle,
-      linking to it.
+- [x] Home shows the most urgent scheduled services for the selected
+      vehicle, linking to the full schedule.
 - [x] Logging a service can optionally create or update its reminder in one
       step.
 - [x] Reminder writes queue and sync offline.

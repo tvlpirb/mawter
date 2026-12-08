@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { listFillUps } from '../api/fill-ups'
@@ -13,7 +13,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { FillUpList } from '../components/FillUpList'
 import { MaintenanceList } from '../components/MaintenanceList'
-import { ReminderList } from '../components/ReminderList'
+import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
 import { VehicleAvatar } from '../components/VehicleAvatar'
@@ -49,6 +49,7 @@ function saveLogTab(vehicleId: string | undefined, tab: LogTab): void {
 
 export function VehicleDetailPage() {
   const { vehicleId } = useParams()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { units } = useUnits()
 
@@ -60,7 +61,13 @@ export function VehicleDetailPage() {
   const deleteMutation = useDeleteVehicle(vehicleId ?? '')
 
   const [dialog, setDialog] = useState<Dialog>(null)
-  const [logTab, setLogTab] = useState<LogTab>(() => loadLogTab(vehicleId))
+  const [logTab, setLogTab] = useState<LogTab>(() => {
+    const requested = searchParams.get('log')
+    if (requested === 'maintenance' || requested === 'fuel') {
+      return requested
+    }
+    return loadLogTab(vehicleId)
+  })
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
 
@@ -264,7 +271,10 @@ export function VehicleDetailPage() {
         <FillUpList vehicle={vehicle} />
       ) : (
         <>
-          <ReminderList vehicle={vehicle} />
+          <MaintenanceSchedule
+            vehicle={vehicle}
+            highlightService={searchParams.get('service')}
+          />
           <MaintenanceList vehicle={vehicle} />
         </>
       )}

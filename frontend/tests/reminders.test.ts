@@ -109,6 +109,7 @@ describe('describeReminder', () => {
     const due = describeReminder(reminder(), [], [], vehicle, '2026-06-17')
     expect(due.daysRemaining).toBe(13)
     expect(due.status).toBe('due_soon')
+    expect(due.progress).toBeCloseTo((180 - 13) / 180)
   })
 
   it('marks a past date as overdue', () => {
@@ -128,6 +129,7 @@ describe('describeReminder', () => {
     expect(due.dueOdometerKm).toBe(11000)
     expect(due.kmRemaining).toBe(200)
     expect(due.status).toBe('due_soon')
+    expect(due.progress).toBeCloseTo(0.98)
   })
 
   it('marks a passed distance as overdue', () => {
@@ -182,6 +184,7 @@ describe('specific due dates', () => {
       '2026-06-20',
     )
     expect(due.status).toBe('completed')
+    expect(due.progress).toBe(1)
   })
 
   it('ignores completed reminders when aggregating', () => {

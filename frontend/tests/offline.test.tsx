@@ -143,8 +143,10 @@ describe('offline mutations', () => {
 
     expect(await screen.findByText('Vehicle list')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(await pendingCount()).toBe(1)
-    expect((await listOps())[0]?.kind).toBe('create-vehicle')
+    const ops = await listOps()
+    expect(await pendingCount()).toBe(4)
+    expect(ops[0]?.kind).toBe('create-vehicle')
+    expect(ops.filter((op) => op.kind === 'create-reminder')).toHaveLength(3)
   })
 
   it('hydrates the fill-up form from the cache when offline', async () => {

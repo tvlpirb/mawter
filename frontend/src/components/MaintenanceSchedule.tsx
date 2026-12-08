@@ -1,0 +1,417 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { errorMessage } from '../api/client'
+import {
+  useCreateMaintenance,
+  useDeleteReminder,
+  useFillUps,
+  useMaintenance,
+  useReminders,
+} from '../api/queries'
+import type { MaintenanceReminder } from '../api/reminders'
+import type { Vehicle } from '../api/vehicles'
+import { ConfirmDialog } from './ConfirmDialog'
+import { ErrorState, LoadingState } from './PageState'
+import { formatDateOnly, todayISO } from '../dates'
+import {
+  buildMaintenanceSchedule,
+  nextServiceText,
+  urgentScheduleRows,
+  type ScheduleRow,
+  type ScheduleStatus,
+} from '../maintenance-schedule'
+import { maintenanceTypeLabel } from '../maintenance-types'
+import { currentOdometerKm } from '../reminders'
+import { formatOdometer } from '../units'
+import { useUnits } from '../units-context'
+
+type Props = {
+  vehicle: Vehicle
+  variant?: 'full' | 'compact'
+  /** Service type to scroll to and flash, e.g. from a Home link. */
+  highlightService?: string | null
+}
+
+const STATUS_LABEL: Record<ScheduleStatus, string> = {
+  overdue: 'Overdue',
+  due_soon: 'Due soon',
+  upcoming: 'Upcoming',
+  not_started: 'Not started',
+  completed: 'Completed',
+  untracked: 'No reminder',
+}
+
+const COMPACT_LIMIT = 4
+
+/** A per-service schedule of last service and next due. */
+export function MaintenanceSchedule({
+  vehicle,
+  variant = 'full',
+  highlightService = null,
+}: Props) {
+  const { units } = useUnits()
+  const remindersQuery = useReminders(vehicle.id)
+  const recordsQuery = useMaintenance(vehicle.id)
+  const fillUpsQuery = useFillUps(vehicle.id)
+  const deleteMutation = useDeleteReminder(vehicle.id)
+  const createRecord = useCreateMaintenance(vehicle.id)
+  const navigate = useNavigate()
+  const [pendingDelete, setPendingDelete] = useState<MaintenanceReminder | null>(null)
+  const [notice, setNotice] = useState('')
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const containerRef = useRef<HTMLElement | null>(null)
+
+  // Clear the “Logged …” confirmation after a moment.
+  useEffect(() => {
+    if (!notice) {
+      return
+    }
+    const timer = setTimeout(() => setNotice(''), 3000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const loading =
+    remindersQuery.isPending || recordsQuery.isPending || fillUpsQuery.isPending
+
+  // Scroll to and flash a service named in the URL (from a Home link).
+  // oxlint-disable react/set-state-in-effect
+  useEffect(() => {
+    if (!highlightService || !containerRef.current) {
+      return
+    }
+    const element = Array.from(
+      containerRef.current.querySelectorAll<HTMLElement>('[data-service]'),
+    ).find((item) => item.dataset.service === highlightService)
+    if (!element) {
+      return
+    }
+    element.classList.add('schedule-item--highlight')
+    element.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    const timer = setTimeout(
+      () => element.classList.remove('schedule-item--highlight'),
+      2200,
+    )
+    return () => {
+      clearTimeout(timer)
+      element.classList.remove('schedule-item--highlight')
+    }
+  }, [
+    highlightService,
+    remindersQuery.data,
+    recordsQuery.data,
+    fillUpsQuery.data,
+  ])
+  // oxlint-enable react/set-state-in-effect
+
+  if (loading) {
+    return variant === 'full' ? <LoadingState label="Loading maintenance…" /> : null
+  }
+
+  if (remindersQuery.isError) {
+    return variant === 'full' ? (
+      <ErrorState
+        message={errorMessage(remindersQuery.error)}
+        onRetry={() => void remindersQuery.refetch()}
+      />
+    ) : null
+  }
+
+  const rows = buildMaintenanceSchedule(
+    recordsQuery.data ?? [],
+    remindersQuery.data ?? [],
+    fillUpsQuery.data ?? [],
+    vehicle,
+  )
+
+  const expanded = variant === 'full' && (showAll || highlightService !== null)
+  const collapsible = rows.filter(
+    (row) => row.status === 'untracked' || row.status === 'completed',
+  )
+  const primary = rows.filter(
+    (row) => row.status !== 'untracked' && row.status !== 'completed',
+  )
+  const visible =
+    variant === 'compact'
+      ? urgentScheduleRows(rows).slice(0, COMPACT_LIMIT)
+      : expanded
+        ? rows
+        : primary
+
+  if (variant === 'compact' && visible.length === 0) {
+    return null
+  }
+
+  const confirmDelete = () => {
+    if (!pendingDelete) {
+      return
+    }
+    deleteMutation.mutate(pendingDelete.id, {
+      onSuccess: () => setPendingDelete(null),
+    })
+  }
+
+  const currentOdo = currentOdometerKm(
+    vehicle,
+    fillUpsQuery.data ?? [],
+    recordsQuery.data ?? [],
+  )
+
+  const markDone = (row: ScheduleRow) => {
+    const label = maintenanceTypeLabel(row.serviceType)
+    if (currentOdo === null) {
+      navigate(
+        `/vehicles/${vehicle.id}/maintenance/new?service_type=${encodeURIComponent(row.serviceType)}`,
+        { viewTransition: true },
+      )
+      return
+    }
+    createRecord.mutate(
+      {
+        service_type: row.serviceType,
+        performed_at: todayISO(),
+        odometer_km: currentOdo,
+        cost: null,
+        vendor: null,
+        notes: null,
+      },
+      { onSuccess: () => setNotice(`Logged ${label}.`) },
+    )
+  }
+
+
+  const nextText = (row: ScheduleRow) =>
+    nextServiceText(
+      row,
+      formatDateOnly,
+      (km) => formatOdometer(km, units),
+    )
+
+  const lastText = (row: ScheduleRow) =>
+    row.lastRecord
+      ? `${formatDateOnly(row.lastRecord.performed_at)} · ${formatOdometer(
+          row.lastRecord.odometer_km,
+          units,
+        )}`
+      : '—'
+
+  return (
+    <section className={`schedule schedule--${variant}`} ref={containerRef}>
+      <div className="schedule__header">
+        <h2>{variant === 'compact' ? 'Maintenance' : 'Maintenance schedule'}</h2>
+        {variant === 'compact' ? (
+          <Link to={`/vehicles/${vehicle.id}?log=maintenance`} viewTransition>
+            View all
+          </Link>
+        ) : !vehicle.archived_at ? (
+          <Link
+            className="button button--ghost"
+            to={`/vehicles/${vehicle.id}/reminders/new`}
+            viewTransition
+          >
+            Add reminder
+          </Link>
+        ) : null}
+      </div>
+
+      {notice ? (
+        <p className="schedule__notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      {deleteMutation.error || createRecord.error ? (
+        <div className="alert" role="alert">
+          {errorMessage(deleteMutation.error ?? createRecord.error)}
+        </div>
+      ) : null}
+
+      {rows.length === 0 && variant === 'full' ? (
+        <p className="muted">
+          No maintenance yet. Log a service or add a reminder to build the
+          schedule.
+        </p>
+      ) : null}
+
+      {visible.length > 0 ? (
+        <div className="schedule-table">
+          {variant === 'full' ? (
+            <div className="schedule-head" aria-hidden="true">
+              <span>Service</span>
+              <span>Last</span>
+              <span>Next</span>
+              <span />
+            </div>
+          ) : null}
+          <ul className="schedule-list">
+            {visible.map((row) => {
+              const label = maintenanceTypeLabel(row.serviceType)
+              return (
+                <li
+                  className={`schedule-item schedule-item--${row.status}`}
+                  key={row.serviceType}
+                  data-service={row.serviceType}
+                >
+                  <span className="schedule-item__service">
+                    <span className="schedule-item__label">
+                      <span
+                        className={`schedule-dot schedule-dot--${row.status}`}
+                        aria-hidden="true"
+                      />
+                      <span className="schedule-item__name">{label}</span>
+                      <span className="schedule-item__status">
+                        {STATUS_LABEL[row.status]}
+                      </span>
+                    </span>
+                    {row.lastRecord?.notes ? (
+                      <span className="schedule-item__notes">
+                        {row.lastRecord.notes}
+                      </span>
+                    ) : null}
+                  </span>
+
+                  <span className="schedule-item__timeline">
+                    <span className="schedule-item__last">{lastText(row)}</span>
+                    <span className="schedule-item__arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span className="schedule-item__next">{nextText(row)}</span>
+                  </span>
+
+                  {row.due?.progress !== null && row.due?.progress !== undefined ? (
+                    <span className="schedule-item__progress" aria-hidden="true">
+                      <span
+                        style={{ width: `${Math.round(row.due.progress * 100)}%` }}
+                      />
+                    </span>
+                  ) : null}
+
+                  {variant === 'full' && !vehicle.archived_at ? (
+                    <span className="schedule-item__actions">
+                      {row.reminder ? (
+                        <button
+                          type="button"
+                          className="schedule-done"
+                          aria-label={`Mark ${label} done`}
+                          disabled={createRecord.isPending}
+                          onClick={() => markDone(row)}
+                        >
+                          ✓
+                        </button>
+                      ) : null}
+                      <span
+                        className={`schedule-item__menu${menuId === row.serviceType ? ' schedule-item__menu--open' : ''}`}
+                      >
+                      <button
+                        type="button"
+                        className="schedule-menu__toggle"
+                        aria-label={`Actions for ${label}`}
+                        aria-haspopup="menu"
+                        aria-expanded={menuId === row.serviceType}
+                        onClick={() =>
+                          setMenuId(
+                            menuId === row.serviceType ? null : row.serviceType,
+                          )
+                        }
+                      >
+                        ⋯
+                      </button>
+                      {menuId === row.serviceType ? (
+                        <>
+                          <button
+                            type="button"
+                            className="menu-backdrop"
+                            aria-label="Close actions"
+                            onClick={() => setMenuId(null)}
+                          />
+                          <div className="fillup-menu" role="menu">
+                            <Link
+                              className="fillup-menu__item"
+                              role="menuitem"
+                              to={`/vehicles/${vehicle.id}/maintenance/new?service_type=${encodeURIComponent(row.serviceType)}`}
+                              onClick={() => setMenuId(null)}
+                              viewTransition
+                            >
+                              Log service
+                            </Link>
+                            {row.reminder ? (
+                              <>
+                                <Link
+                                  className="fillup-menu__item"
+                                  role="menuitem"
+                                  to={`/vehicles/${vehicle.id}/reminders/${row.reminder.id}/edit`}
+                                  onClick={() => setMenuId(null)}
+                                  viewTransition
+                                >
+                                  Edit
+                                </Link>
+                                <button
+                                  type="button"
+                                  className="fillup-menu__item"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setMenuId(null)
+                                    setPendingDelete(row.reminder)
+                                  }}
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            ) : (
+                              <Link
+                                className="fillup-menu__item"
+                                role="menuitem"
+                                to={`/vehicles/${vehicle.id}/reminders/new?service_type=${encodeURIComponent(row.serviceType)}`}
+                                onClick={() => setMenuId(null)}
+                                viewTransition
+                              >
+                                Add reminder
+                              </Link>
+                            )}
+                          </div>
+                        </>
+                      ) : null}
+                      </span>
+                    </span>
+                  ) : null}
+                  {variant === 'compact' ? (
+                    <Link
+                      className="schedule-item__overlay"
+                      to={`/vehicles/${vehicle.id}?log=maintenance&service=${encodeURIComponent(row.serviceType)}`}
+                      aria-label={`View ${label} maintenance`}
+                      viewTransition
+                    />
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ) : null}
+
+      {variant === 'full' && collapsible.length > 0 ? (
+        <button
+          type="button"
+          className="schedule-show-all"
+          onClick={() => setShowAll((current) => !current)}
+        >
+          {expanded && !highlightService
+            ? 'Show fewer services'
+            : `Show all services (${collapsible.length} more)`}
+        </button>
+      ) : null}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete this reminder?"
+        message="The service stays in the history; only the reminder is removed."
+        confirmLabel="Delete"
+        busy={deleteMutation.isPending}
+        destructive
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
+    </section>
+  )
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
 import type { FillUp } from '../api/fill-ups'
@@ -155,6 +155,8 @@ function Field({ id, label, required, error, hint, full, children }: FieldProps)
 export function MaintenanceFormPage({ mode }: { mode: Mode }) {
   const isEdit = mode === 'edit'
   const { vehicleId, recordId } = useParams()
+  const [searchParams] = useSearchParams()
+  const requestedType = searchParams.get('service_type')
   const navigate = useNavigate()
   const { units } = useUnits()
   const { symbol } = useCurrency()
@@ -219,13 +221,28 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
         reminderKm: '',
       })
     } else if (!isEdit) {
+      const preset = requestedType ? isPresetServiceType(requestedType) : false
       setValues({
         ...EMPTY,
+        typeMode: requestedType
+          ? preset
+            ? requestedType
+            : 'custom'
+          : EMPTY.typeMode,
+        customType: requestedType && !preset ? requestedType : '',
         date: todayISO(),
         odometer: odometerToInput(suggestedOdometerKm, units),
       })
     }
-  }, [loading, loadError, isEdit, editing, units, suggestedOdometerKm])
+  }, [
+    loading,
+    loadError,
+    isEdit,
+    editing,
+    units,
+    suggestedOdometerKm,
+    requestedType,
+  ])
   // oxlint-enable react/set-state-in-effect
 
   const change =
