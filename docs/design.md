@@ -79,7 +79,7 @@ Labels used below:
 | Screen | Purpose |
 | --- | --- |
 | Home | Current-vehicle summary, quick actions, recent activity, connection state |
-| Vehicles | Vehicle list, detail, add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
+| Vehicles | Vehicle list, detail (fill-up log, maintenance, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Settings | Account-wide units, currency, theme, data export, install help, sign out |
@@ -87,6 +87,10 @@ Labels used below:
 
 Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
+
+Maintenance lives on the vehicle screen: a service log with an add/edit form,
+and (from stage 2) derived due/overdue reminders. It is not a top-level tab.
+See [spec 0009](specs/0009-car-maintenance.md).
 
 Mobile screens are single-column. Desktop uses the same screens with a wider
 content area and denser tables/lists.

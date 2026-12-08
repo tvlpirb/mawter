@@ -48,3 +48,4 @@ record over a long discussion.
 | [0010](0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
 | [0011](0011-local-first-offline-sync.md) | Accepted | Local-first offline sync |
 | [0012](0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
+| [0013](0013-derived-maintenance-reminders.md) | Accepted | Maintenance reminders are derived |

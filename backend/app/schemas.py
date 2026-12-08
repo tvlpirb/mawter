@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from datetime import date as date_type
 from enum import StrEnum
 from uuid import UUID
 
@@ -225,3 +226,92 @@ class CurrentUser(BaseModel):
     id: UUID
     email: str
     display_name: str | None
+
+
+class MaintenanceRecordBase(BaseModel):
+    """Fields shared by maintenance record requests and responses."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    service_type: str = Field(min_length=1, max_length=80)
+    performed_at: date_type
+    odometer_km: float = Field(ge=0)
+    cost: float | None = Field(default=None, ge=0)
+    vendor: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("performed_at")
+    @classmethod
+    def _performed_at_not_in_future(cls, value: date_type) -> date_type:
+        if value > datetime.now(UTC).date():
+            raise ValueError("performed_at cannot be in the future")
+        return value
+
+    @field_validator("vendor", "notes")
+    @classmethod
+    def _blank_strings_to_none(cls, value: str | None) -> str | None:
+        return value or None
+
+
+class MaintenanceRecordCreate(MaintenanceRecordBase):
+    """Request body for creating a maintenance record."""
+
+    id: UUID | None = Field(default=None)
+
+
+class MaintenanceRecordUpdate(BaseModel):
+    """Request body for a partial maintenance update."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    service_type: str | None = Field(default=None, min_length=1, max_length=80)
+    performed_at: date_type | None = None
+    odometer_km: float | None = Field(default=None, ge=0)
+    cost: float | None = Field(default=None, ge=0)
+    vendor: str | None = Field(default=None, max_length=80)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("performed_at")
+    @classmethod
+    def _performed_at_not_in_future(cls, value: date_type | None) -> date_type | None:
+        if value is None:
+            return None
+        if value > datetime.now(UTC).date():
+            raise ValueError("performed_at cannot be in the future")
+        return value
+
+    @field_validator("vendor", "notes")
+    @classmethod
+    def _blank_strings_to_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    @model_validator(mode="after")
+    def _required_fields_cannot_be_null(self) -> MaintenanceRecordUpdate:
+        for field in ("service_type", "performed_at", "odometer_km"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class MaintenanceRecordRead(MaintenanceRecordBase):
+    """Maintenance record representation returned by the API."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True, str_strip_whitespace=True)
+
+    id: UUID
+    vehicle_id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("created_at", "updated_at")
+    def _serialize_utc(self, value: datetime) -> str:
+        """Serialize timestamps as RFC 3339 UTC strings, even from SQLite."""
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class MaintenanceRecordList(BaseModel):
+    """Envelope for a maintenance list response."""
+
+    items: list[MaintenanceRecordRead]

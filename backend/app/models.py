@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -155,4 +156,39 @@ class VehicleMember(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class MaintenanceRecord(Base):
+    """A service performed on a vehicle.
+
+    Permanent vehicle deletion cascades here via the foreign key (ADR 0004).
+    """
+
+    __tablename__ = "maintenance_records"
+    __table_args__ = (
+        CheckConstraint("odometer_km >= 0", name="ck_maintenance_odometer_non_negative"),
+        CheckConstraint("cost IS NULL OR cost >= 0", name="ck_maintenance_cost_non_negative"),
+        Index(
+            "ix_maintenance_vehicle_performed",
+            "vehicle_id",
+            "performed_at",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False
+    )
+    service_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    performed_at: Mapped[date] = mapped_column(Date, nullable=False)
+    odometer_km: Mapped[float] = mapped_column(Float, nullable=False)
+    cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    vendor: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )

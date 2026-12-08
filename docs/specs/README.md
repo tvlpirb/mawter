@@ -45,3 +45,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0006](0006-vehicle-statistics.md) | Draft | Vehicle statistics |
 | [0007](0007-activity-and-fleet-insights.md) | Draft | Activity feed and fleet insights |
 | [0008](0008-authentication.md) | Draft | Authentication and multi-user accounts |
+| [0009](0009-car-maintenance.md) | Draft | Car maintenance |

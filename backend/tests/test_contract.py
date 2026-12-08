@@ -175,3 +175,55 @@ def test_fill_up_payloads_match_contract(client: TestClient) -> None:
 
     deleted = client.delete(f"/api/v1/vehicles/{vehicle['id']}/fill-ups/{fill_up['id']}")
     assert deleted.status_code == 204
+
+
+def test_maintenance_payloads_match_contract(client: TestClient) -> None:
+    contract = _load_contract()
+
+    vehicle = client.post(
+        "/api/v1/vehicles",
+        json={"name": "Contract car", "make": "Honda", "model": "Civic", "year": 2021},
+    ).json()
+
+    created = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance",
+        json={
+            "service_type": "oil_change",
+            "performed_at": "2026-12-01",
+            "odometer_km": 1000,
+            "cost": 120,
+            "vendor": "Garage",
+            "notes": "Synthetic",
+        },
+    )
+    assert created.status_code == 201
+    record = created.json()
+    jsonschema.validate(
+        record,
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}/maintenance", "post", "201"),
+    )
+
+    listed = client.get(f"/api/v1/vehicles/{vehicle['id']}/maintenance")
+    assert listed.status_code == 200
+    jsonschema.validate(
+        listed.json(),
+        _schema_for(contract, "/api/v1/vehicles/{vehicle_id}/maintenance", "get", "200"),
+    )
+
+    patched = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"cost": 99},
+    )
+    assert patched.status_code == 200
+    jsonschema.validate(
+        patched.json(),
+        _schema_for(
+            contract,
+            "/api/v1/vehicles/{vehicle_id}/maintenance/{record_id}",
+            "patch",
+            "200",
+        ),
+    )
+
+    deleted = client.delete(f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}")
+    assert deleted.status_code == 204

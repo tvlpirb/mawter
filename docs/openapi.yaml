@@ -16,6 +16,7 @@ tags:
   - name: account
   - name: vehicles
   - name: fill-ups
+  - name: maintenance
 paths:
   /health:
     get:
@@ -292,6 +293,87 @@ paths:
           description: Fill-up deleted.
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/vehicles/{vehicle_id}/maintenance:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      operationId: listMaintenance
+      summary: List a vehicle's maintenance records
+      description: |
+        Returns records newest first by performed date, then odometer. Requires
+        access to the vehicle.
+      tags:
+        - maintenance
+      responses:
+        "200":
+          description: The vehicle's maintenance records.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRecordList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createMaintenance
+      summary: Create a maintenance record
+      description: |
+        Supplying a client id makes the create idempotent for offline replays.
+        Requires owner or editor access.
+      tags:
+        - maintenance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRecordCreate"
+      responses:
+        "201":
+          description: Maintenance record created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/maintenance/{record_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+      - $ref: "#/components/parameters/MaintenanceRecordId"
+    patch:
+      operationId: updateMaintenance
+      summary: Update a maintenance record
+      tags:
+        - maintenance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceRecordUpdate"
+      responses:
+        "200":
+          description: Updated maintenance record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceRecord"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: deleteMaintenance
+      summary: Delete a maintenance record
+      tags:
+        - maintenance
+      responses:
+        "204":
+          description: Maintenance record deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
@@ -316,6 +398,14 @@ components:
       in: path
       required: true
       description: Fill-up UUID.
+      schema:
+        type: string
+        format: uuid
+    MaintenanceRecordId:
+      name: record_id
+      in: path
+      required: true
+      description: Maintenance record UUID.
       schema:
         type: string
         format: uuid
@@ -675,3 +765,115 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ValidationErrorItem"
+
+    MaintenanceRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - vehicle_id
+        - service_type
+        - performed_at
+        - odometer_km
+        - cost
+        - vendor
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        service_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        performed_at:
+          type: string
+          format: date
+        odometer_km:
+          type: number
+          minimum: 0
+        cost:
+          type: [number, "null"]
+          minimum: 0
+        vendor:
+          type: [string, "null"]
+          maxLength: 80
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MaintenanceRecordCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - service_type
+        - performed_at
+        - odometer_km
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Optional client-supplied UUID; create is idempotent when provided.
+        service_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        performed_at:
+          type: string
+          format: date
+          description: Not later than today.
+        odometer_km:
+          type: number
+          minimum: 0
+        cost:
+          type: [number, "null"]
+          minimum: 0
+        vendor:
+          type: [string, "null"]
+          maxLength: 80
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+    MaintenanceRecordUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        service_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        performed_at:
+          type: string
+          format: date
+        odometer_km:
+          type: number
+          minimum: 0
+        cost:
+          type: [number, "null"]
+          minimum: 0
+        vendor:
+          type: [string, "null"]
+          maxLength: 80
+        notes:
+          type: [string, "null"]
+          maxLength: 2000
+    MaintenanceRecordList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceRecord"
