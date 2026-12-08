@@ -1,51 +1,99 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { checkHealth, type HealthStatus } from '../health'
+import { runSync } from '../offline/sync'
+import { queryClient } from '../query-client'
 
-type ConnectivityState = 'checking' | HealthStatus
+type ConnectivityState = 'checking' | 'syncing' | 'synced' | HealthStatus
 
 const LABELS: Record<ConnectivityState, string> = {
   checking: 'Checking backend…',
+  syncing: 'Syncing…',
+  synced: 'Synced',
   connected: 'Connected',
   disconnected: 'Disconnected',
 }
 
-/** Reports whether the API is reachable. */
+/**
+ * Reports API reachability and doubles as a manual sync control: tapping it
+ * replays queued writes, refreshes cached data, and re-checks health.
+ */
 export function ConnectivityBadge() {
   const [state, setState] = useState<ConnectivityState>('checking')
+  const activeRef = useRef(true)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const syncingRef = useRef(false)
 
   useEffect(() => {
-    let active = true
-
+    activeRef.current = true
     const run = async () => {
       try {
         const result = await checkHealth()
-        if (active) {
+        if (activeRef.current) {
           setState(result)
         }
       } catch {
-        if (active) {
+        if (activeRef.current) {
           setState('disconnected')
         }
       }
     }
-
     void run()
-
     return () => {
-      active = false
+      activeRef.current = false
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+      }
     }
   }, [])
 
+  const sync = async () => {
+    if (syncingRef.current) {
+      return
+    }
+    syncingRef.current = true
+    setState('syncing')
+    try {
+      await runSync()
+      await queryClient.invalidateQueries()
+      const result = await checkHealth()
+      if (!activeRef.current) {
+        return
+      }
+      if (result === 'connected') {
+        setState('synced')
+        timerRef.current = setTimeout(() => {
+          if (activeRef.current) {
+            setState('connected')
+          }
+        }, 1500)
+      } else {
+        setState('disconnected')
+      }
+    } catch {
+      if (activeRef.current) {
+        setState('disconnected')
+      }
+    } finally {
+      syncingRef.current = false
+    }
+  }
+
   return (
-    <p
+    <button
+      type="button"
       className={`connectivity connectivity--${state}`}
       data-testid="connectivity"
-      role="status"
-      aria-live="polite"
+      aria-label="Sync now"
+      title="Sync now"
+      onClick={() => void sync()}
     >
-      <span className="dot" aria-hidden="true" />
-      {LABELS[state]}
-    </p>
+      {state === 'syncing' ? (
+        <span className="spinner" aria-hidden="true" />
+      ) : (
+        <span className="dot" aria-hidden="true" />
+      )}
+      <span aria-live="polite">{LABELS[state]}</span>
+    </button>
   )
 }

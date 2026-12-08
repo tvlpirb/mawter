@@ -20,7 +20,8 @@ fetched once, cached, and invalidated only when a mutation changes it.
 - Use TanStack Query (`@tanstack/react-query`) as the server-state cache.
 - Each resource has a query key (`vehicles/list/{status}`,
   `vehicles/detail/{id}`, `fill-ups/list/{vehicleId}`); reads go through
-  `useQuery` and are cached with `staleTime: Infinity`.
+  `useQuery`. Data is cached for offline use but treated as stale after 30
+  seconds, so regaining focus or connectivity refreshes it in the background.
 - Mutations (`useMutation`) invalidate the lists they affect and, where a
   mutation returns the updated entity, write it straight into the cache
   (`setQueryData`) so screens update without waiting on a refetch.
@@ -28,11 +29,16 @@ fetched once, cached, and invalidated only when a mutation changes it.
 
 ## Consequences
 
-- Returning to a tab reads from cache: no spinner, no network round-trip.
+- Returning to a tab reads from cache: no spinner. Refreshes happen in the
+  background on focus or reconnect, not on every tab switch, and never blank
+  the screen.
 - Data changes are reflected exactly where the mutation touches; there is no
-  global refetch-on-focus or polling.
-- Cross-tab freshness relies on the same session's mutations; a second browser
-  tab will not see changes until reload (acceptable for a single-user app).
+  polling.
+- Changes made in another tab or device appear when this app regains focus or
+  reconnects. A failed refresh keeps the cached data, so offline use continues
+  to work.
+- Deletes that return 404 are treated as already applied, so stale rows are
+  cleared instead of failing forever.
 - Manual `loading/error/retry` state in pages is replaced by query state.
 
 ## Alternatives considered

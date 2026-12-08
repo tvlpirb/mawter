@@ -3170,3 +3170,48 @@ html[data-nav='tab'] ::view-transition-new(content) {
     grid-column: 1 / -1;
   }
 }
+
+/* Connectivity badge doubles as a sync control */
+.connectivity {
+  border-color: var(--border);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.connectivity:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.connectivity:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.connectivity--synced {
+  color: var(--success);
+}
+
+.connectivity .spinner {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: connectivity-spin 700ms linear infinite;
+}
+
+@keyframes connectivity-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connectivity .spinner {
+    animation: none;
+  }
+}

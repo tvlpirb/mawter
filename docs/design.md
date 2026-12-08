@@ -198,7 +198,9 @@ region.
 - The app is installable and opens in a standalone window.
 - The app shell is precached; API requests stay network-only.
 - The connectivity indicator reports **Disconnected** when the API is
-  unreachable.
+  unreachable. It is also a button: tapping it replays queued writes,
+  refreshes cached data, and re-checks health, showing *Syncing…* then
+  *Synced*.
 - Data is local-first: the query cache persists to IndexedDB and offline writes
   queue and replay when back online. See
   [ADR 0011](decisions/0011-local-first-offline-sync.md).

@@ -79,8 +79,20 @@ async function replay(op: OfflineOp): Promise<void> {
   }
 }
 
+let inFlight: Promise<number> | null = null
+
 /** Replay queued writes in order; stops at the first failure. */
-export async function runSync(): Promise<number> {
+export function runSync(): Promise<number> {
+  if (inFlight) {
+    return inFlight
+  }
+  inFlight = doSync().finally(() => {
+    inFlight = null
+  })
+  return inFlight
+}
+
+async function doSync(): Promise<number> {
   const ops = await listOps()
   let synced = 0
   for (const op of ops) {

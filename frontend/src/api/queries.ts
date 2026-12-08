@@ -40,6 +40,7 @@ import {
   type FillUpInput,
   type FillUpUpdate,
 } from './fill-ups'
+import { ApiError } from './client'
 import { isOnline } from '../offline/connectivity'
 import { newId } from '../offline/id'
 import { enqueueOp } from '../offline/queue'
@@ -134,6 +135,17 @@ function invalidateFillUps(queryClient: ReturnType<typeof useQueryClient>) {
 
 function nowISO(): string {
   return new Date().toISOString()
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
+function goneMessage(what: string): ApiError {
+  return new ApiError(
+    404,
+    `This ${what} no longer exists. It may have been deleted on another device.`,
+  )
 }
 
 export function useCreateVehicle() {
@@ -241,7 +253,13 @@ export function useDeleteVehicle(vehicleId: string) {
   return useMutation({
     mutationFn: async () => {
       if (isOnline()) {
-        await deleteVehicle(vehicleId)
+        try {
+          await deleteVehicle(vehicleId)
+        } catch (error) {
+          if (!isNotFound(error)) {
+            throw error
+          }
+        }
         await invalidateVehicleLists(queryClient)
         await invalidateFillUps(queryClient)
         return
@@ -296,9 +314,17 @@ export function useUpdateFillUp(vehicleId: string, fillUpId: string) {
   return useMutation({
     mutationFn: async (input: FillUpUpdate) => {
       if (isOnline()) {
-        const updated = await updateFillUp(vehicleId, fillUpId, input)
-        await invalidateFillUps(queryClient)
-        return updated
+        try {
+          const updated = await updateFillUp(vehicleId, fillUpId, input)
+          await invalidateFillUps(queryClient)
+          return updated
+        } catch (error) {
+          if (isNotFound(error)) {
+            await invalidateFillUps(queryClient)
+            throw goneMessage('fill-up')
+          }
+          throw error
+        }
       }
       queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) =>
         prev.map((entry) =>
@@ -316,7 +342,13 @@ export function useDeleteFillUp(vehicleId: string) {
   return useMutation({
     mutationFn: async (fillUpId: string) => {
       if (isOnline()) {
-        await deleteFillUp(vehicleId, fillUpId)
+        try {
+          await deleteFillUp(vehicleId, fillUpId)
+        } catch (error) {
+          if (!isNotFound(error)) {
+            throw error
+          }
+        }
         await invalidateFillUps(queryClient)
         return
       }
@@ -391,9 +423,17 @@ export function useUpdateMaintenance(vehicleId: string) {
       input: MaintenanceUpdate
     }) => {
       if (isOnline()) {
-        const updated = await updateMaintenance(vehicleId, recordId, input)
-        await invalidateMaintenance(queryClient)
-        return updated
+        try {
+          const updated = await updateMaintenance(vehicleId, recordId, input)
+          await invalidateMaintenance(queryClient)
+          return updated
+        } catch (error) {
+          if (isNotFound(error)) {
+            await invalidateMaintenance(queryClient)
+            throw goneMessage('maintenance record')
+          }
+          throw error
+        }
       }
       queryClient.setQueryData<MaintenanceRecord[]>(
         queryKeys.maintenance.list(vehicleId),
@@ -432,7 +472,13 @@ export function useDeleteMaintenance(vehicleId: string) {
   return useMutation({
     mutationFn: async (recordId: string) => {
       if (isOnline()) {
-        await deleteMaintenance(vehicleId, recordId)
+        try {
+          await deleteMaintenance(vehicleId, recordId)
+        } catch (error) {
+          if (!isNotFound(error)) {
+            throw error
+          }
+        }
         await invalidateMaintenance(queryClient)
         return
       }
@@ -543,7 +589,13 @@ export function useDeleteReminder(vehicleId: string) {
   return useMutation({
     mutationFn: async (reminderId: string) => {
       if (isOnline()) {
-        await deleteReminder(vehicleId, reminderId)
+        try {
+          await deleteReminder(vehicleId, reminderId)
+        } catch (error) {
+          if (!isNotFound(error)) {
+            throw error
+          }
+        }
         await invalidateReminders(queryClient)
         return
       }

@@ -171,3 +171,33 @@ describe('FillUpList', () => {
     })
   })
 })
+
+
+describe('FillUpList stale records', () => {
+  it('removes a row that was already deleted elsewhere', async () => {
+    let deleted = false
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        deleted = true
+        return Promise.resolve(new Response(null, { status: 404 }))
+      }
+      return Promise.resolve(
+        jsonResponse({ items: deleted ? [] : [fillUp()] }),
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderList()
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Actions for 2026-12-01T10:00:00',
+      }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    )
+
+    expect(await screen.findByText('No fill-ups yet')).toBeInTheDocument()
+  })
+})

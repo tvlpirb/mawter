@@ -12,9 +12,12 @@ import { getCurrentUserId } from './auth/session'
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: Infinity,
+      // Keep data for offline use, but refresh in the background when the app
+      // regains focus or reconnects so another device's changes appear.
+      staleTime: 30_000,
       gcTime: 24 * 60 * 60 * 1000,
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
       retry: 1,
     },
   },
