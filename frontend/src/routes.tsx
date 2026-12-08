@@ -9,6 +9,7 @@ import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StatsPage } from './pages/StatsPage'
+import { TemplatesPage } from './pages/TemplatesPage'
 import { VehicleDetailPage } from './pages/VehicleDetailPage'
 import { VehicleFormPage } from './pages/VehicleFormPage'
 
@@ -47,6 +48,7 @@ export const appRoutes = (
         path=":vehicleId/reminders/:reminderId/edit"
         element={<ReminderFormPage mode="edit" />}
       />
+      <Route path=":vehicleId/templates" element={<TemplatesPage />} />
     </Route>
     <Route path="activity" element={<ActivityPage />} />
     <Route path="settings" element={<SettingsPage />} />

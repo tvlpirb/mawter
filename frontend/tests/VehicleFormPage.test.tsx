@@ -41,6 +41,10 @@ function renderCreate() {
           <Route path="/vehicles/new" element={<VehicleFormPage mode="create" />} />
           <Route path="/vehicles" element={<div>Vehicle list</div>} />
           <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+          <Route
+            path="/vehicles/:vehicleId/templates"
+            element={<div>Templates screen</div>}
+          />
         </Routes>
       </MemoryRouter>
     </TestQueryProvider>,
@@ -86,7 +90,7 @@ describe('VehicleFormPage', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('creates a vehicle and navigates to its detail page', async () => {
+  it('creates a vehicle and continues to its templates screen', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(jsonResponse({ ...vehicle, id: 'new-id' }, 201))
@@ -107,7 +111,7 @@ describe('VehicleFormPage', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
 
-    expect(await screen.findByText('Vehicle list')).toBeInTheDocument()
+    expect(await screen.findByText('Templates screen')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining('/api/v1/vehicles'),
       expect.objectContaining({ method: 'POST' }),
@@ -177,105 +181,5 @@ describe('VehicleFormPage', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles/abc'))
     await router.navigate(-1)
     expect(router.state.location.pathname).not.toBe('/vehicles/abc/edit')
-  })
-})
-
-
-describe('VehicleFormPage starter maintenance', () => {
-  function stubTemplates() {
-    const reminderBodies: Array<Record<string, unknown>> = []
-    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input)
-      if (url.includes('/maintenance-reminders')) {
-        const body = JSON.parse(String(init?.body)) as Record<string, unknown>
-        reminderBodies.push(body)
-        return Promise.resolve(
-          jsonResponse(
-            {
-              id: 'r1',
-              vehicle_id: 'v1',
-              service_type: body.service_type,
-              interval_days: body.interval_days,
-              interval_km: body.interval_km,
-              due_on: null,
-              baseline_at: '2026-01-01',
-              baseline_odometer_km: null,
-              created_at: '2026-01-01T00:00:00Z',
-              updated_at: '2026-01-01T00:00:00Z',
-            },
-            201,
-          ),
-        )
-      }
-      if (init?.method === 'POST') {
-        const body = JSON.parse(String(init.body)) as Record<string, unknown>
-        return Promise.resolve(
-          jsonResponse({ ...vehicle, id: body.id, name: body.name }, 201),
-        )
-      }
-      return Promise.resolve(jsonResponse(vehicle))
-    })
-    vi.stubGlobal('fetch', fetchMock)
-    return reminderBodies
-  }
-
-  function fillRequired() {
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Car' } })
-    fireEvent.change(screen.getByLabelText(/^Make/), { target: { value: 'Honda' } })
-    fireEvent.change(screen.getByLabelText(/^Model/), { target: { value: 'Civic' } })
-    fireEvent.change(screen.getByLabelText(/^Year/), { target: { value: '2020' } })
-  }
-
-  it('creates the default starter reminders with the vehicle', async () => {
-    const bodies = stubTemplates()
-    renderCreate()
-    fillRequired()
-    fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
-
-    await waitFor(() => expect(bodies).toHaveLength(3))
-    expect(bodies).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          service_type: 'oil_change',
-          interval_days: 365,
-          interval_km: 10000,
-        }),
-        expect.objectContaining({
-          service_type: 'tires',
-          interval_days: 183,
-          interval_km: 10000,
-        }),
-        expect.objectContaining({
-          service_type: 'inspection',
-          interval_days: 365,
-          interval_km: null,
-        }),
-      ]),
-    )
-  })
-
-  it('lets you tweak or disable templates before saving', async () => {
-    const bodies = stubTemplates()
-    renderCreate()
-    fillRequired()
-
-    fireEvent.change(screen.getByLabelText('Oil change months'), {
-      target: { value: '24' },
-    })
-    fireEvent.click(screen.getByLabelText('Inspection'))
-    fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
-
-    await waitFor(() => expect(bodies).toHaveLength(2))
-    expect(bodies).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          service_type: 'oil_change',
-          interval_days: 730,
-        }),
-      ]),
-    )
-    expect(
-      bodies.some((body) => body.service_type === 'inspection'),
-    ).toBe(false)
   })
 })

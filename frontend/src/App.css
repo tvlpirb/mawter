@@ -2891,3 +2891,59 @@ html[data-nav='tab'] ::view-transition-new(content) {
   top: auto;
   bottom: calc(100% + 0.25rem);
 }
+
+
+.schedule__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.starter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.starter-group__title {
+  margin: 0.7rem 0 0.1rem;
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.starter-row--custom {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+.starter-row__name {
+  min-width: 0;
+}
+
+.starter-row__remove {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.starter-add {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 520px) {
+  .starter-row--custom {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .starter-row--custom .starter-row__name {
+    grid-column: 1 / -1;
+  }
+}

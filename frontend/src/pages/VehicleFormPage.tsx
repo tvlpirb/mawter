@@ -2,19 +2,13 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { useNavigate, useParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
-import {
-  useCreateReminder,
-  useCreateVehicle,
-  useUpdateVehicle,
-  useVehicle,
-} from '../api/queries'
+import { useCreateVehicle, useUpdateVehicle, useVehicle } from '../api/queries'
 import {
   type Vehicle,
   type VehicleInput,
   type VehicleUpdate,
 } from '../api/vehicles'
 import { ErrorState, LoadingState } from '../components/PageState'
-import { newId } from '../offline/id'
 import { BackLink } from '../components/BackLink'
 import {
   convertDisplayToKilometers,
@@ -25,24 +19,6 @@ import {
 import { useUnits } from '../units-context'
 
 type Mode = 'create' | 'edit'
-
-type StarterTemplate = {
-  key: string
-  label: string
-  enabled: boolean
-  months: string
-  km: string
-}
-
-const STARTER_TEMPLATES: StarterTemplate[] = [
-  { key: 'oil_change', label: 'Oil change', enabled: true, months: '12', km: '10000' },
-  { key: 'tires', label: 'Tire rotation', enabled: true, months: '6', km: '10000' },
-  { key: 'inspection', label: 'Inspection', enabled: true, months: '12', km: '' },
-]
-
-function monthsToDays(months: number): number {
-  return Math.round((months * 365) / 12)
-}
 
 type FormValues = {
   name: string
@@ -119,10 +95,7 @@ function toPayload(values: FormValues, units: UnitSystem): VehicleInput {
   }
 }
 
-function validate(
-  values: FormValues,
-  starter: StarterTemplate[] = [],
-): Record<string, string> {
+function validate(values: FormValues): Record<string, string> {
   const errors: Record<string, string> = {}
   const required: Array<[keyof FormValues, string]> = [
     ['name', 'Name'],
@@ -165,30 +138,6 @@ function validate(
 
   if (values.notes.trim().length > 2000) {
     errors.notes = 'Notes must be 2000 characters or fewer.'
-  }
-
-  for (const template of starter) {
-    if (!template.enabled) {
-      continue
-    }
-    if (!template.months.trim() && !template.km.trim()) {
-      errors.starter = `Set an interval for ${template.label} or turn it off.`
-      break
-    }
-    if (
-      template.months.trim() &&
-      (!Number.isInteger(Number(template.months)) || Number(template.months) <= 0)
-    ) {
-      errors.starter = `${template.label} months must be a whole number greater than 0.`
-      break
-    }
-    if (
-      template.km.trim() &&
-      (!Number.isFinite(Number(template.km)) || Number(template.km) <= 0)
-    ) {
-      errors.starter = `${template.label} kilometres must be greater than 0.`
-      break
-    }
   }
 
   return errors
@@ -258,11 +207,6 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [starter, setStarter] = useState<StarterTemplate[]>(() =>
-    STARTER_TEMPLATES.map((template) => ({ ...template })),
-  )
-  const [newVehicleId] = useState(() => newId())
-  const createReminder = useCreateReminder(newVehicleId)
 
   const loading = isEdit && vehicleQuery.isPending
   const loadError =
@@ -300,7 +244,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const errors = validate(values, isEdit ? [] : starter)
+    const errors = validate(values)
     setFieldErrors(errors)
     setFormError('')
     if (Object.keys(errors).length > 0) {
@@ -321,44 +265,11 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         }
         navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
       } else {
-        await createMutation.mutateAsync({ ...payload, id: newVehicleId })
-
-        let skipped = 0
-        for (const template of starter) {
-          if (!template.enabled) {
-            continue
-          }
-          const days = template.months.trim()
-            ? monthsToDays(Number(template.months))
-            : null
-          const km = template.km.trim()
-            ? Math.round(
-                convertDisplayToKilometers(Number(template.km), units) * 10,
-              ) / 10
-            : null
-          if (days === null && km === null) {
-            continue
-          }
-          try {
-            await createReminder.mutateAsync({
-              service_type: template.key,
-              interval_days: days,
-              interval_km: km,
-            })
-          } catch {
-            skipped += 1
-          }
-        }
-
-        navigate('/vehicles', {
+        const created = await createMutation.mutateAsync(payload)
+        navigate(`/vehicles/${created.id}/templates`, {
           replace: true,
           viewTransition: true,
-          state: {
-            notice:
-              skipped > 0
-                ? `Vehicle added. ${skipped} starter reminder(s) could not be saved.`
-                : 'Vehicle added.',
-          },
+          state: { notice: 'Vehicle added. Choose starter maintenance.' },
         })
       }
     } catch (error) {
@@ -557,81 +468,6 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
             />
           </Field>
         </div>
-
-        {!isEdit ? (
-          <fieldset className="fieldset starter">
-            <legend>Starter maintenance</legend>
-            <p className="muted">
-              Add reminders so the schedule starts populated. Edit the
-              intervals or turn any off before saving.
-            </p>
-            {fieldErrors.starter ? (
-              <p className="field__error" role="alert">
-                {fieldErrors.starter}
-              </p>
-            ) : null}
-            {starter.map((template, index) => (
-              <div className="starter-row" key={template.key}>
-                <label className="starter-row__toggle">
-                  <input
-                    type="checkbox"
-                    checked={template.enabled}
-                    onChange={(event) =>
-                      setStarter((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, enabled: event.target.checked }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  {template.label}
-                </label>
-                <label className="starter-row__field">
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    aria-label={`${template.label} months`}
-                    value={template.months}
-                    disabled={!template.enabled}
-                    onChange={(event) =>
-                      setStarter((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, months: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  months
-                </label>
-                <label className="starter-row__field">
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    aria-label={`${template.label} ${odometerUnitLabel(units)}`}
-                    value={template.km}
-                    disabled={!template.enabled}
-                    onChange={(event) =>
-                      setStarter((current) =>
-                        current.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? { ...item, km: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                  {odometerUnitLabel(units)}
-                </label>
-              </div>
-            ))}
-          </fieldset>
-        ) : null}
 
         <div className="form-actions">
           <BackLink className="button button--ghost" to={backTo}>

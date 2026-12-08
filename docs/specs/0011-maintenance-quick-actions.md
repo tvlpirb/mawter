@@ -16,8 +16,9 @@ it should be.
 
 - Mark a reminder done in one tap, logging today's service at the current
   odometer.
-- Offer a starter set of reminders when adding a vehicle, editable before
-  saving.
+- Offer starter reminders on a dedicated screen, reachable after adding a
+  vehicle and from any existing vehicle, with a comprehensive grouped list,
+  editable intervals, and custom services.
 
 ## Non-goals
 
@@ -33,12 +34,15 @@ it should be.
 - [x] When no odometer is known, Done opens the prefilled maintenance form
       instead of failing.
 - [x] The action shows a brief confirmation and respects offline queueing.
-- [x] Adding a vehicle offers starter reminders (oil change, tire rotation,
-      inspection) with editable month/km intervals and per-item toggles.
-- [x] Templates are applied only after the vehicle is created; a failed
-      reminder does not block the vehicle.
-- [x] Starter changes submit only enabled rows, with intervals converted from
-      the user's units and months.
+- [x] Adding a vehicle continues to a Maintenance templates screen with a
+      comprehensive, grouped service list, each with editable month/km
+      intervals and a toggle.
+- [x] Custom services can be added with a name and intervals.
+- [x] The templates screen is reachable from the Maintenance tab of any
+      existing vehicle.
+- [x] Services that already have a reminder are marked Added and skipped.
+- [x] A failed reminder does not block the others; intervals are converted
+      from the user's units and months.
 
 ## API contract delta
 
@@ -59,4 +63,5 @@ None.
 ## Decisions
 
 - Done is direct (no confirmation dialog); mistakes are corrected in history.
-- Starter templates live in the add-vehicle form, editable before saving.
+- Templates live on their own screen, opened after adding a vehicle and from
+  the vehicle's schedule, and apply to any vehicle.

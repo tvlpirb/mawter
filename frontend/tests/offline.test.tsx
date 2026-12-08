@@ -50,6 +50,10 @@ function renderCreate() {
           <Route path="/vehicles/new" element={<VehicleFormPage mode="create" />} />
           <Route path="/vehicles" element={<div>Vehicle list</div>} />
           <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+          <Route
+            path="/vehicles/:vehicleId/templates"
+            element={<div>Templates screen</div>}
+          />
         </Routes>
       </MemoryRouter>
     </TestQueryProvider>,
@@ -141,12 +145,10 @@ describe('offline mutations', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save vehicle' }))
 
-    expect(await screen.findByText('Vehicle list')).toBeInTheDocument()
+    expect(await screen.findByText('Templates screen')).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
-    const ops = await listOps()
-    expect(await pendingCount()).toBe(4)
-    expect(ops[0]?.kind).toBe('create-vehicle')
-    expect(ops.filter((op) => op.kind === 'create-reminder')).toHaveLength(3)
+    expect(await pendingCount()).toBe(1)
+    expect((await listOps())[0]?.kind).toBe('create-vehicle')
   })
 
   it('hydrates the fill-up form from the cache when offline', async () => {

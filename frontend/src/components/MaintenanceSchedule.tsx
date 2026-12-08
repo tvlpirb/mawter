@@ -205,13 +205,22 @@ export function MaintenanceSchedule({
             View all
           </Link>
         ) : !vehicle.archived_at ? (
-          <Link
-            className="button button--ghost"
-            to={`/vehicles/${vehicle.id}/reminders/new`}
-            viewTransition
-          >
-            Add reminder
-          </Link>
+          <span className="schedule__actions">
+            <Link
+              className="button button--ghost"
+              to={`/vehicles/${vehicle.id}/templates`}
+              viewTransition
+            >
+              Templates
+            </Link>
+            <Link
+              className="button button--ghost"
+              to={`/vehicles/${vehicle.id}/reminders/new`}
+              viewTransition
+            >
+              Add reminder
+            </Link>
+          </span>
         ) : null}
       </div>
 
@@ -230,7 +239,11 @@ export function MaintenanceSchedule({
       {rows.length === 0 && variant === 'full' ? (
         <p className="muted">
           No maintenance yet. Log a service or add a reminder to build the
-          schedule.
+          schedule, or{' '}
+          <Link to={`/vehicles/${vehicle.id}/templates`} viewTransition>
+            start from a template
+          </Link>
+          .
         </p>
       ) : null}
 
