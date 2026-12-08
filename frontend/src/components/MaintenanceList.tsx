@@ -7,6 +7,7 @@ import type { MaintenanceRecord } from '../api/maintenance'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorState, LoadingState } from './PageState'
+import { ServiceIcon } from './ServiceIcon'
 import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateOnly } from '../dates'
@@ -106,7 +107,7 @@ export function MaintenanceList({ vehicle }: Props) {
             {!selecting && ready && records.length > 0 ? (
               <button
                 type="button"
-                className="button button--ghost"
+                className="button button--ghost button--sm"
                 onClick={startSelecting}
               >
                 Select
@@ -114,7 +115,7 @@ export function MaintenanceList({ vehicle }: Props) {
             ) : null}
             {!selecting ? (
               <Link
-                className="button button--primary"
+                className="button button--primary button--sm"
                 to={`/vehicles/${vehicle.id}/maintenance/new`}
                 viewTransition
               >
@@ -136,7 +137,7 @@ export function MaintenanceList({ vehicle }: Props) {
           </span>
           <button
             type="button"
-            className="button button--ghost"
+            className="button button--ghost button--sm"
             onClick={cancelSelecting}
             disabled={bulkBusy}
           >
@@ -144,7 +145,7 @@ export function MaintenanceList({ vehicle }: Props) {
           </button>
           <button
             type="button"
-            className="button button--danger"
+            className="button button--danger button--sm"
             disabled={selectedIds.size === 0 || bulkBusy}
             onClick={() => setBulkConfirm(true)}
           >
@@ -180,49 +181,55 @@ export function MaintenanceList({ vehicle }: Props) {
       ) : null}
 
       {ready && records.length > 0 ? (
-        <ul className="maintenance-list">
+        <ul className="maintenance-timeline">
           {records.map((record) => {
             const label = maintenanceTypeLabel(record.service_type)
             return (
-              <li
-                className={`maintenance-row${selecting ? ' maintenance-row--selecting' : ''}`}
-                key={record.id}
-              >
-                {selecting ? (
-                  <label className="maintenance-row__check">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${label} on ${formatDateOnly(record.performed_at)}`}
-                      checked={selectedIds.has(record.id)}
-                      onChange={() => toggleSelected(record.id)}
-                    />
-                  </label>
-                ) : null}
-                <span className="maintenance-row__type">{label}</span>
-                <span className="maintenance-row__meta">
-                  {formatDateOnly(record.performed_at)} ·{' '}
-                  {formatOdometer(record.odometer_km, units)}
-                  {record.vendor ? ` · ${record.vendor}` : ''}
+              <li className="maintenance-entry" key={record.id}>
+                <span className="maintenance-entry__marker">
+                  <ServiceIcon serviceType={record.service_type} />
                 </span>
-                <span className="maintenance-row__cost">
-                  {record.cost === null ? '—' : formatMoney(record.cost, symbol)}
-                </span>
-                {!vehicle.archived_at && !selecting ? (
-                  <span className="maintenance-row__actions">
-                    <Link
-                      to={`/vehicles/${vehicle.id}/maintenance/${record.id}/edit`}
-                      viewTransition
-                    >
-                      Edit
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(record)}
-                    >
-                      Delete
-                    </button>
+                <div className="maintenance-entry__content">
+                  <div className="maintenance-entry__head">
+                    {selecting ? (
+                      <label className="maintenance-entry__check">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${label} on ${formatDateOnly(record.performed_at)}`}
+                          checked={selectedIds.has(record.id)}
+                          onChange={() => toggleSelected(record.id)}
+                        />
+                      </label>
+                    ) : null}
+                    <span className="maintenance-entry__type">{label}</span>
+                    <span className="maintenance-entry__cost">
+                      {record.cost === null
+                        ? '—'
+                        : formatMoney(record.cost, symbol)}
+                    </span>
+                  </div>
+                  <span className="maintenance-entry__meta">
+                    {formatDateOnly(record.performed_at)} ·{' '}
+                    {formatOdometer(record.odometer_km, units)}
+                    {record.vendor ? ` · ${record.vendor}` : ''}
                   </span>
-                ) : null}
+                  {!vehicle.archived_at && !selecting ? (
+                    <span className="maintenance-entry__actions">
+                      <Link
+                        to={`/vehicles/${vehicle.id}/maintenance/${record.id}/edit`}
+                        viewTransition
+                      >
+                        Edit
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(record)}
+                      >
+                        Delete
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
               </li>
             )
           })}

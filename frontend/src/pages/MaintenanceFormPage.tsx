@@ -177,7 +177,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
   const [submitting, setSubmitting] = useState(false)
 
   const createMutation = useCreateMaintenance(vehicleId ?? '')
-  const updateMutation = useUpdateMaintenance(vehicleId ?? '', recordId ?? '')
+  const updateMutation = useUpdateMaintenance(vehicleId ?? '')
   const remindersQuery = useReminders(vehicleId)
   const createReminder = useCreateReminder(vehicleId ?? '')
   const updateReminder = useUpdateReminder(vehicleId ?? '')
@@ -284,7 +284,10 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
     setSubmitting(true)
     try {
       if (isEdit && recordId) {
-        await updateMutation.mutateAsync(payload)
+        await updateMutation.mutateAsync({
+          recordId: recordId ?? '',
+          input: payload,
+        })
       } else {
         await createMutation.mutateAsync(payload)
       }

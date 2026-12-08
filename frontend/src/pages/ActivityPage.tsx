@@ -5,6 +5,7 @@ import { errorMessage } from '../api/client'
 import { useFleetData } from '../api/queries'
 import { buildActivity } from '../activity'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { ServiceIcon } from '../components/ServiceIcon'
 import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateShort } from '../dates'
@@ -90,7 +91,8 @@ export function ActivityPage() {
                       </span>
                       <span className="activity-row__meta">
                         <strong>{item.vehicle.name}</strong>
-                        <span>
+                        <span className="activity-row__detail">
+                          <ServiceIcon serviceType={record.service_type} inline />
                           {maintenanceTypeLabel(record.service_type)} ·{' '}
                           {formatOdometer(record.odometer_km, units)}
                         </span>

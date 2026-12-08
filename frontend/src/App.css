@@ -2183,74 +2183,128 @@ html[data-nav='tab'] ::view-transition-new(content) {
 }
 
 
-/* Maintenance log */
-.maintenance {
+/* Service icons */
+.service-icon {
+  display: inline-grid;
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+.service-icon svg {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+
+.service-icon--inline {
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+.service-icon--inline svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+/* Maintenance timeline */
+.maintenance-timeline {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-}
-
-.maintenance__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.maintenance__header h2 {
-  margin: 0;
-}
-
-.maintenance-list {
-  list-style: none;
+  gap: 0.6rem;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  list-style: none;
 }
 
-.maintenance-row {
+.maintenance-timeline::before {
+  content: "";
+  position: absolute;
+  top: 1rem;
+  bottom: 1rem;
+  left: 0.9rem;
+  width: 1px;
+  background: var(--border);
+}
+
+.maintenance-entry {
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.25rem 0.75rem;
-  padding: 0.6rem 0.75rem;
+  grid-template-columns: 1.8rem minmax(0, 1fr);
+  gap: 0.65rem;
+}
+
+.maintenance-entry__marker {
+  position: relative;
+  z-index: 1;
+  padding-top: 0.1rem;
+}
+
+.maintenance-entry__marker .service-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.maintenance-entry__content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-.maintenance-row__type {
-  font-weight: 600;
-  color: var(--text-h);
+.maintenance-entry__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
-.maintenance-row__meta {
-  grid-column: 1;
-  font-size: 0.8rem;
+.maintenance-entry__check {
+  display: flex;
+}
+
+.maintenance-entry__type {
+  overflow: hidden;
+  color: var(--text-h);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.maintenance-entry__cost {
+  margin-left: auto;
+  color: var(--text-h);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.maintenance-entry__meta {
   color: var(--text);
+  font-size: 0.78rem;
   opacity: 0.8;
 }
 
-.maintenance-row__cost {
-  grid-column: 2;
-  grid-row: 1;
-  font-weight: 600;
-  color: var(--text-h);
-  text-align: right;
-}
-
-.maintenance-row__actions {
-  grid-column: 2;
-  grid-row: 2;
+.maintenance-entry__actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
 
-.maintenance-row__actions a,
-.maintenance-row__actions button {
+.maintenance-entry__actions a,
+.maintenance-entry__actions button {
   padding: 0;
   border: 0;
   background: none;
@@ -2260,61 +2314,11 @@ html[data-nav='tab'] ::view-transition-new(content) {
   text-decoration: none;
 }
 
-
-.vehicle-logs {
-  align-self: flex-start;
+.activity-row__detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
-
-/* Sliding segmented control */
-.segmented--animated {
-  position: relative;
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  overflow: hidden;
-}
-
-.segmented__indicator {
-  position: absolute;
-  top: 0.2rem;
-  bottom: 0.2rem;
-  left: 0.2rem;
-  width: calc((100% - 0.4rem) / var(--segments));
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transform: translateX(calc(var(--index) * 100%));
-  transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 180ms ease;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.segmented--animated .segmented__item {
-  position: relative;
-  z-index: 1;
-  background: transparent;
-  box-shadow: none;
-}
-
-.segmented--animated .segmented__item--active {
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-h);
-}
-
-.segmented--animated .segmented__item:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .segmented__indicator {
-    transition: none;
-  }
-}
-
 
 /* Maintenance reminders */
 .reminders {
@@ -3036,4 +3040,95 @@ html[data-nav='tab'] ::view-transition-new(content) {
 .maintenance-row--selecting .maintenance-row__cost {
   grid-column: 3;
   grid-row: 1;
+}
+
+/* Compact header buttons and colourful maintenance accents */
+.button--sm {
+  min-height: 2rem;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.maintenance__header,
+.schedule__header {
+  flex-wrap: wrap;
+}
+
+.maintenance__header-actions,
+.schedule__actions {
+  flex-wrap: wrap;
+}
+
+.service-icon {
+  background: color-mix(in srgb, var(--accent) 16%, var(--code-bg));
+  color: var(--accent);
+}
+
+.maintenance-timeline::before {
+  background: color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+
+.maintenance-entry__content {
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.schedule-item--overdue {
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+}
+
+.schedule-item--due_soon {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.activity-row__detail .service-icon--inline,
+.starter-row__toggle .service-icon--inline {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.schedule-toast {
+  flex-wrap: wrap;
+}
+
+.schedule-toast__cost {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.schedule-toast__cost input {
+  width: 6.5rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.78rem;
+}
+
+.service-icon--inline {
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+/* Service-history container and header spacing */
+.maintenance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.maintenance__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.maintenance__header h2 {
+  margin: 0;
+}
+
+.maintenance-selection + .maintenance-timeline,
+.maintenance__header + .maintenance-selection {
+  margin-top: 0;
 }

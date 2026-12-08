@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../api/client'
 import { useCreateReminder, useReminders, useVehicle } from '../api/queries'
 import { BackLink } from '../components/BackLink'
+import { ServiceIcon } from '../components/ServiceIcon'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { newId } from '../offline/id'
 import {
@@ -312,6 +313,7 @@ export function TemplatesPage() {
                           updateRow(row.key, { enabled: event.target.checked })
                         }
                       />
+                      <ServiceIcon serviceType={row.key} inline />
                       {row.label}
                     </label>
                     {added ? (

@@ -159,6 +159,12 @@ odometer readout.
 Vehicle avatars are generated locally from initials and a deterministic color
 derived from the vehicle ID; there is no image upload.
 
+Maintenance service types carry a small monochrome line icon in a circular
+tile (`ServiceIcon`), mapped by type with a wrench fallback for custom
+services. Service history is drawn as a timeline: icon markers on a vertical
+rule with content cards beside them. Icons are inline SVG and inherit the
+theme colour.
+
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile
 keyboard types, and expose validation inline plus through an `aria-live`

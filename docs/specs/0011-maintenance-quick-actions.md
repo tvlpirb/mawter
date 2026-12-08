@@ -34,7 +34,8 @@ it should be.
 - [x] When no odometer is known, Done opens the prefilled maintenance form
       instead of failing.
 - [x] The action shows a confirmation with **Undo**, which deletes the
-      just-logged record, and respects offline queueing.
+      just-logged record, and an optional inline **cost** prompt, and
+      respects offline queueing.
 - [x] Service history records can be selected in bulk and deleted after one
       confirmation.
 - [x] Adding a vehicle continues to a Maintenance templates screen with a

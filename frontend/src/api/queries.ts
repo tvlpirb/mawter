@@ -375,10 +375,16 @@ export function useCreateMaintenance(vehicleId: string) {
   })
 }
 
-export function useUpdateMaintenance(vehicleId: string, recordId: string) {
+export function useUpdateMaintenance(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: MaintenanceUpdate) => {
+    mutationFn: async ({
+      recordId,
+      input,
+    }: {
+      recordId: string
+      input: MaintenanceUpdate
+    }) => {
       if (isOnline()) {
         const updated = await updateMaintenance(vehicleId, recordId, input)
         await invalidateMaintenance(queryClient)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
@@ -9,11 +9,14 @@ import {
   useFillUps,
   useMaintenance,
   useReminders,
+  useUpdateMaintenance,
 } from '../api/queries'
 import type { MaintenanceReminder } from '../api/reminders'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
+import { ServiceIcon } from './ServiceIcon'
 import { ErrorState, LoadingState } from './PageState'
+import { useCurrency } from '../currency-context'
 import { formatDateOnly, todayISO } from '../dates'
 import {
   buildMaintenanceSchedule,
@@ -56,13 +59,17 @@ export function MaintenanceSchedule({
   const recordsQuery = useMaintenance(vehicle.id)
   const fillUpsQuery = useFillUps(vehicle.id)
   const deleteMutation = useDeleteReminder(vehicle.id)
+  const { symbol } = useCurrency()
   const createRecord = useCreateMaintenance(vehicle.id)
   const deleteRecord = useDeleteMaintenance(vehicle.id)
+  const updateRecord = useUpdateMaintenance(vehicle.id)
   const navigate = useNavigate()
   const [pendingDelete, setPendingDelete] = useState<MaintenanceReminder | null>(null)
   const [lastLogged, setLastLogged] = useState<{ id: string; label: string } | null>(
     null,
   )
+  const [costValue, setCostValue] = useState('')
+  const [costSaved, setCostSaved] = useState(false)
   const [menuId, setMenuId] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
   const containerRef = useRef<HTMLElement | null>(null)
@@ -72,7 +79,7 @@ export function MaintenanceSchedule({
     if (!lastLogged) {
       return
     }
-    const timer = setTimeout(() => setLastLogged(null), 6000)
+    const timer = setTimeout(() => setLastLogged(null), 10_000)
     return () => clearTimeout(timer)
   }, [lastLogged])
 
@@ -182,7 +189,30 @@ export function MaintenanceSchedule({
       })
       if (created) {
         setLastLogged({ id: created.id, label })
+        setCostValue('')
+        setCostSaved(false)
       }
+    } catch {
+      // The mutation error is shown below.
+    }
+  }
+
+  const saveCost = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!lastLogged) {
+      return
+    }
+    const value = Number(costValue)
+    if (!costValue.trim() || !Number.isFinite(value) || value < 0) {
+      return
+    }
+    try {
+      await updateRecord.mutateAsync({
+        recordId: lastLogged.id,
+        input: { cost: value },
+      })
+      setCostSaved(true)
+      setCostValue('')
     } catch {
       // The mutation error is shown below.
     }
@@ -195,6 +225,8 @@ export function MaintenanceSchedule({
     try {
       await deleteRecord.mutateAsync(lastLogged.id)
       setLastLogged(null)
+      setCostValue('')
+      setCostSaved(false)
     } catch {
       // The mutation error is shown below.
     }
@@ -227,14 +259,14 @@ export function MaintenanceSchedule({
         ) : !vehicle.archived_at ? (
           <span className="schedule__actions">
             <Link
-              className="button button--ghost"
+              className="button button--ghost button--sm"
               to={`/vehicles/${vehicle.id}/templates`}
               viewTransition
             >
               Templates
             </Link>
             <Link
-              className="button button--ghost"
+              className="button button--ghost button--sm"
               to={`/vehicles/${vehicle.id}/reminders/new`}
               viewTransition
             >
@@ -245,10 +277,45 @@ export function MaintenanceSchedule({
       </div>
 
       {lastLogged ? (
-        <div className="schedule-toast" role="status">
-          <span className="schedule-toast__text">
+        <div className="schedule-toast">
+          <p className="schedule-toast__text" role="status">
             ✓ Logged {lastLogged.label}.
-          </span>
+            {costSaved
+              ? ' Cost saved.'
+              : ' Add a cost?'}
+          </p>
+          {!costSaved ? (
+            <form
+              className="schedule-toast__cost"
+              onSubmit={(event) => void saveCost(event)}
+            >
+              <label htmlFor="logged-cost" className="visually-hidden">
+                Cost
+              </label>
+              <input
+                id="logged-cost"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder={`${symbol}0.00`}
+                value={costValue}
+                onChange={(event) => setCostValue(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="schedule-toast__action"
+                disabled={
+                  !costValue.trim() ||
+                  !Number.isFinite(Number(costValue)) ||
+                  Number(costValue) < 0 ||
+                  updateRecord.isPending
+                }
+              >
+                {updateRecord.isPending ? 'Saving…' : 'Save'}
+              </button>
+            </form>
+          ) : null}
           <button
             type="button"
             className="schedule-toast__action"
@@ -260,10 +327,16 @@ export function MaintenanceSchedule({
         </div>
       ) : null}
 
-      {deleteMutation.error || createRecord.error || deleteRecord.error ? (
+      {deleteMutation.error ||
+      createRecord.error ||
+      deleteRecord.error ||
+      updateRecord.error ? (
         <div className="alert" role="alert">
           {errorMessage(
-            deleteMutation.error ?? createRecord.error ?? deleteRecord.error,
+            deleteMutation.error ??
+              createRecord.error ??
+              deleteRecord.error ??
+              updateRecord.error,
           )}
         </div>
       ) : null}
@@ -304,6 +377,7 @@ export function MaintenanceSchedule({
                         className={`schedule-dot schedule-dot--${row.status}`}
                         aria-hidden="true"
                       />
+                      <ServiceIcon serviceType={row.serviceType} inline />
                       <span className="schedule-item__name">{label}</span>
                       <span className="schedule-item__status">
                         {STATUS_LABEL[row.status]}

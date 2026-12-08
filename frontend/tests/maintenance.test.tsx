@@ -57,6 +57,9 @@ function stubApi(
       return jsonResponse({ items: reminders })
     }
     if (url.includes('/maintenance')) {
+      if (init?.method === 'PATCH') {
+        return jsonResponse(record)
+      }
       if (init?.method === 'POST') {
         return jsonResponse(record, 201)
       }
@@ -289,6 +292,51 @@ describe('MaintenanceSchedule', () => {
       )
     })
     expect(screen.queryByText(/Logged Oil change\./)).not.toBeInTheDocument()
+  })
+
+  it('adds a cost to the record from the Done toast', async () => {
+    const fetchMock = stubApi([], [
+      {
+        id: 'r1',
+        vehicle_id: 'v1',
+        service_type: 'oil_change',
+        interval_days: 180,
+        interval_km: null,
+        due_on: null,
+        baseline_at: '2026-01-01',
+        baseline_odometer_km: 1000,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ])
+    render(
+      <TestQueryProvider>
+        <MemoryRouter>
+          <MaintenanceSchedule vehicle={vehicle} />
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark Oil change done' }),
+    )
+    fireEvent.change(await screen.findByLabelText('Cost'), {
+      target: { value: '25' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/maintenance/m1'),
+        expect.objectContaining({ method: 'PATCH' }),
+      )
+    })
+    const patch = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'PATCH',
+    )
+    const patchInit = patch?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(patchInit?.body))).toEqual({ cost: 25 })
+    expect(await screen.findByText(/Cost saved\./)).toBeInTheDocument()
   })
 
   it('collapses services without a reminder behind a disclosure', async () => {
