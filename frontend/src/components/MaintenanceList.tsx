@@ -213,6 +213,16 @@ export function MaintenanceList({ vehicle }: Props) {
                     {formatOdometer(record.odometer_km, units)}
                     {record.vendor ? ` · ${record.vendor}` : ''}
                   </span>
+                  {record.items?.length ? (
+                    <ul className="maintenance-entry__items">
+                      {record.items.map((item) => (
+                        <li key={item.id}>
+                          <span>{item.name}</span>
+                          <span>{formatMoney(item.cost, symbol)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                   {!vehicle.archived_at && !selecting ? (
                     <span className="maintenance-entry__actions">
                       <Link

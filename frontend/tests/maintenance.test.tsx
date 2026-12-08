@@ -33,6 +33,7 @@ const record: MaintenanceRecord = {
   cost: 120,
   vendor: 'Garage',
   notes: null,
+  items: [],
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
 }
@@ -152,6 +153,25 @@ describe('MaintenanceList', () => {
     })
   })
 
+  it('shows line items in the service history', async () => {
+    stubApi([
+      {
+        ...record,
+        cost: 120,
+        items: [
+          { id: 'i1', name: 'Oil', cost: 80 },
+          { id: 'i2', name: 'Filter', cost: 40 },
+        ],
+      },
+    ])
+    renderList()
+
+    expect(await screen.findByText('Oil')).toBeInTheDocument()
+    expect(screen.getByText('Filter')).toBeInTheDocument()
+    expect(screen.getByText('$80.00')).toBeInTheDocument()
+    expect(screen.getByText('$40.00')).toBeInTheDocument()
+  })
+
   it('lists records and deletes after confirmation', async () => {
     const fetchMock = stubApi()
     renderList()
@@ -186,6 +206,50 @@ describe('MaintenanceFormPage', () => {
         expect.stringContaining('/maintenance-reminders'),
         expect.objectContaining({ method: 'POST' }),
       )
+    })
+  })
+
+  it('adds line items and derives the total cost', async () => {
+    const fetchMock = stubApi([])
+    renderForm()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+    fireEvent.change(screen.getByLabelText('Item 1 name'), {
+      target: { value: 'Oil' },
+    })
+    fireEvent.change(screen.getByLabelText('Item 1 cost'), {
+      target: { value: '80' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }))
+    fireEvent.change(screen.getByLabelText('Item 2 name'), {
+      target: { value: 'Filter' },
+    })
+    fireEvent.change(screen.getByLabelText('Item 2 cost'), {
+      target: { value: '40' },
+    })
+
+    const cost = screen.getByLabelText(/^Cost/) as HTMLInputElement
+    expect(cost.value).toBe('120')
+    expect(cost).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save maintenance' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/maintenance'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    const postInit = post?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(postInit?.body))).toMatchObject({
+      cost: 120,
+      items: [
+        { name: 'Oil', cost: 80 },
+        { name: 'Filter', cost: 40 },
+      ],
     })
   })
 
@@ -350,6 +414,7 @@ describe('MaintenanceSchedule', () => {
         cost: 200,
         vendor: null,
         notes: null,
+        items: [],
         created_at: '2026-11-01T00:00:00Z',
         updated_at: '2026-11-01T00:00:00Z',
       },

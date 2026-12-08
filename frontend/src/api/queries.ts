@@ -362,6 +362,11 @@ export function useCreateMaintenance(vehicleId: string) {
         cost: body.cost,
         vendor: body.vendor,
         notes: body.notes,
+        items: (body.items ?? []).map((item, index) => ({
+          id: `${id}-item-${index}`,
+          name: item.name,
+          cost: item.cost,
+        })),
         created_at: now,
         updated_at: now,
       }
@@ -395,7 +400,18 @@ export function useUpdateMaintenance(vehicleId: string) {
         (prev = []) =>
           prev.map((entry) =>
             entry.id === recordId
-              ? { ...entry, ...input, updated_at: nowISO() }
+              ? {
+                  ...entry,
+                  ...input,
+                  items: input.items
+                    ? input.items.map((item, index) => ({
+                        id: `${entry.id}-item-${index}`,
+                        name: item.name,
+                        cost: item.cost,
+                      }))
+                    : entry.items,
+                  updated_at: nowISO(),
+                }
               : entry,
           ),
       )

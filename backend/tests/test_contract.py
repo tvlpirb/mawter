@@ -194,6 +194,10 @@ def test_maintenance_payloads_match_contract(client: TestClient) -> None:
             "cost": 120,
             "vendor": "Garage",
             "notes": "Synthetic",
+            "items": [
+                {"name": "Oil", "cost": 80},
+                {"name": "Filter", "cost": 40},
+            ],
         },
     )
     assert created.status_code == 201

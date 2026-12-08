@@ -263,10 +263,28 @@ class MaintenanceRecordBase(BaseModel):
         return value or None
 
 
+class MaintenanceItemInput(BaseModel):
+    """A line item in a maintenance record."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    cost: float = Field(ge=0)
+
+
+class MaintenanceItemRead(MaintenanceItemInput):
+    """A line item returned by the API."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: UUID
+
+
 class MaintenanceRecordCreate(MaintenanceRecordBase):
     """Request body for creating a maintenance record."""
 
     id: UUID | None = Field(default=None)
+    items: list[MaintenanceItemInput] = Field(default_factory=list)
 
 
 class MaintenanceRecordUpdate(BaseModel):
@@ -280,6 +298,7 @@ class MaintenanceRecordUpdate(BaseModel):
     cost: float | None = Field(default=None, ge=0)
     vendor: str | None = Field(default=None, max_length=80)
     notes: str | None = Field(default=None, max_length=2000)
+    items: list[MaintenanceItemInput] | None = None
 
     @field_validator("performed_at")
     @classmethod
@@ -310,6 +329,7 @@ class MaintenanceRecordRead(MaintenanceRecordBase):
 
     id: UUID
     vehicle_id: UUID
+    items: list[MaintenanceItemRead]
     created_at: datetime
     updated_at: datetime
 

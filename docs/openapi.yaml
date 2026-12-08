@@ -868,6 +868,7 @@ components:
         - cost
         - vendor
         - notes
+        - items
         - created_at
         - updated_at
       properties:
@@ -877,6 +878,10 @@ components:
         vehicle_id:
           type: string
           format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceItem"
         service_type:
           type: string
           minLength: 1
@@ -934,6 +939,11 @@ components:
         notes:
           type: [string, "null"]
           maxLength: 2000
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceItemInput"
+          description: Optional line items; their costs must sum to the record cost.
     MaintenanceRecordUpdate:
       type: object
       additionalProperties: false
@@ -957,6 +967,11 @@ components:
         notes:
           type: [string, "null"]
           maxLength: 2000
+        items:
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/MaintenanceItemInput"
+          description: Replaces the line items when provided.
     MaintenanceRecordList:
       type: object
       additionalProperties: false
@@ -1078,3 +1093,36 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MaintenanceReminder"
+
+    MaintenanceItemInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - cost
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        cost:
+          type: number
+          minimum: 0
+    MaintenanceItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - cost
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        cost:
+          type: number
+          minimum: 0

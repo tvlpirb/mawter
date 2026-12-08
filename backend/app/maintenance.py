@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.access import get_vehicle_access, require_write
 from app.auth import get_current_user
 from app.db import get_session
-from app.models import MaintenanceRecord, User
+from app.models import MaintenanceItem, MaintenanceRecord, User
 from app.schemas import (
     MaintenanceRecordCreate,
     MaintenanceRecordList,
@@ -24,6 +24,21 @@ router = APIRouter(prefix="/api/v1/vehicles", tags=["maintenance"])
 
 SessionDependency = Annotated[Session, Depends(get_session)]
 UserDependency = Annotated[User, Depends(get_current_user)]
+
+
+def _record_cost(cost: float | None, items: list[dict]) -> float | None:
+    """Default or validate the record total against its items."""
+    if not items:
+        return cost
+    expected = round(sum(item["cost"] for item in items), 2)
+    if cost is None:
+        return expected
+    if abs(cost - expected) > 0.011:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Maintenance cost must equal the sum of its items.",
+        )
+    return cost
 
 
 def _get_record(session: Session, vehicle_id: UUID, record_id: UUID) -> MaintenanceRecord:
@@ -70,6 +85,8 @@ def create_maintenance(
     require_write(get_vehicle_access(session, user, vehicle_id))
     data = payload.model_dump()
     record_id = data.pop("id", None)
+    items = data.pop("items", [])
+    data["cost"] = _record_cost(data.get("cost"), items)
     if record_id is not None:
         existing = session.get(MaintenanceRecord, record_id)
         if existing is not None:
@@ -79,7 +96,11 @@ def create_maintenance(
                     detail="Maintenance record not found",
                 )
             return existing
-    record = MaintenanceRecord(vehicle_id=vehicle_id, **data)
+    record = MaintenanceRecord(
+        vehicle_id=vehicle_id,
+        **data,
+        items=[MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items],
+    )
     if record_id is not None:
         record.id = record_id
     session.add(record)
@@ -102,7 +123,18 @@ def update_maintenance(
     """Apply a partial update to a maintenance record."""
     require_write(get_vehicle_access(session, user, vehicle_id))
     record = _get_record(session, vehicle_id, record_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    items_provided = "items" in changes
+    items = changes.pop("items", None) or []
+
+    if items_provided:
+        cost = changes.get("cost", record.cost)
+        effective = _record_cost(cost, items)
+        if effective is not None:
+            changes["cost"] = effective
+        record.items = [MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items]
+
+    for field, value in changes.items():
         setattr(record, field, value)
     session.commit()
     session.refresh(record)

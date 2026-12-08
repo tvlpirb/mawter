@@ -15,6 +15,7 @@ import {
   useVehicle,
 } from '../api/queries'
 import { BackLink } from '../components/BackLink'
+import { newId } from '../offline/id'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { useCurrency } from '../currency-context'
 import { todayISO } from '../dates'
@@ -28,6 +29,12 @@ import {
 import { useUnits } from '../units-context'
 
 type Mode = 'create' | 'edit'
+
+type ItemRow = { id: string; name: string; cost: string }
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
 
 const EMPTY_RECORDS: MaintenanceRecord[] = []
 const EMPTY_FILL_UPS: FillUp[] = []
@@ -64,6 +71,7 @@ const FIELD_IDS: Record<string, string> = {
   vendor: 'maintenance-vendor',
   notes: 'maintenance-notes',
   reminder: 'maintenance-reminder-days',
+  items: 'maintenance-items',
 }
 
 function focusFirstError(errors: Record<string, string>): void {
@@ -81,7 +89,7 @@ function typeValue(values: FormValues): string {
   return values.typeMode === 'custom' ? values.customType.trim() : values.typeMode
 }
 
-function validate(values: FormValues): Record<string, string> {
+function validate(values: FormValues, items: ItemRow[]): Record<string, string> {
   const errors: Record<string, string> = {}
   if (!typeValue(values)) {
     errors.service_type = 'Service type is required.'
@@ -110,6 +118,36 @@ function validate(values: FormValues): Record<string, string> {
   }
   if (values.notes.trim().length > 2000) {
     errors.notes = 'Notes must be 2000 characters or fewer.'
+  }
+
+  if (items.length > 0) {
+    for (const item of items) {
+      if (!item.name.trim()) {
+        errors.items = 'Each item needs a name.'
+        break
+      }
+      if (item.name.trim().length > 120) {
+        errors.items = 'Item names must be 120 characters or fewer.'
+        break
+      }
+      if (
+        !item.cost.trim() ||
+        !Number.isFinite(Number(item.cost)) ||
+        Number(item.cost) < 0
+      ) {
+        errors.items = 'Each item needs a cost of 0 or greater.'
+        break
+      }
+    }
+    if (!errors.items) {
+      const total = round2(
+        items.reduce((sum, item) => sum + Number(item.cost), 0),
+      )
+      const cost = values.cost.trim() ? Number(values.cost) : null
+      if (cost === null || Math.abs(cost - total) > 0.011) {
+        errors.items = 'Total cost must equal the sum of the items.'
+      }
+    }
   }
 
   const days = values.reminderDays.trim()
@@ -175,6 +213,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [items, setItems] = useState<ItemRow[]>([])
 
   const createMutation = useCreateMaintenance(vehicleId ?? '')
   const updateMutation = useUpdateMaintenance(vehicleId ?? '')
@@ -220,7 +259,15 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
         reminderDays: '',
         reminderKm: '',
       })
+      setItems(
+        editing.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          cost: String(item.cost),
+        })),
+      )
     } else if (!isEdit) {
+      setItems([])
       const preset = requestedType ? isPresetServiceType(requestedType) : false
       setValues({
         ...EMPTY,
@@ -259,9 +306,27 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       })
     }
 
+  const updateItems = (next: ItemRow[]) => {
+    setItems(next)
+    if (next.length > 0) {
+      const total = round2(
+        next.reduce((sum, item) => sum + (Number(item.cost) || 0), 0),
+      )
+      setValues((current) => ({ ...current, cost: String(total) }))
+    }
+    setFieldErrors((current) => {
+      if (!('items' in current)) {
+        return current
+      }
+      const copy = { ...current }
+      delete copy.items
+      return copy
+    })
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const errors = validate(values)
+    const errors = validate(values, items)
     setFieldErrors(errors)
     setFormError('')
     if (Object.keys(errors).length > 0) {
@@ -272,13 +337,23 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       return
     }
 
+    const itemPayload = items.map((item) => ({
+      name: item.name.trim(),
+      cost: round2(Number(item.cost)),
+    }))
     const payload = {
       service_type: typeValue(values),
       performed_at: values.date,
       odometer_km: Math.round(convertDisplayToKilometers(Number(values.odometer), units) * 10) / 10,
-      cost: values.cost.trim() ? Number(values.cost) : null,
+      cost:
+        itemPayload.length > 0
+          ? round2(itemPayload.reduce((sum, item) => sum + item.cost, 0))
+          : values.cost.trim()
+            ? Number(values.cost)
+            : null,
       vendor: values.vendor.trim() || null,
       notes: values.notes.trim() || null,
+      items: itemPayload,
     }
 
     setSubmitting(true)
@@ -459,6 +534,11 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
             id="maintenance-cost"
             label={`Cost (${symbol})`}
             error={fieldErrors.cost}
+            hint={
+              items.length > 0
+                ? 'Total is the sum of the items below.'
+                : undefined
+            }
           >
             <input
               id="maintenance-cost"
@@ -468,10 +548,81 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
               step="any"
               placeholder={`${symbol}0.00`}
               value={values.cost}
+              disabled={items.length > 0}
               onChange={change('cost')}
               aria-invalid={Boolean(fieldErrors.cost)}
             />
           </Field>
+
+          <div className="field field--full" id="maintenance-items">
+            <label>Items (optional)</label>
+            <p className="field__hint">
+              Break the cost into parts; the total follows the items.
+            </p>
+            {items.map((item, index) => (
+              <div className="item-row" key={item.id}>
+                <input
+                  aria-label={`Item ${index + 1} name`}
+                  placeholder="Name"
+                  value={item.name}
+                  onChange={(event) =>
+                    updateItems(
+                      items.map((row) =>
+                        row.id === item.id
+                          ? { ...row, name: event.target.value }
+                          : row,
+                      ),
+                    )
+                  }
+                />
+                <input
+                  aria-label={`Item ${index + 1} cost`}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  placeholder={`${symbol}0.00`}
+                  value={item.cost}
+                  onChange={(event) =>
+                    updateItems(
+                      items.map((row) =>
+                        row.id === item.id
+                          ? { ...row, cost: event.target.value }
+                          : row,
+                      ),
+                    )
+                  }
+                />
+                <button
+                  type="button"
+                  className="button button--ghost button--sm"
+                  aria-label={`Remove item ${index + 1}`}
+                  onClick={() =>
+                    updateItems(items.filter((row) => row.id !== item.id))
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="button button--ghost button--sm"
+              onClick={() =>
+                updateItems([
+                  ...items,
+                  { id: newId(), name: '', cost: '' },
+                ])
+              }
+            >
+              Add item
+            </button>
+            {fieldErrors.items ? (
+              <p className="field__error" role="alert">
+                {fieldErrors.items}
+              </p>
+            ) : null}
+          </div>
 
           <Field id="maintenance-vendor" label="Vendor" error={fieldErrors.vendor}>
             <input

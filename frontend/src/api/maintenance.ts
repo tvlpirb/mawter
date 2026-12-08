@@ -1,5 +1,16 @@
 import { apiRequest } from './client'
 
+export type MaintenanceItem = {
+  id: string
+  name: string
+  cost: number
+}
+
+export type MaintenanceItemInput = {
+  name: string
+  cost: number
+}
+
 export type MaintenanceRecord = {
   id: string
   vehicle_id: string
@@ -9,6 +20,7 @@ export type MaintenanceRecord = {
   cost: number | null
   vendor: string | null
   notes: string | null
+  items: MaintenanceItem[]
   created_at: string
   updated_at: string
 }
@@ -21,6 +33,7 @@ export type MaintenanceInput = {
   cost: number | null
   vendor: string | null
   notes: string | null
+  items?: MaintenanceItemInput[]
 }
 
 export type MaintenanceUpdate = Partial<Omit<MaintenanceInput, 'id'>>

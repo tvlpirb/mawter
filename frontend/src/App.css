@@ -3132,3 +3132,41 @@ html[data-nav='tab'] ::view-transition-new(content) {
 .maintenance__header + .maintenance-selection {
   margin-top: 0;
 }
+
+
+/* Maintenance line items */
+.item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem auto;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+.maintenance-entry__items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.76rem;
+  color: var(--text);
+}
+
+.maintenance-entry__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  opacity: 0.85;
+}
+
+@media (max-width: 520px) {
+  .item-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .item-row input:first-child {
+    grid-column: 1 / -1;
+  }
+}

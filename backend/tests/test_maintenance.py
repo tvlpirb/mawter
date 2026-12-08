@@ -192,3 +192,103 @@ def test_viewer_is_read_only_editor_can_write(
         ).status_code
         == 200
     )
+
+
+def test_create_with_items_defaults_cost_to_the_sum(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    body = _record(
+        client,
+        vehicle["id"],
+        cost=None,
+        items=[
+            {"name": "Oil", "cost": 80},
+            {"name": "Filter", "cost": 40},
+        ],
+    )
+
+    assert body["cost"] == 120
+    assert [item["name"] for item in body["items"]] == ["Oil", "Filter"]
+    assert all(item["id"] for item in body["items"])
+
+
+def test_create_rejects_items_that_do_not_match_the_cost(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    response = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance",
+        json=_payload(cost=100, items=[{"name": "Oil", "cost": 80}]),
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        [{"name": "   ", "cost": 10}],
+        [{"name": "Oil", "cost": -1}],
+        [{"name": "Oil", "cost": 10, "extra": 1}],
+    ],
+)
+def test_create_rejects_invalid_items(client: TestClient, items: list[dict[str, object]]) -> None:
+    vehicle = _vehicle(client)
+    response = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance",
+        json=_payload(cost=10, items=items),
+    )
+    assert response.status_code == 422
+
+
+def test_update_replaces_and_clears_items(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    record = _record(
+        client,
+        vehicle["id"],
+        cost=None,
+        items=[{"name": "Oil", "cost": 80}, {"name": "Filter", "cost": 40}],
+    )
+
+    replaced = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={
+            "cost": 75,
+            "items": [{"name": "Oil", "cost": 50}, {"name": "Filter", "cost": 25}],
+        },
+    )
+    assert replaced.status_code == 200
+    assert replaced.json()["cost"] == 75
+    assert len(replaced.json()["items"]) == 2
+
+    mismatch = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"cost": 100, "items": [{"name": "Oil", "cost": 50}]},
+    )
+    assert mismatch.status_code == 422
+
+    cleared = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"items": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["items"] == []
+    assert cleared.json()["cost"] == 75
+
+
+def test_deleting_a_record_cascades_items(app: FastAPI, client: TestClient) -> None:
+    from sqlalchemy import func, select
+
+    from app.models import MaintenanceItem
+
+    vehicle = _vehicle(client)
+    record = _record(
+        client,
+        vehicle["id"],
+        cost=None,
+        items=[{"name": "Oil", "cost": 80}],
+    )
+    assert (
+        client.delete(f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}").status_code
+        == 204
+    )
+
+    with app.state.session_factory() as session:
+        count = session.scalar(select(func.count()).select_from(MaintenanceItem))
+    assert count == 0

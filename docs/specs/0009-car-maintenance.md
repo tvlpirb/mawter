@@ -82,8 +82,8 @@ Detailed brief: [0010 — Maintenance reminders](0010-maintenance-reminders.md).
 
 **Stage 3**
 
-- [ ] A record can optionally list items whose costs sum to its total.
-- [ ] Records without items continue to work unchanged.
+- [x] A record can optionally list items whose costs sum to its total.
+- [x] Records without items continue to work unchanged.
 
 ## API contract delta
 

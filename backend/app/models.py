@@ -20,7 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 def utcnow() -> datetime:
@@ -191,6 +191,31 @@ class MaintenanceRecord(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+    items: Mapped[list[MaintenanceItem]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="MaintenanceItem.created_at",
+        lazy="selectin",
+    )
+
+
+class MaintenanceItem(Base):
+    """An optional line item on a maintenance record."""
+
+    __tablename__ = "maintenance_items"
+    __table_args__ = (
+        CheckConstraint("cost >= 0", name="ck_maintenance_item_cost_non_negative"),
+        Index("ix_maintenance_items_record", "record_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    record_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("maintenance_records.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    cost: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
     )
 
 
