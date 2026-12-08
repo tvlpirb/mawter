@@ -46,3 +46,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0007](0007-activity-and-fleet-insights.md) | Draft | Activity feed and fleet insights |
 | [0008](0008-authentication.md) | Draft | Authentication and multi-user accounts |
 | [0009](0009-car-maintenance.md) | Draft | Car maintenance |
+| [0010](0010-maintenance-reminders.md) | Draft | Maintenance reminders |

@@ -192,3 +192,50 @@ class MaintenanceRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
+
+
+class MaintenanceReminder(Base):
+    """Configuration for a recurring maintenance reminder.
+
+    Due state is derived from the latest matching service record, falling back
+    to the baseline stored here (ADR 0013).
+    """
+
+    __tablename__ = "maintenance_reminders"
+    __table_args__ = (
+        CheckConstraint(
+            "interval_days IS NULL OR interval_days > 0",
+            name="ck_maintenance_reminder_days_positive",
+        ),
+        CheckConstraint(
+            "interval_km IS NULL OR interval_km > 0",
+            name="ck_maintenance_reminder_km_positive",
+        ),
+        CheckConstraint(
+            "interval_days IS NOT NULL OR interval_km IS NOT NULL OR due_on IS NOT NULL",
+            name="ck_maintenance_reminder_has_trigger",
+        ),
+        CheckConstraint(
+            "baseline_odometer_km IS NULL OR baseline_odometer_km >= 0",
+            name="ck_maintenance_reminder_baseline_odometer",
+        ),
+        UniqueConstraint("vehicle_id", "service_type", name="uq_maintenance_reminder_service"),
+        Index("ix_maintenance_reminders_vehicle", "vehicle_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False
+    )
+    service_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    interval_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    interval_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    baseline_at: Mapped[date] = mapped_column(Date, nullable=False)
+    baseline_odometer_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )

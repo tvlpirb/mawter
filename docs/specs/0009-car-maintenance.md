@@ -43,6 +43,8 @@ This feature ships in stages; each is independently usable.
 
 ### Stage 2 — Reminders
 
+Detailed brief: [0010 — Maintenance reminders](0010-maintenance-reminders.md).
+
 - Schema: `maintenance_reminders` (id, vehicle_id, service_type,
   interval_days, interval_km, timestamps); at least one interval required.
 - Due state derived from the latest matching record (ADR 0013).
@@ -71,11 +73,11 @@ This feature ships in stages; each is independently usable.
 
 **Stage 2**
 
-- [ ] A reminder can be created with a time interval, a distance interval, or
+- [x] A reminder can be created with a time interval, a distance interval, or
       both.
-- [ ] Due state is computed from the latest matching service record.
-- [ ] Overdue and due-soon states are visible on the vehicle screen.
-- [ ] Editing or deleting a record updates reminder state immediately.
+- [x] Due state is computed from the latest matching service record.
+- [x] Overdue and due-soon states are visible on the vehicle screen.
+- [x] Editing or deleting a record updates reminder state immediately.
 
 **Stage 3**
 

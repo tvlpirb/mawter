@@ -14,11 +14,16 @@ backdated, or deleted, and need repair logic.
 
 ## Decision
 
-- A reminder is configuration only: vehicle, service type, and an interval in
-  days and/or kilometres (at least one required).
+- A reminder is configuration only: vehicle, service type, a specific due
+  date, an interval in days and/or kilometres (at least one trigger
+  required), and an optional baseline date/odometer used before any matching
+  service exists.
 - Due state is **derived on read** from the latest matching maintenance record:
   `due_date = performed_at + interval_days`, `due_km = odometer_km +
-  interval_km`. A reminder with no matching record is *not started*.
+  interval_km`. With no matching record, the reminder's baseline is used
+  instead; a distance reminder with no known base odometer is *not started*.
+- A specific `due_on` date is a one-off deadline; a matching service logged
+  after the reminder's creation marks it *completed*.
 - Status is computed against today's date and the vehicle's current odometer:
   overdue, due soon (within 14 days or 500 km), or upcoming.
 - No stored due state, no background jobs, no notification scheduling in the

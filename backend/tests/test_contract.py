@@ -227,3 +227,64 @@ def test_maintenance_payloads_match_contract(client: TestClient) -> None:
 
     deleted = client.delete(f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}")
     assert deleted.status_code == 204
+
+
+def test_maintenance_reminder_payloads_match_contract(client: TestClient) -> None:
+    contract = _load_contract()
+
+    vehicle = client.post(
+        "/api/v1/vehicles",
+        json={"name": "Contract car", "make": "Honda", "model": "Civic", "year": 2021},
+    ).json()
+
+    created = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders",
+        json={
+            "service_type": "oil_change",
+            "interval_days": 180,
+            "interval_km": 10000,
+        },
+    )
+    assert created.status_code == 201
+    reminder = created.json()
+    jsonschema.validate(
+        reminder,
+        _schema_for(
+            contract,
+            "/api/v1/vehicles/{vehicle_id}/maintenance-reminders",
+            "post",
+            "201",
+        ),
+    )
+
+    listed = client.get(f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders")
+    assert listed.status_code == 200
+    jsonschema.validate(
+        listed.json(),
+        _schema_for(
+            contract,
+            "/api/v1/vehicles/{vehicle_id}/maintenance-reminders",
+            "get",
+            "200",
+        ),
+    )
+
+    patched = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders/{reminder['id']}",
+        json={"interval_days": 365},
+    )
+    assert patched.status_code == 200
+    jsonschema.validate(
+        patched.json(),
+        _schema_for(
+            contract,
+            "/api/v1/vehicles/{vehicle_id}/maintenance-reminders/{reminder_id}",
+            "patch",
+            "200",
+        ),
+    )
+
+    deleted = client.delete(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders/{reminder['id']}"
+    )
+    assert deleted.status_code == 204

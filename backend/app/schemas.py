@@ -315,3 +315,77 @@ class MaintenanceRecordList(BaseModel):
     """Envelope for a maintenance list response."""
 
     items: list[MaintenanceRecordRead]
+
+
+class MaintenanceReminderBase(BaseModel):
+    """Fields shared by maintenance reminder requests and responses."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    service_type: str = Field(min_length=1, max_length=80)
+    interval_days: int | None = Field(default=None, gt=0)
+    interval_km: float | None = Field(default=None, gt=0)
+    due_on: date_type | None = None
+    baseline_at: date_type | None = None
+    baseline_odometer_km: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _needs_a_trigger(self) -> MaintenanceReminderBase:
+        if self.interval_days is None and self.interval_km is None and self.due_on is None:
+            raise ValueError("Set a due date, an interval, or both")
+        return self
+
+
+class MaintenanceReminderCreate(MaintenanceReminderBase):
+    """Request body for creating a maintenance reminder."""
+
+    id: UUID | None = Field(default=None)
+
+
+class MaintenanceReminderUpdate(BaseModel):
+    """Request body for a partial maintenance reminder update."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    service_type: str | None = Field(default=None, min_length=1, max_length=80)
+    interval_days: int | None = Field(default=None, gt=0)
+    interval_km: float | None = Field(default=None, gt=0)
+    due_on: date_type | None = None
+    baseline_at: date_type | None = None
+    baseline_odometer_km: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _required_fields_cannot_be_null(self) -> MaintenanceReminderUpdate:
+        for field in ("service_type", "baseline_at"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class MaintenanceReminderRead(BaseModel):
+    """Maintenance reminder representation returned by the API."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: UUID
+    vehicle_id: UUID
+    service_type: str
+    interval_days: int | None
+    interval_km: float | None
+    due_on: date_type | None
+    baseline_at: date_type
+    baseline_odometer_km: float | None
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("created_at", "updated_at")
+    def _serialize_utc(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class MaintenanceReminderList(BaseModel):
+    """Envelope for a maintenance reminder list response."""
+
+    items: list[MaintenanceReminderRead]

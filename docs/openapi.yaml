@@ -338,6 +338,88 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/maintenance-reminders:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+    get:
+      operationId: listMaintenanceReminders
+      summary: List a vehicle's maintenance reminders
+      tags:
+        - maintenance
+      responses:
+        "200":
+          description: The vehicle's reminders.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceReminderList"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: createMaintenanceReminder
+      summary: Create a maintenance reminder
+      description: |
+        Requires owner or editor access. Omitted baseline values default to
+        the vehicle's creation date and starting odometer.
+      tags:
+        - maintenance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceReminderCreate"
+      responses:
+        "201":
+          description: Reminder created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceReminder"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/vehicles/{vehicle_id}/maintenance-reminders/{reminder_id}:
+    parameters:
+      - $ref: "#/components/parameters/VehicleId"
+      - $ref: "#/components/parameters/MaintenanceReminderId"
+    patch:
+      operationId: updateMaintenanceReminder
+      summary: Update a maintenance reminder
+      tags:
+        - maintenance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceReminderUpdate"
+      responses:
+        "200":
+          description: Updated reminder.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceReminder"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: deleteMaintenanceReminder
+      summary: Delete a maintenance reminder
+      tags:
+        - maintenance
+      responses:
+        "204":
+          description: Reminder deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/vehicles/{vehicle_id}/maintenance/{record_id}:
     parameters:
       - $ref: "#/components/parameters/VehicleId"
@@ -406,6 +488,14 @@ components:
       in: path
       required: true
       description: Maintenance record UUID.
+      schema:
+        type: string
+        format: uuid
+    MaintenanceReminderId:
+      name: reminder_id
+      in: path
+      required: true
+      description: Maintenance reminder UUID.
       schema:
         type: string
         format: uuid
@@ -877,3 +967,114 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MaintenanceRecord"
+
+    MaintenanceReminder:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - vehicle_id
+        - service_type
+        - interval_days
+        - interval_km
+        - due_on
+        - baseline_at
+        - baseline_odometer_km
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        service_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        interval_days:
+          type: [integer, "null"]
+          minimum: 1
+        interval_km:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+        due_on:
+          type: [string, "null"]
+          format: date
+        baseline_at:
+          type: string
+          format: date
+        baseline_odometer_km:
+          type: [number, "null"]
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MaintenanceReminderCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - service_type
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Optional client-supplied UUID; create is idempotent when provided.
+        service_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        interval_days:
+          type: [integer, "null"]
+          minimum: 1
+        interval_km:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+        due_on:
+          type: [string, "null"]
+          format: date
+          description: A one-off due date; can replace or accompany intervals.
+        baseline_at:
+          type: [string, "null"]
+          format: date
+        baseline_odometer_km:
+          type: [number, "null"]
+          minimum: 0
+      description: At least one of due_on, interval_days, or interval_km is required.
+    MaintenanceReminderUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        service_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        interval_days:
+          type: [integer, "null"]
+          minimum: 1
+        interval_km:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+        due_on:
+          type: [string, "null"]
+          format: date
+        baseline_at:
+          type: [string, "null"]
+          format: date
+        baseline_odometer_km:
+          type: [number, "null"]
+          minimum: 0
+    MaintenanceReminderList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceReminder"
