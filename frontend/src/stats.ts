@@ -1,5 +1,6 @@
 import type { FillUp } from './api/fill-ups'
 import type { Vehicle } from './api/vehicles'
+import type { MaintenanceRecord } from './api/maintenance'
 import { formatDateShort } from './dates'
 import { convertKmPerL, deriveEconomies, type EconomyUnit } from './economy'
 import { buildFillUpSummary, type FillUpSummary } from './fillup-log'
@@ -25,6 +26,12 @@ export type VehicleStats = FillUpSummary & {
   averagePricePerLiter: number | null
   bestEconomyKmPerL: number | null
   worstEconomyKmPerL: number | null
+  /** Total maintenance spend, in the app's currency units. */
+  maintenanceCost: number
+  /** Fuel plus maintenance spend. */
+  combinedCost: number
+  maintenanceCostPerDistance: number | null
+  combinedCostPerDistance: number | null
   /** Per-fill-up points in chronological order, oldest first. */
   series: StatPoint[]
 }
@@ -174,7 +181,10 @@ export function buildStatSeries(
 }
 
 /** Whole-vehicle totals, averages, and a chronological per-fill-up series. */
-export function buildStats(fillUps: FillUp[]): VehicleStats {
+export function buildStats(
+  fillUps: FillUp[],
+  maintenance: MaintenanceRecord[] = [],
+): VehicleStats {
   const summary = buildFillUpSummary(fillUps)
   const ordered = [...fillUps].sort((a, b) =>
     a.filled_at === b.filled_at
@@ -204,6 +214,12 @@ export function buildStats(fillUps: FillUp[]): VehicleStats {
     .map((point) => point.economyKmPerL)
     .filter((value): value is number => value !== null)
 
+  const maintenanceCost = maintenance.reduce(
+    (sum, record) => sum + (record.cost ?? 0),
+    0,
+  )
+  const combinedCost = summary.totalCost + maintenanceCost
+
   return {
     ...summary,
     fillUpCount: fillUps.length,
@@ -215,12 +231,34 @@ export function buildStats(fillUps: FillUp[]): VehicleStats {
       economyValues.length > 0 ? Math.max(...economyValues) : null,
     worstEconomyKmPerL:
       economyValues.length > 0 ? Math.min(...economyValues) : null,
+    maintenanceCost,
+    combinedCost,
+    maintenanceCostPerDistance:
+      summary.totalDistanceKm > 0 ? maintenanceCost / summary.totalDistanceKm : null,
+    combinedCostPerDistance:
+      summary.totalDistanceKm > 0 ? combinedCost / summary.totalDistanceKm : null,
     series,
   }
 }
 
+/** Maintenance spend points in chronological order, for period charts. */
+export function buildMaintenanceSeries(
+  maintenance: MaintenanceRecord[],
+): TrendPoint[] {
+  return [...maintenance]
+    .filter((record) => record.cost !== null)
+    .sort((a, b) => (a.performed_at < b.performed_at ? -1 : 1))
+    .map((record) => ({
+      date: record.performed_at,
+      label: formatDateShort(record.performed_at),
+      value: record.cost as number,
+    }))
+}
+
 export type FleetVehicle = {
   vehicle: Vehicle
+  fuelCost: number
+  maintenanceCost: number
   totalCost: number
   totalVolumeL: number
   totalDistanceKm: number
@@ -229,6 +267,8 @@ export type FleetVehicle = {
 export type FleetStats = {
   vehicleCount: number
   fillUpCount: number
+  fuelCost: number
+  maintenanceCost: number
   totalCost: number
   totalVolumeL: number
   totalDistanceKm: number
@@ -240,19 +280,29 @@ export type FleetStats = {
 
 /** Aggregate totals and averages across a fleet of vehicles. */
 export function buildFleetStats(
-  entries: { vehicle: Vehicle; fillUps: FillUp[] }[],
+  entries: {
+    vehicle: Vehicle
+    fillUps: FillUp[]
+    maintenance?: MaintenanceRecord[]
+  }[],
 ): FleetStats {
-  const perVehicle: FleetVehicle[] = entries.map(({ vehicle, fillUps }) => {
-    const stats = buildStats(fillUps)
-    return {
-      vehicle,
-      totalCost: stats.totalCost,
-      totalVolumeL: stats.totalVolumeL,
-      totalDistanceKm: stats.totalDistanceKm,
-    }
-  })
+  const perVehicle: FleetVehicle[] = entries.map(
+    ({ vehicle, fillUps, maintenance = [] }) => {
+      const stats = buildStats(fillUps, maintenance)
+      return {
+        vehicle,
+        fuelCost: stats.totalCost,
+        maintenanceCost: stats.maintenanceCost,
+        totalCost: stats.combinedCost,
+        totalVolumeL: stats.totalVolumeL,
+        totalDistanceKm: stats.totalDistanceKm,
+      }
+    },
+  )
 
-  const totalCost = perVehicle.reduce((sum, v) => sum + v.totalCost, 0)
+  const fuelCost = perVehicle.reduce((sum, v) => sum + v.fuelCost, 0)
+  const maintenanceCost = perVehicle.reduce((sum, v) => sum + v.maintenanceCost, 0)
+  const totalCost = fuelCost + maintenanceCost
   const totalVolumeL = perVehicle.reduce((sum, v) => sum + v.totalVolumeL, 0)
   const totalDistanceKm = perVehicle.reduce((sum, v) => sum + v.totalDistanceKm, 0)
   const fillUpCount = entries.reduce((sum, entry) => sum + entry.fillUps.length, 0)
@@ -260,6 +310,8 @@ export function buildFleetStats(
   return {
     vehicleCount: entries.length,
     fillUpCount,
+    fuelCost,
+    maintenanceCost,
     totalCost,
     totalVolumeL,
     totalDistanceKm,

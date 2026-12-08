@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { useFillUps, useVehicle } from '../api/queries'
+import { useFillUps, useMaintenance, useVehicle } from '../api/queries'
 import type { FillUp } from '../api/fill-ups'
+import type { MaintenanceRecord } from '../api/maintenance'
 import { StatCards } from '../components/StatCards'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
@@ -13,8 +14,17 @@ import { TrendChart } from '../components/TrendChart'
 import { formatMoney, formatPricePerUnit } from '../currency'
 import { useCurrency } from '../currency-context'
 import { economyUnitLabel, loadEconomyUnit, type EconomyUnit } from '../economy'
-import { aggregateSeries, buildStatSeries, buildStats } from '../stats'
-import { filterFillUpsByRange, type TimeRange } from '../time-range'
+import {
+  aggregateSeries,
+  buildMaintenanceSeries,
+  buildStatSeries,
+  buildStats,
+} from '../stats'
+import {
+  filterFillUpsByRange,
+  filterMaintenanceByRange,
+  type TimeRange,
+} from '../time-range'
 import {
   formatNumber,
   odometerUnitLabel,
@@ -23,6 +33,7 @@ import {
 import { useUnits } from '../units-context'
 
 const EMPTY_FILL_UPS: FillUp[] = []
+const EMPTY_MAINTENANCE: MaintenanceRecord[] = []
 
 export function StatsPage() {
   const { vehicleId } = useParams()
@@ -34,8 +45,10 @@ export function StatsPage() {
 
   const vehicleQuery = useVehicle(vehicleId)
   const fillUpsQuery = useFillUps(vehicleId)
+  const maintenanceQuery = useMaintenance(vehicleId)
   const vehicle = vehicleQuery.data ?? null
   const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
+  const maintenance = maintenanceQuery.data ?? EMPTY_MAINTENANCE
 
   const [range, setRange] = useState<TimeRange>('all')
   const [period, setPeriod] = useState<'week' | 'month'>('month')
@@ -43,7 +56,14 @@ export function StatsPage() {
     () => filterFillUpsByRange(fillUps, range),
     [fillUps, range],
   )
-  const stats = useMemo(() => buildStats(filteredFillUps), [filteredFillUps])
+  const filteredMaintenance = useMemo(
+    () => filterMaintenanceByRange(maintenance, range),
+    [maintenance, range],
+  )
+  const stats = useMemo(
+    () => buildStats(filteredFillUps, filteredMaintenance),
+    [filteredFillUps, filteredMaintenance],
+  )
   const rawSeries = useMemo(
     () => buildStatSeries(stats, units, economyUnit),
     [stats, units, economyUnit],
@@ -54,21 +74,39 @@ export function StatsPage() {
       spend: aggregateSeries(rawSeries.spend, period, 'sum'),
       price: aggregateSeries(rawSeries.price, period, 'average'),
       distance: aggregateSeries(rawSeries.distance, period, 'sum'),
+      maintenance: aggregateSeries(
+        buildMaintenanceSeries(filteredMaintenance),
+        period,
+        'sum',
+      ),
     }),
-    [rawSeries, period],
+    [rawSeries, filteredMaintenance, period],
   )
 
-  if (vehicleQuery.isPending || fillUpsQuery.isPending) {
+  if (
+    vehicleQuery.isPending ||
+    fillUpsQuery.isPending ||
+    maintenanceQuery.isPending
+  ) {
     return <LoadingState label="Loading statistics…" />
   }
 
-  if (vehicleQuery.isError || fillUpsQuery.isError || !vehicle) {
+  if (
+    vehicleQuery.isError ||
+    fillUpsQuery.isError ||
+    maintenanceQuery.isError ||
+    !vehicle
+  ) {
     return (
       <section className="page">
         <p className="breadcrumb">
           <BackLink to={cameFromHome ? '/' : '/vehicles'}>← Back</BackLink>
         </p>
-        <ErrorState message={errorMessage(vehicleQuery.error ?? fillUpsQuery.error)} />
+        <ErrorState
+          message={errorMessage(
+            vehicleQuery.error ?? fillUpsQuery.error ?? maintenanceQuery.error,
+          )}
+        />
       </section>
     )
   }
@@ -126,6 +164,18 @@ export function StatsPage() {
             yUnit={symbol}
             showAverage
           />
+
+          {series.maintenance.length >= 1 ? (
+            <TrendChart
+              title={`Maintenance per ${period} (${symbol})`}
+              points={series.maintenance}
+              variant="bar"
+              formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
+              formatValue={(value) => formatMoney(value, symbol)}
+              yUnit={symbol}
+              showAverage
+            />
+          ) : null}
 
           {series.price.length >= 1 ? (
             <TrendChart

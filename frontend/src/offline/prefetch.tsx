@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 
 import { listFillUps } from '../api/fill-ups'
 import { getVehicle, listVehicles } from '../api/vehicles'
+import { listMaintenance } from '../api/maintenance'
 import { queryKeys } from '../api/queries'
 import { queryClient } from '../query-client'
 import { useOnline } from './connectivity'
@@ -37,6 +38,10 @@ export function DataPrefetch() {
             queryClient.query({
               queryKey: queryKeys.fillUps.list(vehicle.id),
               queryFn: () => listFillUps(vehicle.id),
+            }),
+            queryClient.query({
+              queryKey: queryKeys.maintenance.list(vehicle.id),
+              queryFn: () => listMaintenance(vehicle.id),
             }),
           ]),
         )

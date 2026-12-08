@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { useFillUps, useVehicles } from '../api/queries'
+import { useFillUps, useMaintenance, useVehicles } from '../api/queries'
 import type { FillUp } from '../api/fill-ups'
+import type { MaintenanceRecord } from '../api/maintenance'
 import { ChartCarousel, ChartSlide } from '../components/ChartCarousel'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
 import { ErrorState, LoadingState } from '../components/PageState'
@@ -27,6 +28,7 @@ import { useUnits } from '../units-context'
 const ACTIVE_VEHICLE_KEY = 'driveiq.activeVehicle'
 
 const EMPTY_FILL_UPS: FillUp[] = []
+const EMPTY_MAINTENANCE: MaintenanceRecord[] = []
 
 function loadActiveVehicleId(): string | null {
   try {
@@ -64,10 +66,15 @@ export function HomePage() {
 
   const fillUpsQuery = useFillUps(effectiveSelectedId ?? undefined)
   const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
+  const maintenanceQuery = useMaintenance(effectiveSelectedId ?? undefined)
+  const maintenance = maintenanceQuery.data ?? EMPTY_MAINTENANCE
 
   const selectedVehicle =
     vehicles.find((vehicle) => vehicle.id === effectiveSelectedId) ?? null
-  const stats = useMemo(() => buildStats(fillUps), [fillUps])
+  const stats = useMemo(
+    () => buildStats(fillUps, maintenance),
+    [fillUps, maintenance],
+  )
   const series = useMemo(() => {
     const raw = buildStatSeries(stats, units, economyUnit)
     return {
@@ -82,8 +89,11 @@ export function HomePage() {
   )
 
   const loading =
-    vehiclesQuery.isPending || (fillUpsQuery.isPending && Boolean(effectiveSelectedId))
-  const loadError = vehiclesQuery.error ?? fillUpsQuery.error
+    vehiclesQuery.isPending ||
+    ((fillUpsQuery.isPending || maintenanceQuery.isPending) &&
+      Boolean(effectiveSelectedId))
+  const loadError =
+    vehiclesQuery.error ?? fillUpsQuery.error ?? maintenanceQuery.error
 
   const statsUrl = effectiveSelectedId
     ? `/vehicles/${effectiveSelectedId}/stats`
@@ -137,6 +147,7 @@ export function HomePage() {
           onRetry={() => {
             void vehiclesQuery.refetch()
             void fillUpsQuery.refetch()
+            void maintenanceQuery.refetch()
           }}
         />
       ) : null}

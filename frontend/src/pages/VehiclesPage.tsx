@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useVehicles } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { SegmentedControl } from '../components/SegmentedControl'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { formatDate } from '../dates'
 
@@ -43,26 +44,15 @@ export function VehiclesPage() {
         </div>
       ) : null}
 
-      <div className="segmented" role="tablist" aria-label="Vehicle lists">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={filter === 'active'}
-          className={`segmented__item${filter === 'active' ? ' segmented__item--active' : ''}`}
-          onClick={() => changeFilter('active')}
-        >
-          Active
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={filter === 'archived'}
-          className={`segmented__item${filter === 'archived' ? ' segmented__item--active' : ''}`}
-          onClick={() => changeFilter('archived')}
-        >
-          Archived
-        </button>
-      </div>
+      <SegmentedControl
+        ariaLabel="Vehicle lists"
+        value={filter}
+        onChange={changeFilter}
+        options={[
+          { value: 'active', label: 'Active' },
+          { value: 'archived', label: 'Archived' },
+        ]}
+      />
 
       {query.isPending ? (
         <LoadingState label="Loading vehicles…" />

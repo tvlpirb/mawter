@@ -13,6 +13,7 @@ import { type FillUp, type FillUpInput } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
 import { useCurrency } from '../currency-context'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { SegmentedControl } from '../components/SegmentedControl'
 import { BackLink } from '../components/BackLink'
 import { splitFilledAt, todayISO } from '../dates'
 import { deriveLinkedValues, type LinkedField } from '../fillup-math'
@@ -554,23 +555,20 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
                 : 'Enter the full odometer for your first fill-up.'
             }
           >
-            <div className="segmented" role="group">
-              <button
-                type="button"
-                className={`segmented__item${values.mode === 'odometer' ? ' segmented__item--active' : ''}`}
-                onClick={() => switchMode('odometer')}
-              >
-                Odometer
-              </button>
-              <button
-                type="button"
-                className={`segmented__item${values.mode === 'distance' ? ' segmented__item--active' : ''}`}
-                disabled={!distanceEnabled}
-                onClick={() => switchMode('distance')}
-              >
-                Distance driven
-              </button>
-            </div>
+            <SegmentedControl
+              role="group"
+              ariaLabel="Entry mode"
+              value={values.mode}
+              onChange={switchMode}
+              options={[
+                { value: 'odometer', label: 'Odometer' },
+                {
+                  value: 'distance',
+                  label: 'Distance driven',
+                  disabled: !distanceEnabled,
+                },
+              ]}
+            />
           </Field>
 
           {values.mode === 'odometer' ? (

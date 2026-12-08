@@ -2,6 +2,7 @@ import { get, set } from 'idb-keyval'
 
 import type { FillUpInput, FillUpUpdate } from '../api/fill-ups'
 import type { VehicleInput, VehicleUpdate } from '../api/vehicles'
+import type { MaintenanceInput, MaintenanceUpdate } from '../api/maintenance'
 import { userScopedKey } from '../auth/session'
 
 /** Queued writes are stored per account so users never see each other's. */
@@ -28,6 +29,25 @@ export type OfflineOp =
       body: FillUpUpdate
     }
   | { id: string; kind: 'delete-fill-up'; vehicleId: string; fillUpId: string }
+  | {
+      id: string
+      kind: 'create-maintenance'
+      vehicleId: string
+      body: MaintenanceInput & { id: string }
+    }
+  | {
+      id: string
+      kind: 'update-maintenance'
+      vehicleId: string
+      recordId: string
+      body: MaintenanceUpdate
+    }
+  | {
+      id: string
+      kind: 'delete-maintenance'
+      vehicleId: string
+      recordId: string
+    }
 
 type Listener = () => void
 

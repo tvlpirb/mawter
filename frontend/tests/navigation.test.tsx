@@ -257,6 +257,41 @@ describe('persistent tab navigation', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
+  it('returns Home when cancelling a fill-up opened from the Home FAB', async () => {
+    const router = renderApp('/')
+
+    // Wait for the vehicle to load so the FAB targets the fill-up form.
+    await screen.findByRole('heading', { name: 'Civic' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add fill-up' }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/vehicles/${VEHICLE.id}/fill-ups/new`,
+      ),
+    )
+
+    fireEvent.click(await screen.findByText('Cancel'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('does not remember a cancelled form as the tab level', async () => {
+    const router = renderApp('/')
+
+    await screen.findByRole('heading', { name: 'Civic' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Add fill-up' }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/vehicles/${VEHICLE.id}/fill-ups/new`,
+      ),
+    )
+    fireEvent.click(await screen.findByText('Cancel'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/vehicles'),
+    )
+  })
+
   it('does not refetch a tab when returning to it', async () => {
     const fetchMock = vi.fn(async (input: unknown) => {
       const url = String(input)

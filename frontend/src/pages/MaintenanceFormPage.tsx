@@ -1,0 +1,443 @@
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+
+import { ApiError, errorMessage } from '../api/client'
+import type { FillUp } from '../api/fill-ups'
+import type { MaintenanceRecord } from '../api/maintenance'
+import {
+  useCreateMaintenance,
+  useFillUps,
+  useMaintenance,
+  useUpdateMaintenance,
+  useVehicle,
+} from '../api/queries'
+import { BackLink } from '../components/BackLink'
+import { ErrorState, LoadingState } from '../components/PageState'
+import { useCurrency } from '../currency-context'
+import { todayISO } from '../dates'
+import { SERVICE_TYPE_PRESETS, isPresetServiceType } from '../maintenance-types'
+import {
+  convertDisplayToKilometers,
+  formatOdometer,
+  odometerToInput,
+  odometerUnitLabel,
+} from '../units'
+import { useUnits } from '../units-context'
+
+type Mode = 'create' | 'edit'
+
+const EMPTY_RECORDS: MaintenanceRecord[] = []
+const EMPTY_FILL_UPS: FillUp[] = []
+
+type FormValues = {
+  typeMode: string
+  customType: string
+  date: string
+  odometer: string
+  cost: string
+  vendor: string
+  notes: string
+}
+
+const EMPTY: FormValues = {
+  typeMode: 'oil_change',
+  customType: '',
+  date: '',
+  odometer: '',
+  cost: '',
+  vendor: '',
+  notes: '',
+}
+
+const FIELD_IDS: Record<string, string> = {
+  service_type: 'maintenance-type',
+  performed_at: 'maintenance-date',
+  odometer_km: 'maintenance-odometer',
+  cost: 'maintenance-cost',
+  vendor: 'maintenance-vendor',
+  notes: 'maintenance-notes',
+}
+
+function focusFirstError(errors: Record<string, string>): void {
+  const first = Object.keys(errors)[0]
+  if (!first) {
+    return
+  }
+  const id = FIELD_IDS[first]
+  if (id) {
+    setTimeout(() => document.getElementById(id)?.focus(), 0)
+  }
+}
+
+function typeValue(values: FormValues): string {
+  return values.typeMode === 'custom' ? values.customType.trim() : values.typeMode
+}
+
+function validate(values: FormValues): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (!typeValue(values)) {
+    errors.service_type = 'Service type is required.'
+  } else if (typeValue(values).length > 80) {
+    errors.service_type = 'Service type must be 80 characters or fewer.'
+  }
+  if (!values.date) {
+    errors.performed_at = 'Date is required.'
+  } else if (values.date > todayISO()) {
+    errors.performed_at = 'Date cannot be in the future.'
+  }
+  const odometer = Number(values.odometer)
+  if (!values.odometer.trim()) {
+    errors.odometer_km = 'Odometer is required.'
+  } else if (!Number.isFinite(odometer) || odometer < 0) {
+    errors.odometer_km = 'Enter an odometer of 0 or greater.'
+  }
+  if (values.cost.trim()) {
+    const cost = Number(values.cost)
+    if (!Number.isFinite(cost) || cost < 0) {
+      errors.cost = 'Enter a cost of 0 or greater.'
+    }
+  }
+  if (values.vendor.trim().length > 80) {
+    errors.vendor = 'Vendor must be 80 characters or fewer.'
+  }
+  if (values.notes.trim().length > 2000) {
+    errors.notes = 'Notes must be 2000 characters or fewer.'
+  }
+  return errors
+}
+
+type FieldProps = {
+  id: string
+  label: string
+  required?: boolean
+  error?: string
+  hint?: string
+  full?: boolean
+  children: ReactNode
+}
+
+function Field({ id, label, required, error, hint, full, children }: FieldProps) {
+  return (
+    <div
+      className={`field${full ? ' field--full' : ''}${error ? ' field--invalid' : ''}`}
+    >
+      <label htmlFor={id}>
+        {label}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </label>
+      {children}
+      {hint ? <p className="field__hint">{hint}</p> : null}
+      {error ? (
+        <p className="field__error" id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+export function MaintenanceFormPage({ mode }: { mode: Mode }) {
+  const isEdit = mode === 'edit'
+  const { vehicleId, recordId } = useParams()
+  const navigate = useNavigate()
+  const { units } = useUnits()
+  const { symbol } = useCurrency()
+
+  const vehicleQuery = useVehicle(vehicleId)
+  const maintenanceQuery = useMaintenance(vehicleId)
+  const fillUpsQuery = useFillUps(vehicleId)
+  const vehicle = vehicleQuery.data ?? null
+  const records = maintenanceQuery.data ?? EMPTY_RECORDS
+  const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
+  const editing = isEdit
+    ? (records.find((record) => record.id === recordId) ?? null)
+    : null
+
+  const [values, setValues] = useState<FormValues>(EMPTY)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const createMutation = useCreateMaintenance(vehicleId ?? '')
+  const updateMutation = useUpdateMaintenance(vehicleId ?? '', recordId ?? '')
+
+  const loading =
+    vehicleQuery.isPending || maintenanceQuery.isPending || fillUpsQuery.isPending
+  const loadError = vehicleQuery.isError
+    ? errorMessage(vehicleQuery.error)
+    : maintenanceQuery.isError
+      ? errorMessage(maintenanceQuery.error)
+      : isEdit && !loading && !editing
+        ? 'Maintenance record not found.'
+        : ''
+
+  const suggestedOdometerKm = useMemo(() => {
+    const candidates = [
+      vehicle?.starting_odometer_km ?? null,
+      ...fillUps.map((fillUp) => fillUp.odometer_km),
+      ...records.map((record) => record.odometer_km),
+    ].filter((value): value is number => value !== null)
+    return candidates.length > 0 ? Math.max(...candidates) : null
+  }, [vehicle, fillUps, records])
+
+  // Seed the form once the data is ready.
+  // oxlint-disable react/set-state-in-effect
+  useEffect(() => {
+    if (loading || loadError) {
+      return
+    }
+    if (isEdit && editing) {
+      const preset = isPresetServiceType(editing.service_type)
+      setValues({
+        typeMode: preset ? editing.service_type : 'custom',
+        customType: preset ? '' : editing.service_type,
+        date: editing.performed_at,
+        odometer: odometerToInput(editing.odometer_km, units),
+        cost: editing.cost === null ? '' : String(editing.cost),
+        vendor: editing.vendor ?? '',
+        notes: editing.notes ?? '',
+      })
+    } else if (!isEdit) {
+      setValues({
+        ...EMPTY,
+        date: todayISO(),
+        odometer: odometerToInput(suggestedOdometerKm, units),
+      })
+    }
+  }, [loading, loadError, isEdit, editing, units, suggestedOdometerKm])
+  // oxlint-enable react/set-state-in-effect
+
+  const change =
+    (field: keyof FormValues) =>
+    (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      setValues((current) => ({ ...current, [field]: event.target.value }))
+      setFieldErrors((current) => {
+        if (!(field in current)) {
+          return current
+        }
+        const next = { ...current }
+        delete next[field]
+        return next
+      })
+    }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const errors = validate(values)
+    setFieldErrors(errors)
+    setFormError('')
+    if (Object.keys(errors).length > 0) {
+      focusFirstError(errors)
+      return
+    }
+    if (!vehicleId) {
+      return
+    }
+
+    const payload = {
+      service_type: typeValue(values),
+      performed_at: values.date,
+      odometer_km: Math.round(convertDisplayToKilometers(Number(values.odometer), units) * 10) / 10,
+      cost: values.cost.trim() ? Number(values.cost) : null,
+      vendor: values.vendor.trim() || null,
+      notes: values.notes.trim() || null,
+    }
+
+    setSubmitting(true)
+    try {
+      if (isEdit && recordId) {
+        await updateMutation.mutateAsync(payload)
+      } else {
+        await createMutation.mutateAsync(payload)
+      }
+      navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setFieldErrors(error.fieldErrors)
+        setFormError(error.detail)
+        focusFirstError(error.fieldErrors)
+      } else {
+        setFormError(errorMessage(error))
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (loading) {
+    return <LoadingState label="Loading maintenance…" />
+  }
+
+  if (loadError || !vehicle) {
+    return (
+      <section className="page">
+        <p className="breadcrumb">
+          <BackLink to={`/vehicles/${vehicleId ?? ''}`}>← Back</BackLink>
+        </p>
+        <ErrorState message={loadError || 'Vehicle not found.'} />
+      </section>
+    )
+  }
+
+  const backTo = `/vehicles/${vehicle.id}`
+  const odometerLabel = odometerUnitLabel(units)
+
+  return (
+    <section className="page">
+      <p className="breadcrumb">
+        <BackLink to={backTo}>← Back</BackLink>
+      </p>
+
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Maintenance</p>
+          <h1>{isEdit ? 'Edit maintenance' : 'Add maintenance'}</h1>
+        </div>
+        <button
+          type="submit"
+          form="maintenance-form"
+          className="button button--primary"
+          disabled={submitting}
+        >
+          ✓ Save
+        </button>
+      </header>
+
+      {formError ? (
+        <div className="alert" role="alert">
+          {formError}
+        </div>
+      ) : null}
+
+      <form
+        id="maintenance-form"
+        className="panel form"
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+      >
+        <div className="field-grid">
+          <Field
+            id="maintenance-type"
+            label="Service"
+            required
+            error={fieldErrors.service_type}
+            hint={
+              suggestedOdometerKm !== null && !isEdit
+                ? `Last known odometer: ${formatOdometer(suggestedOdometerKm, units)}`
+                : undefined
+            }
+            full
+          >
+            <select
+              id="maintenance-type"
+              value={values.typeMode}
+              onChange={change('typeMode')}
+              aria-invalid={Boolean(fieldErrors.service_type)}
+            >
+              {SERVICE_TYPE_PRESETS.map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {preset.label}
+                </option>
+              ))}
+              <option value="custom">Custom…</option>
+            </select>
+            {values.typeMode === 'custom' ? (
+              <input
+                aria-label="Custom service type"
+                placeholder="Describe the service"
+                value={values.customType}
+                onChange={change('customType')}
+                autoComplete="off"
+              />
+            ) : null}
+          </Field>
+
+          <Field
+            id="maintenance-date"
+            label="Date"
+            required
+            error={fieldErrors.performed_at}
+          >
+            <input
+              id="maintenance-date"
+              type="date"
+              max={todayISO()}
+              value={values.date}
+              onChange={change('date')}
+              aria-invalid={Boolean(fieldErrors.performed_at)}
+            />
+          </Field>
+
+          <Field
+            id="maintenance-odometer"
+            label={`Odometer (${odometerLabel})`}
+            required
+            error={fieldErrors.odometer_km}
+          >
+            <input
+              id="maintenance-odometer"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={values.odometer}
+              onChange={change('odometer')}
+              aria-invalid={Boolean(fieldErrors.odometer_km)}
+            />
+          </Field>
+
+          <Field
+            id="maintenance-cost"
+            label={`Cost (${symbol})`}
+            error={fieldErrors.cost}
+          >
+            <input
+              id="maintenance-cost"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              placeholder={`${symbol}0.00`}
+              value={values.cost}
+              onChange={change('cost')}
+              aria-invalid={Boolean(fieldErrors.cost)}
+            />
+          </Field>
+
+          <Field id="maintenance-vendor" label="Vendor" error={fieldErrors.vendor}>
+            <input
+              id="maintenance-vendor"
+              value={values.vendor}
+              onChange={change('vendor')}
+              autoComplete="off"
+              aria-invalid={Boolean(fieldErrors.vendor)}
+            />
+          </Field>
+
+          <Field id="maintenance-notes" label="Notes" error={fieldErrors.notes} full>
+            <textarea
+              id="maintenance-notes"
+              rows={3}
+              value={values.notes}
+              onChange={change('notes')}
+              aria-invalid={Boolean(fieldErrors.notes)}
+            />
+          </Field>
+        </div>
+
+        <div className="form-actions">
+          <BackLink className="button button--ghost" to={backTo}>
+            Cancel
+          </BackLink>
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={submitting}
+          >
+            {submitting ? 'Saving…' : 'Save maintenance'}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}

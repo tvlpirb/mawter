@@ -3,6 +3,7 @@ import { Route } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { ActivityPage } from './pages/ActivityPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
+import { MaintenanceFormPage } from './pages/MaintenanceFormPage'
 import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -28,6 +29,14 @@ export const appRoutes = (
       <Route
         path=":vehicleId/fill-ups/:fillUpId/edit"
         element={<FillUpFormPage mode="edit" />}
+      />
+      <Route
+        path=":vehicleId/maintenance/new"
+        element={<MaintenanceFormPage mode="create" />}
+      />
+      <Route
+        path=":vehicleId/maintenance/:recordId/edit"
+        element={<MaintenanceFormPage mode="edit" />}
       />
     </Route>
     <Route path="activity" element={<ActivityPage />} />

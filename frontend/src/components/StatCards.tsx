@@ -42,8 +42,19 @@ export function StatCards({ stats, vehicle, units, symbol, economyUnit }: Props)
         label="Distance"
         value={formatOdometer(stats.totalDistanceKm, units)}
       />
-      <StatCard label="Spent" value={formatMoney(stats.totalCost, symbol)} />
+      <StatCard
+        label="Fuel spend"
+        value={formatMoney(stats.totalCost, symbol)}
+      />
       <StatCard label="Fuel" value={formatVolume(stats.totalVolumeL, units)} />
+      <StatCard
+        label="Maintenance"
+        value={formatMoney(stats.maintenanceCost, symbol)}
+      />
+      <StatCard
+        label="Total spend"
+        value={formatMoney(stats.combinedCost, symbol)}
+      />
       <StatCard
         label="Avg economy"
         value={formatEconomy(stats.averageEconomyKmPerL, economyUnit)}
@@ -51,8 +62,13 @@ export function StatCards({ stats, vehicle, units, symbol, economyUnit }: Props)
       <StatCard
         label="Cost / distance"
         value={
-          stats.totalDistanceKm > 0
-            ? formatCostPerDistance(stats.totalCost, stats.totalDistanceKm, units, symbol)
+          stats.combinedCostPerDistance !== null
+            ? formatCostPerDistance(
+                stats.combinedCost,
+                stats.totalDistanceKm,
+                units,
+                symbol,
+              )
             : '—'
         }
       />

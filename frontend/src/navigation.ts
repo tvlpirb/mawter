@@ -51,6 +51,14 @@ export function tabDef(key: TabKey): TabDef {
 
 const TAB_PATH_KEY = 'driveiq.tabPath'
 
+/**
+ * Form screens are transient: cancelling or saving should not make a tab
+ * reopen them later. They end in `/new` or `/edit`.
+ */
+export function isTransientPath(pathname: string): boolean {
+  return pathname.endsWith('/new') || pathname.endsWith('/edit')
+}
+
 /** The last route reached on each tab, persisted for the browser tab session. */
 export function loadTabPaths(): Partial<Record<TabKey, string>> {
   try {
@@ -62,7 +70,7 @@ export function loadTabPaths(): Partial<Record<TabKey, string>> {
     const result: Partial<Record<TabKey, string>> = {}
     for (const tab of TABS) {
       const value = parsed[tab.key]
-      if (typeof value === 'string') {
+      if (typeof value === 'string' && !isTransientPath(value)) {
         result[tab.key] = value
       }
     }
@@ -75,7 +83,7 @@ export function loadTabPaths(): Partial<Record<TabKey, string>> {
 /** Record `pathname` as the current level of the tab it belongs to. */
 export function rememberTabPath(pathname: string): void {
   const key = tabKeyFromPath(pathname)
-  if (!key) {
+  if (!key || isTransientPath(pathname)) {
     return
   }
   try {

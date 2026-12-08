@@ -31,6 +31,9 @@ function stubApi(): void {
     'fetch',
     vi.fn(async (input: unknown) => {
       const url = String(input)
+      if (url.includes('/maintenance')) {
+        return jsonResponse({ items: [] })
+      }
       if (url.includes('/fill-ups')) {
         return jsonResponse({ items: [] })
       }

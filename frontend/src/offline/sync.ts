@@ -11,6 +11,11 @@ import {
   deleteFillUp,
   updateFillUp,
 } from '../api/fill-ups'
+import {
+  createMaintenance,
+  deleteMaintenance,
+  updateMaintenance,
+} from '../api/maintenance'
 import { queryClient } from '../query-client'
 import { listOps, removeOp, type OfflineOp } from './queue'
 
@@ -48,6 +53,15 @@ async function replay(op: OfflineOp): Promise<void> {
     case 'delete-fill-up':
       await deleteFillUp(op.vehicleId, op.fillUpId).catch(ignoreNotFound)
       return
+    case 'create-maintenance':
+      await createMaintenance(op.vehicleId, op.body)
+      return
+    case 'update-maintenance':
+      await updateMaintenance(op.vehicleId, op.recordId, op.body)
+      return
+    case 'delete-maintenance':
+      await deleteMaintenance(op.vehicleId, op.recordId).catch(ignoreNotFound)
+      return
   }
 }
 
@@ -67,6 +81,7 @@ export async function runSync(): Promise<number> {
   if (synced > 0) {
     await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
     await queryClient.invalidateQueries({ queryKey: ['fill-ups'] })
+    await queryClient.invalidateQueries({ queryKey: ['maintenance'] })
   }
   return synced
 }

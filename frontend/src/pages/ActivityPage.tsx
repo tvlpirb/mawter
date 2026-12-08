@@ -9,6 +9,7 @@ import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateShort } from '../dates'
 import { formatEconomy, loadEconomyUnit, type EconomyUnit } from '../economy'
+import { maintenanceTypeLabel } from '../maintenance-types'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
@@ -40,34 +41,62 @@ export function ActivityPage() {
       {months.length === 0 ? (
         <div className="empty-state">
           <h3>No activity yet</h3>
-          <p>Fill-ups will appear here across all your vehicles.</p>
+          <p>Fill-ups and maintenance will appear here across all your vehicles.</p>
         </div>
       ) : (
         months.map((month) => (
           <section className="activity-month" key={month.key}>
             <h2 className="activity-month__title">{month.label}</h2>
             <ul className="activity-list">
-              {month.entries.map(({ vehicle, entry }) => {
-                const cost = entry.fillUp.volume_l * entry.fillUp.price_per_liter
+              {month.items.map((item) => {
+                if (item.kind === 'fill-up') {
+                  const cost =
+                    item.fillUp.volume_l * item.fillUp.price_per_liter
+                  return (
+                    <li key={`fill-${item.fillUp.id}`}>
+                      <Link
+                        className="activity-row"
+                        to={`/vehicles/${item.vehicle.id}`}
+                        viewTransition
+                      >
+                        <span className="activity-row__date">
+                          {formatDateShort(item.fillUp.filled_at)}
+                        </span>
+                        <span className="activity-row__meta">
+                          <strong>{item.vehicle.name}</strong>
+                          <span>
+                            Fuel · {formatOdometer(item.fillUp.odometer_km, units)} ·{' '}
+                            {formatMoney(cost, symbol)}
+                          </span>
+                        </span>
+                        <span className="activity-row__economy">
+                          {formatEconomy(item.entry.economyKmPerL, economyUnit)}
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                }
+
+                const { record } = item
                 return (
-                  <li key={entry.fillUp.id}>
+                  <li key={`maintenance-${record.id}`}>
                     <Link
                       className="activity-row"
-                      to={`/vehicles/${vehicle.id}`}
+                      to={`/vehicles/${item.vehicle.id}`}
                       viewTransition
                     >
                       <span className="activity-row__date">
-                        {formatDateShort(entry.fillUp.filled_at)}
+                        {formatDateShort(record.performed_at)}
                       </span>
                       <span className="activity-row__meta">
-                        <strong>{vehicle.name}</strong>
+                        <strong>{item.vehicle.name}</strong>
                         <span>
-                          {formatOdometer(entry.fillUp.odometer_km, units)} ·{' '}
-                          {formatMoney(cost, symbol)}
+                          {maintenanceTypeLabel(record.service_type)} ·{' '}
+                          {formatOdometer(record.odometer_km, units)}
                         </span>
                       </span>
                       <span className="activity-row__economy">
-                        {formatEconomy(entry.economyKmPerL, economyUnit)}
+                        {record.cost === null ? '—' : formatMoney(record.cost, symbol)}
                       </span>
                     </Link>
                   </li>

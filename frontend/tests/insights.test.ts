@@ -100,16 +100,53 @@ describe('buildFleetStats', () => {
 })
 
 describe('buildActivity', () => {
+  it('includes maintenance alongside fill-ups', () => {
+    const v1 = makeVehicle('v1', 'A')
+    const months = buildActivity([
+      {
+        vehicle: v1,
+        fillUps: [makeFillUp('a', 'v1', '2026-03-01T10:00:00', 1000)],
+        maintenance: [
+          {
+            id: 'm1',
+            vehicle_id: 'v1',
+            service_type: 'oil_change',
+            performed_at: '2026-03-05',
+            odometer_km: 1100,
+            cost: 120,
+            vendor: null,
+            notes: null,
+            created_at: '2026-03-05T00:00:00Z',
+            updated_at: '2026-03-05T00:00:00Z',
+          },
+        ],
+      },
+    ])
+
+    expect(months[0]?.items.map((item) => item.kind)).toEqual([
+      'maintenance',
+      'fill-up',
+    ])
+  })
+
   it('groups entries by month across vehicles, newest first', () => {
     const v1 = makeVehicle('v1', 'A')
     const v2 = makeVehicle('v2', 'B')
     const months = buildActivity([
-      { vehicle: v1, fillUps: [makeFillUp('a', 'v1', '2026-03-01T10:00:00', 1000)] },
-      { vehicle: v2, fillUps: [makeFillUp('b', 'v2', '2026-01-01T10:00:00', 500)] },
+      {
+        vehicle: v1,
+        fillUps: [makeFillUp('a', 'v1', '2026-03-01T10:00:00', 1000)],
+        maintenance: [],
+      },
+      {
+        vehicle: v2,
+        fillUps: [makeFillUp('b', 'v2', '2026-01-01T10:00:00', 500)],
+        maintenance: [],
+      },
     ])
 
     expect(months.map((month) => month.key)).toEqual(['2026-03', '2026-01'])
-    expect(months[0]?.entries[0]?.vehicle.id).toBe('v1')
-    expect(months[1]?.entries[0]?.vehicle.id).toBe('v2')
+    expect(months[0]?.items[0]?.vehicle.id).toBe('v1')
+    expect(months[1]?.items[0]?.vehicle.id).toBe('v2')
   })
 })

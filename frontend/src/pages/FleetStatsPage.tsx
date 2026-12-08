@@ -89,7 +89,14 @@ export function FleetStatsPage() {
           <div className="stats-grid">
             <StatCard label="Vehicles" value={String(stats.vehicleCount)} />
             <StatCard label="Fill-ups" value={String(stats.fillUpCount)} />
-            <StatCard label="Spent" value={formatMoney(stats.totalCost, symbol)} />
+            <StatCard
+              label="Total spend"
+              value={formatMoney(stats.totalCost, symbol)}
+            />
+            <StatCard
+              label="Maintenance"
+              value={formatMoney(stats.maintenanceCost, symbol)}
+            />
             <StatCard label="Fuel" value={formatVolume(stats.totalVolumeL, units)} />
             <StatCard
               label="Distance"
@@ -127,7 +134,7 @@ export function FleetStatsPage() {
 
           {costByVehicle.length > 0 ? (
             <TrendChart
-              title={`Spend by vehicle (${symbol})`}
+              title={`Spend by vehicle, fuel + maintenance (${symbol})`}
               points={costByVehicle}
               variant="bar"
               formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}

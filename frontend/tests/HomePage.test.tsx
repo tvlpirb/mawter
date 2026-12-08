@@ -35,6 +35,9 @@ function stubFetch(vehicles: Vehicle[]) {
     if (url.includes('/health')) {
       return Promise.resolve(jsonResponse({ status: 'ok', database: 'connected' }))
     }
+    if (url.includes('/maintenance')) {
+      return Promise.resolve(jsonResponse({ items: [] }))
+    }
     if (url.includes('/fill-ups')) {
       return Promise.resolve(jsonResponse({ items: [] }))
     }

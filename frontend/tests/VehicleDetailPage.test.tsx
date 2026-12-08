@@ -58,6 +58,9 @@ afterEach(() => {
 describe('VehicleDetailPage', () => {
   it('archives after confirmation and offers restore', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/maintenance')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
       if (String(input).includes('/fill-ups')) {
         return Promise.resolve(jsonResponse({ items: [] }))
       }
@@ -93,6 +96,9 @@ describe('VehicleDetailPage', () => {
 
   it('restores an archived vehicle', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/maintenance')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
       if (String(input).includes('/fill-ups')) {
         return Promise.resolve(jsonResponse({ items: [] }))
       }
@@ -114,6 +120,9 @@ describe('VehicleDetailPage', () => {
 
   it('warns about cascading logs before permanent deletion', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/maintenance')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
       if (String(input).includes('/fill-ups')) {
         return Promise.resolve(jsonResponse({ items: [] }))
       }
@@ -145,8 +154,35 @@ describe('VehicleDetailPage', () => {
     )
   })
 
+  it('switches between the mileage and maintenance logs', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (String(input).includes('/maintenance')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        if (String(input).includes('/fill-ups')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        return Promise.resolve(jsonResponse(activeVehicle))
+      }),
+    )
+
+    renderDetail()
+
+    expect(await screen.findByText('No fill-ups yet')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Maintenance' }))
+    expect(await screen.findByText('No maintenance yet')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Mileage log' }))
+    expect(await screen.findByText('No fill-ups yet')).toBeInTheDocument()
+  })
+
   it('keeps vehicle details when the fill-up list fails to load', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input).includes('/maintenance')) {
+        return Promise.resolve(jsonResponse({ items: [] }))
+      }
       if (String(input).includes('/fill-ups')) {
         return Promise.reject(new TypeError('Failed to fetch'))
       }

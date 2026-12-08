@@ -10,7 +10,9 @@ import {
   useVehicle,
 } from '../api/queries'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { SegmentedControl } from '../components/SegmentedControl'
 import { FillUpList } from '../components/FillUpList'
+import { MaintenanceList } from '../components/MaintenanceList'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
 import { VehicleAvatar } from '../components/VehicleAvatar'
@@ -34,6 +36,7 @@ export function VehicleDetailPage() {
   const deleteMutation = useDeleteVehicle(vehicleId ?? '')
 
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [logTab, setLogTab] = useState<'fuel' | 'maintenance'>('fuel')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
 
@@ -140,6 +143,15 @@ export function VehicleDetailPage() {
           >
             Edit
           </Link>
+          {!vehicle.archived_at ? (
+            <Link
+              className="button button--ghost"
+              to={`/vehicles/${vehicle.id}/maintenance/new`}
+              viewTransition
+            >
+              Add maintenance
+            </Link>
+          ) : null}
           <Link
             className="button button--ghost"
             to={`/vehicles/${vehicle.id}/stats`}
@@ -210,7 +222,22 @@ export function VehicleDetailPage() {
         </div>
       </dl>
 
-      <FillUpList vehicle={vehicle} />
+      <SegmentedControl
+        className="vehicle-logs"
+        ariaLabel="Vehicle log"
+        value={logTab}
+        onChange={setLogTab}
+        options={[
+          { value: 'fuel', label: 'Mileage log' },
+          { value: 'maintenance', label: 'Maintenance' },
+        ]}
+      />
+
+      {logTab === 'fuel' ? (
+        <FillUpList vehicle={vehicle} />
+      ) : (
+        <MaintenanceList vehicle={vehicle} />
+      )}
 
       <ConfirmDialog
         open={dialog === 'archive'}

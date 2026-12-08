@@ -7,6 +7,7 @@ import { usePresence } from '../hooks/usePresence'
 import type { FillUp } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
+import { SegmentedControl } from './SegmentedControl'
 import { ErrorState, LoadingState } from './PageState'
 import { formatDateShort } from '../dates'
 import { formatMoney, formatPricePerUnit } from '../currency'
@@ -93,21 +94,18 @@ export function FillUpList({ vehicle }: Props) {
   return (
     <div className="fillups">
       <div className="fillups__header">
-        <h2>Mileage log</h2>
+        <h2>Fill-ups</h2>
         <div className="fillups__header-actions">
-          <div className="segmented" role="group" aria-label="Economy unit">
-            {ECONOMY_UNITS.map((unit) => (
-              <button
-                key={unit}
-                type="button"
-                className={`segmented__item${economyUnit === unit ? ' segmented__item--active' : ''}`}
-                aria-pressed={economyUnit === unit}
-                onClick={() => selectEconomyUnit(unit)}
-              >
-                {economyUnitLabel(unit)}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            role="group"
+            ariaLabel="Economy unit"
+            value={economyUnit}
+            onChange={selectEconomyUnit}
+            options={ECONOMY_UNITS.map((unit) => ({
+              value: unit,
+              label: economyUnitLabel(unit),
+            }))}
+          />
           {!vehicle.archived_at ? (
             <Link
               className="button button--primary"

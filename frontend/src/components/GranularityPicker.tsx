@@ -1,4 +1,5 @@
 import type { Granularity } from '../stats'
+import { SegmentedControl } from './SegmentedControl'
 
 type Period = Extract<Granularity, 'week' | 'month'>
 
@@ -14,19 +15,11 @@ type Props = {
 
 export function GranularityPicker({ value, onChange }: Props) {
   return (
-    <div className="segmented" role="tablist" aria-label="Chart period">
-      {PERIODS.map((period) => (
-        <button
-          key={period.value}
-          type="button"
-          role="tab"
-          aria-selected={value === period.value}
-          className={`segmented__item${value === period.value ? ' segmented__item--active' : ''}`}
-          onClick={() => onChange(period.value)}
-        >
-          {period.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      ariaLabel="Chart period"
+      value={value}
+      onChange={onChange}
+      options={PERIODS}
+    />
   )
 }

@@ -40,3 +40,15 @@ export function filterFillUpsByRange<T extends { filled_at: string }>(
   }
   return fillUps.filter((fillUp) => fillUp.filled_at >= start)
 }
+
+
+export function filterMaintenanceByRange<T extends { performed_at: string }>(
+  records: T[],
+  range: TimeRange,
+): T[] {
+  const start = timeRangeStart(range)
+  if (start === null) {
+    return records
+  }
+  return records.filter((record) => record.performed_at >= start)
+}

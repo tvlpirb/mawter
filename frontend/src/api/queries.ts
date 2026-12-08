@@ -14,6 +14,15 @@ import {
   type VehicleUpdate,
 } from './vehicles'
 import {
+  createMaintenance,
+  deleteMaintenance,
+  listMaintenance,
+  updateMaintenance,
+  type MaintenanceInput,
+  type MaintenanceRecord,
+  type MaintenanceUpdate,
+} from './maintenance'
+import {
   createFillUp,
   deleteFillUp,
   listFillUps,
@@ -36,6 +45,10 @@ export const queryKeys = {
   fillUps: {
     all: ['fill-ups'] as const,
     list: (vehicleId: string) => ['fill-ups', 'list', vehicleId] as const,
+  },
+  maintenance: {
+    all: ['maintenance'] as const,
+    list: (vehicleId: string) => ['maintenance', 'list', vehicleId] as const,
   },
 }
 
@@ -72,17 +85,27 @@ export function useFleetData() {
       queryFn: () => listFillUps(vehicle.id),
     })),
   })
+  const maintenanceQueries = useQueries({
+    queries: vehicles.map((vehicle) => ({
+      queryKey: queryKeys.maintenance.list(vehicle.id),
+      queryFn: () => listMaintenance(vehicle.id),
+    })),
+  })
 
   return {
     entries: vehicles.map((vehicle, index) => ({
       vehicle,
       fillUps: fillUpsQueries[index]?.data ?? [],
+      maintenance: maintenanceQueries[index]?.data ?? [],
     })),
     pending:
-      vehiclesQuery.isPending || fillUpsQueries.some((query) => query.isPending),
+      vehiclesQuery.isPending ||
+      fillUpsQueries.some((query) => query.isPending) ||
+      maintenanceQueries.some((query) => query.isPending),
     error:
       vehiclesQuery.error ??
       fillUpsQueries.find((query) => query.error)?.error ??
+      maintenanceQueries.find((query) => query.error)?.error ??
       null,
   }
 }
@@ -287,6 +310,106 @@ export function useDeleteFillUp(vehicleId: string) {
         prev.filter((entry) => entry.id !== fillUpId),
       )
       await enqueueOp({ id: newId(), kind: 'delete-fill-up', vehicleId, fillUpId })
+    },
+  })
+}
+
+
+export function useMaintenance(vehicleId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.maintenance.list(vehicleId ?? ''),
+    queryFn: () => listMaintenance(vehicleId ?? ''),
+    enabled: Boolean(vehicleId),
+  })
+}
+
+function invalidateMaintenance(queryClient: ReturnType<typeof useQueryClient>) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.maintenance.all })
+}
+
+export function useCreateMaintenance(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: MaintenanceInput) => {
+      const id = input.id ?? newId()
+      const body: MaintenanceInput & { id: string } = { ...input, id }
+      if (isOnline()) {
+        const created = await createMaintenance(vehicleId, body)
+        await invalidateMaintenance(queryClient)
+        return created
+      }
+      const now = nowISO()
+      const optimistic: MaintenanceRecord = {
+        id,
+        vehicle_id: vehicleId,
+        service_type: body.service_type,
+        performed_at: body.performed_at,
+        odometer_km: body.odometer_km,
+        cost: body.cost,
+        vendor: body.vendor,
+        notes: body.notes,
+        created_at: now,
+        updated_at: now,
+      }
+      queryClient.setQueryData<MaintenanceRecord[]>(
+        queryKeys.maintenance.list(vehicleId),
+        (prev = []) => [optimistic, ...prev],
+      )
+      await enqueueOp({ id, kind: 'create-maintenance', vehicleId, body })
+      return optimistic
+    },
+  })
+}
+
+export function useUpdateMaintenance(vehicleId: string, recordId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: MaintenanceUpdate) => {
+      if (isOnline()) {
+        const updated = await updateMaintenance(vehicleId, recordId, input)
+        await invalidateMaintenance(queryClient)
+        return updated
+      }
+      queryClient.setQueryData<MaintenanceRecord[]>(
+        queryKeys.maintenance.list(vehicleId),
+        (prev = []) =>
+          prev.map((entry) =>
+            entry.id === recordId
+              ? { ...entry, ...input, updated_at: nowISO() }
+              : entry,
+          ),
+      )
+      await enqueueOp({
+        id: newId(),
+        kind: 'update-maintenance',
+        vehicleId,
+        recordId,
+        body: input,
+      })
+      return null
+    },
+  })
+}
+
+export function useDeleteMaintenance(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (recordId: string) => {
+      if (isOnline()) {
+        await deleteMaintenance(vehicleId, recordId)
+        await invalidateMaintenance(queryClient)
+        return
+      }
+      queryClient.setQueryData<MaintenanceRecord[]>(
+        queryKeys.maintenance.list(vehicleId),
+        (prev = []) => prev.filter((entry) => entry.id !== recordId),
+      )
+      await enqueueOp({
+        id: newId(),
+        kind: 'delete-maintenance',
+        vehicleId,
+        recordId,
+      })
     },
   })
 }

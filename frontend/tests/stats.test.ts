@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FillUp } from '../src/api/fill-ups'
-import { buildStats, aggregateSeries, buildStatSeries } from '../src/stats'
+import {
+  aggregateSeries,
+  buildMaintenanceSeries,
+  buildStatSeries,
+  buildStats,
+} from '../src/stats'
 
 function fillUp(overrides: Partial<FillUp>): FillUp {
   return {
@@ -137,5 +142,45 @@ describe('aggregateSeries', () => {
 
     expect(result[0]).toEqual({ label: 'A', value: 5 })
     expect(result).toHaveLength(3)
+  })
+})
+
+
+describe('maintenance in stats', () => {
+  const maintenance = [
+    {
+      id: 'm1',
+      vehicle_id: 'v1',
+      service_type: 'oil_change',
+      performed_at: '2026-02-01',
+      odometer_km: 1100,
+      cost: 120,
+      vendor: null,
+      notes: null,
+      created_at: '2026-02-01T00:00:00Z',
+      updated_at: '2026-02-01T00:00:00Z',
+    },
+  ]
+
+  it('adds maintenance to the combined totals', () => {
+    const fillUps = [
+      fillUp({ id: 'f1', filled_at: '2026-01-01T10:00:00', odometer_km: 1000 }),
+      fillUp({ id: 'f2', filled_at: '2026-02-01T10:00:00', odometer_km: 1200 }),
+    ]
+    const stats = buildStats(fillUps, maintenance)
+
+    expect(stats.maintenanceCost).toBe(120)
+    expect(stats.combinedCost).toBeCloseTo(stats.totalCost + 120)
+    expect(stats.combinedCostPerDistance).toBeCloseTo(
+      (stats.totalCost + 120) / stats.totalDistanceKm,
+    )
+  })
+
+  it('builds a maintenance spend series', () => {
+    const series = buildMaintenanceSeries(maintenance)
+
+    expect(series).toHaveLength(1)
+    expect(series[0]?.value).toBe(120)
+    expect(series[0]?.date).toBe('2026-02-01')
   })
 })
