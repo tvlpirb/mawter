@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
 from uuid import UUID
 
 import pytest
@@ -46,7 +45,7 @@ def test_create_defaults_baseline_from_the_vehicle(client: TestClient) -> None:
     assert body["service_type"] == "oil_change"
     assert body["interval_days"] == 180
     assert body["interval_km"] == 10000
-    assert body["baseline_at"] == date.today().isoformat()
+    assert body["baseline_at"] == vehicle["created_at"][:10]
     assert body["baseline_odometer_km"] == 1000
 
 

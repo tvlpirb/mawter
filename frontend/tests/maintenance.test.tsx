@@ -120,6 +120,35 @@ describe('MaintenanceList', () => {
     ).toBeInTheDocument()
   })
 
+  it('selects multiple records and deletes them with confirmation', async () => {
+    const second = {
+      ...record,
+      id: 'm2',
+      service_type: 'tires' as const,
+      performed_at: '2026-10-01',
+    }
+    const fetchMock = stubApi([record, second])
+    renderList()
+
+    await screen.findByText('Oil change')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(screen.getByLabelText('Select all'))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    const dialog = screen.getByRole('dialog')
+    expect(
+      within(dialog).getByText(/Delete 2 maintenance records/),
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete 2' }))
+
+    await waitFor(() => {
+      const deletes = fetchMock.mock.calls.filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+      )
+      expect(deletes).toHaveLength(2)
+    })
+  })
+
   it('lists records and deletes after confirmation', async () => {
     const fetchMock = stubApi()
     renderList()
@@ -250,7 +279,16 @@ describe('MaintenanceSchedule', () => {
       service_type: 'oil_change',
       odometer_km: 1000,
     })
-    expect(await screen.findByText('Logged Oil change.')).toBeInTheDocument()
+    expect(await screen.findByText(/Logged Oil change\./)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/maintenance/m1'),
+        expect.objectContaining({ method: 'DELETE' }),
+      )
+    })
+    expect(screen.queryByText(/Logged Oil change\./)).not.toBeInTheDocument()
   })
 
   it('collapses services without a reminder behind a disclosure', async () => {

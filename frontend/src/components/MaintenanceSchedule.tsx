@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import {
   useCreateMaintenance,
+  useDeleteMaintenance,
   useDeleteReminder,
   useFillUps,
   useMaintenance,
@@ -56,21 +57,24 @@ export function MaintenanceSchedule({
   const fillUpsQuery = useFillUps(vehicle.id)
   const deleteMutation = useDeleteReminder(vehicle.id)
   const createRecord = useCreateMaintenance(vehicle.id)
+  const deleteRecord = useDeleteMaintenance(vehicle.id)
   const navigate = useNavigate()
   const [pendingDelete, setPendingDelete] = useState<MaintenanceReminder | null>(null)
-  const [notice, setNotice] = useState('')
+  const [lastLogged, setLastLogged] = useState<{ id: string; label: string } | null>(
+    null,
+  )
   const [menuId, setMenuId] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
   const containerRef = useRef<HTMLElement | null>(null)
 
-  // Clear the “Logged …” confirmation after a moment.
+  // Hide the “Logged …” confirmation (and its Undo) after a while.
   useEffect(() => {
-    if (!notice) {
+    if (!lastLogged) {
       return
     }
-    const timer = setTimeout(() => setNotice(''), 3000)
+    const timer = setTimeout(() => setLastLogged(null), 6000)
     return () => clearTimeout(timer)
-  }, [notice])
+  }, [lastLogged])
 
   const loading =
     remindersQuery.isPending || recordsQuery.isPending || fillUpsQuery.isPending
@@ -158,7 +162,7 @@ export function MaintenanceSchedule({
     recordsQuery.data ?? [],
   )
 
-  const markDone = (row: ScheduleRow) => {
+  const markDone = async (row: ScheduleRow) => {
     const label = maintenanceTypeLabel(row.serviceType)
     if (currentOdo === null) {
       navigate(
@@ -167,17 +171,33 @@ export function MaintenanceSchedule({
       )
       return
     }
-    createRecord.mutate(
-      {
+    try {
+      const created = await createRecord.mutateAsync({
         service_type: row.serviceType,
         performed_at: todayISO(),
         odometer_km: currentOdo,
         cost: null,
         vendor: null,
         notes: null,
-      },
-      { onSuccess: () => setNotice(`Logged ${label}.`) },
-    )
+      })
+      if (created) {
+        setLastLogged({ id: created.id, label })
+      }
+    } catch {
+      // The mutation error is shown below.
+    }
+  }
+
+  const undoLogged = async () => {
+    if (!lastLogged) {
+      return
+    }
+    try {
+      await deleteRecord.mutateAsync(lastLogged.id)
+      setLastLogged(null)
+    } catch {
+      // The mutation error is shown below.
+    }
   }
 
 
@@ -224,15 +244,27 @@ export function MaintenanceSchedule({
         ) : null}
       </div>
 
-      {notice ? (
-        <p className="schedule__notice" role="status">
-          {notice}
-        </p>
+      {lastLogged ? (
+        <div className="schedule-toast" role="status">
+          <span className="schedule-toast__text">
+            ✓ Logged {lastLogged.label}.
+          </span>
+          <button
+            type="button"
+            className="schedule-toast__action"
+            onClick={() => void undoLogged()}
+            disabled={deleteRecord.isPending}
+          >
+            {deleteRecord.isPending ? 'Undoing…' : 'Undo'}
+          </button>
+        </div>
       ) : null}
 
-      {deleteMutation.error || createRecord.error ? (
+      {deleteMutation.error || createRecord.error || deleteRecord.error ? (
         <div className="alert" role="alert">
-          {errorMessage(deleteMutation.error ?? createRecord.error)}
+          {errorMessage(
+            deleteMutation.error ?? createRecord.error ?? deleteRecord.error,
+          )}
         </div>
       ) : null}
 
@@ -308,7 +340,7 @@ export function MaintenanceSchedule({
                           className="schedule-done"
                           aria-label={`Mark ${label} done`}
                           disabled={createRecord.isPending}
-                          onClick={() => markDone(row)}
+                          onClick={() => void markDone(row)}
                         >
                           ✓
                         </button>

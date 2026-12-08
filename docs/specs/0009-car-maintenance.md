@@ -63,7 +63,8 @@ Detailed brief: [0010 — Maintenance reminders](0010-maintenance-reminders.md).
 
 - [x] A vehicle lists its maintenance records, newest first.
 - [x] Records can be created, edited, and deleted; fields validate (type,
-      date not in the future, cost and odometer not negative).
+      date not more than a day ahead — client time-zone tolerance — and cost
+      and odometer not negative).
 - [x] Each record shows type, date, odometer, cost, and vendor.
 - [x] Activity includes maintenance alongside fill-ups.
 - [x] Statistics include maintenance spend (total and per distance) and a

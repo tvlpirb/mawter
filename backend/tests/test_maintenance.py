@@ -102,7 +102,7 @@ def test_optional_fields_may_be_null(client: TestClient) -> None:
     [
         {"service_type": "   "},
         {"service_type": "x" * 81},
-        {"performed_at": (date.today() + timedelta(days=1)).isoformat()},
+        {"performed_at": (date.today() + timedelta(days=2)).isoformat()},
         {"odometer_km": -1},
         {"cost": -0.01},
         {"vendor": "x" * 81},

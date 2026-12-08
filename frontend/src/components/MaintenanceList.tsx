@@ -18,14 +18,20 @@ type Props = {
   vehicle: Vehicle
 }
 
-/** A vehicle's maintenance log with add, edit, and delete. */
+/** A vehicle's maintenance log with add, edit, delete, and bulk delete. */
 export function MaintenanceList({ vehicle }: Props) {
   const { units } = useUnits()
   const { symbol } = useCurrency()
   const query = useMaintenance(vehicle.id)
   const records = query.data ?? []
-  const [pendingDelete, setPendingDelete] = useState<MaintenanceRecord | null>(null)
   const deleteMutation = useDeleteMaintenance(vehicle.id)
+
+  const [pendingDelete, setPendingDelete] = useState<MaintenanceRecord | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkConfirm, setBulkConfirm] = useState(false)
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkError, setBulkError] = useState('')
 
   const confirmDelete = () => {
     if (!pendingDelete) {
@@ -36,6 +42,59 @@ export function MaintenanceList({ vehicle }: Props) {
     })
   }
 
+  const startSelecting = () => {
+    setSelecting(true)
+    setSelectedIds(new Set())
+    setBulkError('')
+  }
+
+  const cancelSelecting = () => {
+    setSelecting(false)
+    setSelectedIds(new Set())
+    setBulkConfirm(false)
+  }
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  const allSelected = records.length > 0 && selectedIds.size === records.length
+
+  const toggleAll = () => {
+    setSelectedIds(
+      allSelected ? new Set() : new Set(records.map((record) => record.id)),
+    )
+  }
+
+  const confirmBulkDelete = async () => {
+    const ids = Array.from(selectedIds)
+    setBulkBusy(true)
+    setBulkError('')
+    let failures = 0
+    for (const id of ids) {
+      try {
+        await deleteMutation.mutateAsync(id)
+      } catch {
+        failures += 1
+      }
+    }
+    setBulkBusy(false)
+    setBulkConfirm(false)
+    if (failures > 0) {
+      setBulkError(`${failures} record(s) could not be deleted.`)
+      return
+    }
+    cancelSelecting()
+  }
+
   const ready = !query.isPending && !query.isError
 
   return (
@@ -43,19 +102,60 @@ export function MaintenanceList({ vehicle }: Props) {
       <div className="maintenance__header">
         <h2>Service history</h2>
         {!vehicle.archived_at ? (
-          <Link
-            className="button button--primary"
-            to={`/vehicles/${vehicle.id}/maintenance/new`}
-            viewTransition
-          >
-            Add maintenance
-          </Link>
+          <span className="maintenance__header-actions">
+            {!selecting && ready && records.length > 0 ? (
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={startSelecting}
+              >
+                Select
+              </button>
+            ) : null}
+            {!selecting ? (
+              <Link
+                className="button button--primary"
+                to={`/vehicles/${vehicle.id}/maintenance/new`}
+                viewTransition
+              >
+                Add maintenance
+              </Link>
+            ) : null}
+          </span>
         ) : null}
       </div>
 
-      {deleteMutation.error ? (
+      {selecting ? (
+        <div className="maintenance-selection" role="region" aria-label="Selected records">
+          <label className="maintenance-selection__all">
+            <input type="checkbox" checked={allSelected} onChange={toggleAll} />
+            Select all
+          </label>
+          <span className="maintenance-selection__count">
+            {selectedIds.size} selected
+          </span>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={cancelSelecting}
+            disabled={bulkBusy}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button button--danger"
+            disabled={selectedIds.size === 0 || bulkBusy}
+            onClick={() => setBulkConfirm(true)}
+          >
+            Delete
+          </button>
+        </div>
+      ) : null}
+
+      {deleteMutation.error || bulkError ? (
         <div className="alert" role="alert">
-          {errorMessage(deleteMutation.error)}
+          {bulkError || errorMessage(deleteMutation.error)}
         </div>
       ) : null}
 
@@ -81,34 +181,51 @@ export function MaintenanceList({ vehicle }: Props) {
 
       {ready && records.length > 0 ? (
         <ul className="maintenance-list">
-          {records.map((record) => (
-            <li className="maintenance-row" key={record.id}>
-              <span className="maintenance-row__type">
-                {maintenanceTypeLabel(record.service_type)}
-              </span>
-              <span className="maintenance-row__meta">
-                {formatDateOnly(record.performed_at)} ·{' '}
-                {formatOdometer(record.odometer_km, units)}
-                {record.vendor ? ` · ${record.vendor}` : ''}
-              </span>
-              <span className="maintenance-row__cost">
-                {record.cost === null ? '—' : formatMoney(record.cost, symbol)}
-              </span>
-              {!vehicle.archived_at ? (
-                <span className="maintenance-row__actions">
-                  <Link
-                    to={`/vehicles/${vehicle.id}/maintenance/${record.id}/edit`}
-                    viewTransition
-                  >
-                    Edit
-                  </Link>
-                  <button type="button" onClick={() => setPendingDelete(record)}>
-                    Delete
-                  </button>
+          {records.map((record) => {
+            const label = maintenanceTypeLabel(record.service_type)
+            return (
+              <li
+                className={`maintenance-row${selecting ? ' maintenance-row--selecting' : ''}`}
+                key={record.id}
+              >
+                {selecting ? (
+                  <label className="maintenance-row__check">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${label} on ${formatDateOnly(record.performed_at)}`}
+                      checked={selectedIds.has(record.id)}
+                      onChange={() => toggleSelected(record.id)}
+                    />
+                  </label>
+                ) : null}
+                <span className="maintenance-row__type">{label}</span>
+                <span className="maintenance-row__meta">
+                  {formatDateOnly(record.performed_at)} ·{' '}
+                  {formatOdometer(record.odometer_km, units)}
+                  {record.vendor ? ` · ${record.vendor}` : ''}
                 </span>
-              ) : null}
-            </li>
-          ))}
+                <span className="maintenance-row__cost">
+                  {record.cost === null ? '—' : formatMoney(record.cost, symbol)}
+                </span>
+                {!vehicle.archived_at && !selecting ? (
+                  <span className="maintenance-row__actions">
+                    <Link
+                      to={`/vehicles/${vehicle.id}/maintenance/${record.id}/edit`}
+                      viewTransition
+                    >
+                      Edit
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(record)}
+                    >
+                      Delete
+                    </button>
+                  </span>
+                ) : null}
+              </li>
+            )
+          })}
         </ul>
       ) : null}
 
@@ -121,6 +238,17 @@ export function MaintenanceList({ vehicle }: Props) {
         destructive
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkConfirm}
+        title={`Delete ${selectedIds.size} maintenance record${selectedIds.size === 1 ? '' : 's'}?`}
+        message="These services will be removed from the vehicle's history and totals. This cannot be undone."
+        confirmLabel={`Delete ${selectedIds.size}`}
+        busy={bulkBusy}
+        destructive
+        onConfirm={() => void confirmBulkDelete()}
+        onCancel={() => setBulkConfirm(false)}
       />
     </div>
   )

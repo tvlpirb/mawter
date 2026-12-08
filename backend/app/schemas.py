@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from datetime import date as date_type
 from enum import StrEnum
 from uuid import UUID
@@ -17,6 +17,16 @@ from pydantic import (
 )
 
 MIN_VEHICLE_YEAR = 1886
+
+
+def _future_date_limit() -> date_type:
+    """Allow a day of slack so a client timezone ahead of UTC is not rejected."""
+    return (datetime.now(UTC) + timedelta(days=1)).date()
+
+
+def _future_datetime_limit() -> datetime:
+    """Allow any client timezone offset (up to UTC+14)."""
+    return datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=14)
 
 
 def max_vehicle_year() -> int:
@@ -143,7 +153,7 @@ class FillUpBase(BaseModel):
     @field_validator("filled_at")
     @classmethod
     def _filled_at_not_in_future(cls, value: datetime) -> datetime:
-        if value > datetime.now():
+        if value > _future_datetime_limit():
             raise ValueError("filled_at cannot be in the future")
         return value
 
@@ -177,7 +187,7 @@ class FillUpUpdate(BaseModel):
     def _filled_at_not_in_future(cls, value: datetime | None) -> datetime | None:
         if value is None:
             return None
-        if value > datetime.now():
+        if value > _future_datetime_limit():
             raise ValueError("filled_at cannot be in the future")
         return value
 
@@ -243,7 +253,7 @@ class MaintenanceRecordBase(BaseModel):
     @field_validator("performed_at")
     @classmethod
     def _performed_at_not_in_future(cls, value: date_type) -> date_type:
-        if value > datetime.now(UTC).date():
+        if value > _future_date_limit():
             raise ValueError("performed_at cannot be in the future")
         return value
 
@@ -276,7 +286,7 @@ class MaintenanceRecordUpdate(BaseModel):
     def _performed_at_not_in_future(cls, value: date_type | None) -> date_type | None:
         if value is None:
             return None
-        if value > datetime.now(UTC).date():
+        if value > _future_date_limit():
             raise ValueError("performed_at cannot be in the future")
         return value
 

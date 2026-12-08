@@ -72,7 +72,7 @@ def test_fill_up_volume_is_positive(value: float) -> None:
 
 
 @given(
-    st.integers(min_value=1, max_value=3650),
+    st.integers(min_value=2, max_value=3650),
     st.floats(min_value=0, max_value=1e6, allow_nan=False, allow_infinity=False),
 )
 @PROPERTY
@@ -166,3 +166,17 @@ def test_blank_optional_strings_become_none(blank: str) -> None:
 def test_updates_cannot_null_required_fields(field: str) -> None:
     with pytest.raises(ValidationError):
         VehicleUpdate(**{field: None})
+
+
+@given(st.integers(min_value=0, max_value=1))
+@PROPERTY
+def test_maintenance_today_and_tomorrow_are_allowed(offset_days: int) -> None:
+    """Clients ahead of UTC can legitimately log a date one day ahead."""
+    performed_at = (datetime.now(UTC) + timedelta(days=offset_days)).date()
+    record = MaintenanceRecordCreate(
+        service_type="oil_change",
+        performed_at=performed_at,
+        odometer_km=1000,
+        cost=0,
+    )
+    assert record.performed_at == performed_at

@@ -921,7 +921,7 @@ components:
         performed_at:
           type: string
           format: date
-          description: Not later than today.
+          description: Not more than a day after today (client time-zone allowance).
         odometer_km:
           type: number
           minimum: 0
