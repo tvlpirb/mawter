@@ -7,6 +7,10 @@ All notable changes to driveIQ are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Replaced the hand-built exterior with the licensed CC-BY-4.0 LC200 200 Series glTF model, optimised for offline delivery; skeleton mode now reveals the app's mechanical components through the model's shell.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

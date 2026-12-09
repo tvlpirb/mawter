@@ -186,9 +186,9 @@ A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
 service, and next due.
 
-A prototype **service map** on the vehicle screen shows an original low-poly
-2011 Land Cruiser 200 in 3D, generated as a glTF asset, with numbered service
-points. Touch and mouse users can rotate and
+A prototype **service map** on the vehicle screen shows a licensed Land
+Cruiser 200 Series glTF exterior with numbered service points, a translucent
+skeleton mode, and the app's own service components inside. Touch and mouse users can rotate and
 zoom, reset the view, and switch between a skeleton (see-through) and solid shell; a flat
 map is the fallback when WebGL is unavailable. Selecting a point or its list
 entry shows the same status, history, and next due, with links to log the

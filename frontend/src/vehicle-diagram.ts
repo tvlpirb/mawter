@@ -65,7 +65,7 @@ export const DIAGRAM_HOTSPOTS: DiagramHotspot[] = [
     label: 'Tires',
     x: 76.9,
     y: 74,
-    position: [1.45, 0.46, 1.06],
+    position: [1.55, 0.43, 1.06],
   },
   {
     id: 'brakes',
@@ -73,7 +73,7 @@ export const DIAGRAM_HOTSPOTS: DiagramHotspot[] = [
     label: 'Brakes',
     x: 23.1,
     y: 74,
-    position: [-1.45, 0.46, 1.06],
+    position: [-1.30, 0.43, 1.06],
   },
   {
     id: 'transmission',
@@ -89,7 +89,7 @@ export const DIAGRAM_HOTSPOTS: DiagramHotspot[] = [
     label: 'Differential',
     x: 28.1,
     y: 69,
-    position: [-1.45, 0.42, 0],
+    position: [-1.30, 0.42, 0],
   },
   {
     id: 'suspension',
@@ -97,7 +97,7 @@ export const DIAGRAM_HOTSPOTS: DiagramHotspot[] = [
     label: 'Suspension',
     x: 48.8,
     y: 74,
-    position: [1.15, 0.4, 0.8],
+    position: [1.55, 0.4, 0.8],
   },
   {
     id: 'fuel-filter',

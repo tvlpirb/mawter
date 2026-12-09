@@ -86,6 +86,10 @@ describe('Settings about', () => {
     )
 
     expect(screen.getByText(`driveIQ ${__APP_VERSION__}`)).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'claveranass' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toBeInTheDocument()
   })
 })
 

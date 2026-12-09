@@ -67,6 +67,8 @@ export default defineConfig(({ mode }) => {
         manifest: false,
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,glb}'],
+          // The licensed LC200 glTF is ~2.6 MB; keep it in the offline shell.
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/health/, /^\/api\//],
           cleanupOutdatedCaches: true,

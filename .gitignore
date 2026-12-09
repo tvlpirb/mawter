@@ -26,3 +26,6 @@ backend/var/
 
 # Local development TLS certificates
 certs/
+
+# Local reference archives (not distributed)
+/lc200.zip

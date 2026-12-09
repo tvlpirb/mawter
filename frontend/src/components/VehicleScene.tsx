@@ -14,10 +14,10 @@ import {
   LineSegments,
   Mesh,
   MeshStandardMaterial,
-  Vector3,
   type Material,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 import type { DiagramPoint } from '../vehicle-diagram'
 
@@ -53,7 +53,7 @@ function CameraFit() {
 
   useEffect(() => {
     const aspect = width / Math.max(1, height)
-    const distance = aspect < 1 ? 11.5 : aspect < 1.4 ? 8.2 : 5.9
+    const distance = aspect < 1 ? 10.8 : aspect < 1.4 ? 7.8 : 5.3
     camera.position.set(0.72 * distance, 0.20 * distance, 0.62 * distance)
     camera.lookAt(0, 0.85, 0)
     controls?.target?.set(0, 0.85, 0)
@@ -104,23 +104,29 @@ const PIN_OFFSETS: Array<[number, number]> = [
 ]
 
 
-const MODEL_URL = '/models/land-cruiser-200-2011.glb'
-const SHELL_PATTERN = /^(Shell_|Glass_|Tire_|Rim_|Spare_)/
-const EDGE_PATTERN = /^(Shell_|Glass_|Tire_|Spare_)/
+const MODEL_URL = '/models/lc200-claveranass/scene.glb'
+const MODEL_SCALE = 0.657
+const MODEL_Y = 0.118
+const BODY_GROUPS = new Set(['Body', 'Wheels', 'Interior'])
 
-function isShell(name: string): boolean {
-  return SHELL_PATTERN.test(name)
+function skeletonGroup(object: Mesh): string | null {
+  let current = object.parent
+  while (current) {
+    if (BODY_GROUPS.has(current.name)) {
+      return current.name
+    }
+    current = current.parent
+  }
+  return null
 }
 
-function hasSkeletonEdges(name: string): boolean {
-  return EDGE_PATTERN.test(name)
-}
-
-function useVehicleModel(): Group | null {
+function useLicensedModel(): Group | null {
   const [scene, setScene] = useState<Group | null>(null)
   useEffect(() => {
     let active = true
-    new GLTFLoader().load(
+    const loader = new GLTFLoader()
+    loader.setMeshoptDecoder(MeshoptDecoder)
+    loader.load(
       MODEL_URL,
       (gltf) => {
         if (active) {
@@ -174,6 +180,120 @@ function Wheel({
         />
         <Edges color="#c2ccd4" threshold={30} />
       </mesh>
+    </group>
+  )
+}
+
+function Mechanicals() {
+  return (
+    <group position={[0, 0, 0]}>
+      {/* Engine-bay internals, visible in cutaway */}
+      <RoundedBox
+        args={[0.95, 0.5, 1.05]}
+        radius={0.05}
+        smoothness={2}
+        position={[1.42, 0.88, 0]}
+      >
+        <meshStandardMaterial color="#7d8d99" roughness={0.38} metalness={0.55} />
+        <Edges color="#b7c9d5" threshold={30} />
+      </RoundedBox>
+      <RoundedBox
+        args={[0.72, 0.14, 0.84]}
+        radius={0.03}
+        smoothness={2}
+        position={[1.42, 1.16, 0]}
+      >
+        <meshStandardMaterial color="#35424c" roughness={0.45} metalness={0.5} />
+        <Edges color="#8fa3b1" threshold={30} />
+      </RoundedBox>
+      {[-0.32, -0.11, 0.11, 0.32].map((z) => (
+        <mesh key={`engine-cap-${z}`} position={[1.42, 1.22, z]}>
+          <cylinderGeometry args={[0.055, 0.055, 0.06, 12]} />
+          <meshStandardMaterial color="#26323b" roughness={0.4} metalness={0.5} />
+        </mesh>
+      ))}
+      <mesh position={[0.86, 1.12, 0.24]}>
+        <boxGeometry args={[0.55, 0.22, 0.5]} />
+        <meshStandardMaterial color="#4e6577" roughness={0.55} />
+        <Edges color="#8799a8" threshold={30} />
+      </mesh>
+      <mesh position={[0.48, 1.1, 0.55]}>
+        <boxGeometry args={[0.34, 0.26, 0.3]} />
+        <meshStandardMaterial color="#98382f" roughness={0.5} />
+        <Edges color="#8799a8" threshold={30} />
+      </mesh>
+      <mesh position={[1.68, 1.0, 0.34]}>
+        <boxGeometry args={[0.3, 0.3, 0.24]} />
+        <meshStandardMaterial color="#c08a45" roughness={0.45} />
+        <Edges color="#b08a5d" threshold={30} />
+      </mesh>
+      <mesh position={[1.36, 0.58, 0.24]}>
+        <boxGeometry args={[0.55, 0.2, 0.5]} />
+        <meshStandardMaterial color="#637281" roughness={0.55} />
+        <Edges color="#8799a8" threshold={30} />
+      </mesh>
+      <mesh
+        position={[-0.38, 0.52, 0.82]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <cylinderGeometry args={[0.09, 0.09, 0.3, 14]} />
+        <meshStandardMaterial color="#8a6a3f" roughness={0.5} metalness={0.3} />
+      </mesh>
+
+      {/* Brakes, suspension and oil filter */}
+      {[
+        [1.55, 1.0],
+        [-1.30, 1.0],
+        [1.55, -1.0],
+        [-1.30, -1.0],
+      ].map(([x, z]) => (
+        <mesh
+          key={`disc-${x}-${z}`}
+          position={[x!, 0.43, z!]}
+          rotation={[Math.PI / 2, 0, 0]}
+        >
+          <cylinderGeometry args={[0.26, 0.26, 0.05, 20]} />
+          <meshStandardMaterial color="#8c98a2" roughness={0.45} metalness={0.7} />
+        </mesh>
+      ))}
+      {[1.55, -1.30].map((x) => (
+        <mesh
+          key={`shock-${x}`}
+          position={[x, 0.5, 0.82]}
+          rotation={[0.12, 0, x > 0 ? -0.18 : 0.18]}
+        >
+          <cylinderGeometry args={[0.06, 0.06, 0.52, 10]} />
+          <meshStandardMaterial color="#c6a15b" roughness={0.5} metalness={0.4} />
+        </mesh>
+      ))}
+      <mesh position={[1.24, 0.68, 0.56]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.12, 0.12, 0.22, 14]} />
+        <meshStandardMaterial color="#2f3c46" roughness={0.5} metalness={0.5} />
+      </mesh>
+
+      {/* Underbody parts */}
+      <mesh position={[0.25, 0.48, 0]}>
+        <boxGeometry args={[1.05, 0.26, 0.48]} />
+        <meshStandardMaterial color="#8596a3" roughness={0.4} metalness={0.55} />
+        <Edges color="#93a3b0" threshold={30} />
+      </mesh>
+      <mesh position={[-0.55, 0.5, 0]}>
+        <boxGeometry args={[0.82, 0.3, 1.0]} />
+        <meshStandardMaterial color={BODY_DARK} roughness={0.7} />
+        <Edges color="#8799a8" threshold={30} />
+      </mesh>
+      <mesh position={[-1.30, 0.44, 0]}>
+        <sphereGeometry args={[0.23, 16, 12]} />
+        <meshStandardMaterial color="#8596a3" roughness={0.4} metalness={0.55} />
+        <Edges color="#93a3b0" threshold={30} />
+      </mesh>
+      {[-1.30, 1.55].map((x) => (
+        <mesh key={`axle-${x}`} position={[x, 0.43, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.08, 0.08, 1.75, 12]} />
+          <meshStandardMaterial color="#7f8c97" roughness={0.55} metalness={0.55} />
+        </mesh>
+      ))}
+
     </group>
   )
 }
@@ -380,109 +500,20 @@ function Suv({ accent, skeleton }: { accent: string; skeleton: boolean }) {
         </mesh>
       </group>
 
-      {/* Engine-bay internals, visible in cutaway */}
-      <RoundedBox
-        args={[0.95, 0.5, 1.05]}
-        radius={0.05}
-        smoothness={2}
-        position={[1.42, 0.88, 0]}
-      >
-        <meshStandardMaterial color="#5c6670" roughness={0.5} metalness={0.55} />
-        <Edges color="#87929d" threshold={30} />
-      </RoundedBox>
-      <mesh position={[0.86, 1.12, 0.24]}>
-        <boxGeometry args={[0.55, 0.22, 0.5]} />
-        <meshStandardMaterial color="#303942" roughness={0.6} />
-        <Edges color="#8799a8" threshold={30} />
-      </mesh>
-      <mesh position={[0.48, 1.1, 0.55]}>
-        <boxGeometry args={[0.34, 0.26, 0.3]} />
-        <meshStandardMaterial color="#263640" roughness={0.55} />
-        <Edges color="#8799a8" threshold={30} />
-      </mesh>
-      <mesh position={[1.68, 1.0, 0.34]}>
-        <boxGeometry args={[0.3, 0.3, 0.24]} />
-        <meshStandardMaterial color="#7a5a37" roughness={0.5} />
-        <Edges color="#b08a5d" threshold={30} />
-      </mesh>
-      <mesh position={[1.36, 0.58, 0.24]}>
-        <boxGeometry args={[0.55, 0.2, 0.5]} />
-        <meshStandardMaterial color="#3a444d" roughness={0.6} />
-        <Edges color="#8799a8" threshold={30} />
-      </mesh>
-      <mesh
-        position={[-0.38, 0.52, 0.82]}
-        rotation={[0, 0, Math.PI / 2]}
-      >
-        <cylinderGeometry args={[0.09, 0.09, 0.3, 14]} />
-        <meshStandardMaterial color="#8a6a3f" roughness={0.5} metalness={0.3} />
-      </mesh>
+      <Mechanicals />
 
-      {/* Brakes, suspension and oil filter */}
-      {[
-        [1.45, 1.06],
-        [-1.45, 1.06],
-        [1.45, -1.06],
-        [-1.45, -1.06],
-      ].map(([x, z]) => (
-        <mesh
-          key={`disc-${x}-${z}`}
-          position={[x!, 0.47, z!]}
-          rotation={[Math.PI / 2, 0, 0]}
-        >
-          <cylinderGeometry args={[0.26, 0.26, 0.05, 20]} />
-          <meshStandardMaterial color="#8c98a2" roughness={0.45} metalness={0.7} />
-        </mesh>
-      ))}
-      {[1.15, -1.15].map((x) => (
-        <mesh
-          key={`shock-${x}`}
-          position={[x, 0.5, 0.82]}
-          rotation={[0.12, 0, x > 0 ? -0.18 : 0.18]}
-        >
-          <cylinderGeometry args={[0.06, 0.06, 0.52, 10]} />
-          <meshStandardMaterial color="#c6a15b" roughness={0.5} metalness={0.4} />
-        </mesh>
-      ))}
-      <mesh position={[1.24, 0.68, 0.56]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.12, 0.12, 0.22, 14]} />
-        <meshStandardMaterial color="#2f3c46" roughness={0.5} metalness={0.5} />
-      </mesh>
-
-      {/* Underbody parts */}
-      <mesh position={[0.25, 0.48, 0]}>
-        <boxGeometry args={[1.05, 0.26, 0.48]} />
-        <meshStandardMaterial color="#66707a" roughness={0.5} metalness={0.5} />
-        <Edges color="#93a3b0" threshold={30} />
-      </mesh>
-      <mesh position={[-0.55, 0.5, 0]}>
-        <boxGeometry args={[0.82, 0.3, 1.0]} />
-        <meshStandardMaterial color={BODY_DARK} roughness={0.7} />
-        <Edges color="#8799a8" threshold={30} />
-      </mesh>
-      <mesh position={[-1.45, 0.44, 0]}>
-        <sphereGeometry args={[0.23, 16, 12]} />
-        <meshStandardMaterial color="#5d6771" roughness={0.5} metalness={0.6} />
-        <Edges color="#93a3b0" threshold={30} />
-      </mesh>
-      {[-1.45, 1.45].map((x) => (
-        <mesh key={`axle-${x}`} position={[x, 0.47, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.08, 0.08, 1.75, 12]} />
-          <meshStandardMaterial color="#4c565f" roughness={0.6} metalness={0.6} />
-        </mesh>
-      ))}
-
-      <Wheel x={1.45} z={0.92} skeleton={skeleton} />
-      <Wheel x={1.45} z={-0.92} skeleton={skeleton} />
-      <Wheel x={-1.45} z={0.92} skeleton={skeleton} />
-      <Wheel x={-1.45} z={-0.92} skeleton={skeleton} />
+      <Wheel x={1.55} z={0.92} skeleton={skeleton} />
+      <Wheel x={1.55} z={-0.92} skeleton={skeleton} />
+      <Wheel x={-1.30} z={0.92} skeleton={skeleton} />
+      <Wheel x={-1.30} z={-0.92} skeleton={skeleton} />
     </group>
   )
 }
 
 /**
- * Procedural low-poly 3D service map. Rendered only when WebGL is available;
- * the flat map remains the fallback and the service list is always available.
+ * 3D service map. Uses the licensed LC200 exterior with the app's mechanical
+ * components inside; the procedural body is only a loading/error fallback.
+ * Rendered only when WebGL is available; the flat map remains the fallback.
  */
 export default function VehicleScene({ points, selectedId, onSelect }: Props) {
   const [interactive, setInteractive] = useState(canHover)
@@ -491,54 +522,41 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
   const accent = cssColor('--accent', '#ff7a1a')
   const background = cssColor('--surface', '#161a1e')
   const platform = cssColor('--code-bg', '#101820')
-  const model = useVehicleModel()
-
-  const anchors = useMemo(() => {
-    const found = new Map<string, [number, number, number]>()
-    if (!model) {
-      return found
-    }
-    model.updateMatrixWorld(true)
-    model.traverse((object) => {
-      if (!object.name.startsWith('POINT_')) {
-        return
-      }
-      const position = new Vector3()
-      object.getWorldPosition(position)
-      found.set(object.name.slice(6), [position.x, position.y, position.z])
-    })
-    return found
-  }, [model])
+  const model = useLicensedModel()
 
   const ghostMaterials = useMemo(
     () => ({
       shell: new MeshStandardMaterial({
-        color: '#8fa6b8',
+        color: '#a9bdcc',
         transparent: true,
-        opacity: 0.09,
+        opacity: 0.1,
         depthWrite: false,
-        roughness: 0.7,
+        roughness: 0.6,
+        metalness: 0.1,
       }),
       glass: new MeshStandardMaterial({
-        color: '#6d8ba0',
+        color: '#7b9bb2',
         transparent: true,
-        opacity: 0.12,
+        opacity: 0.04,
         depthWrite: false,
-        roughness: 0.4,
+        roughness: 0.3,
+        metalness: 0.2,
       }),
-      tire: new MeshStandardMaterial({
-        color: '#8fa6b8',
+      wheel: new MeshStandardMaterial({
+        color: '#8398a8',
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.14,
+        depthWrite: false,
+        roughness: 0.75,
+        metalness: 0.15,
+      }),
+      interior: new MeshStandardMaterial({
+        color: '#7b8f9f',
+        transparent: true,
+        opacity: 0.06,
         depthWrite: false,
         roughness: 0.8,
-      }),
-      rim: new MeshStandardMaterial({
-        color: '#9fb2c2',
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-        roughness: 0.5,
+        metalness: 0.05,
       }),
     }),
     [],
@@ -546,9 +564,9 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
   const edgeMaterial = useMemo(
     () =>
       new LineBasicMaterial({
-        color: '#4f6c80',
+        color: '#6f9bb5',
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.3,
       }),
     [],
   )
@@ -560,39 +578,48 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
       return
     }
     model.traverse((object) => {
-      if (!(object instanceof Mesh) || !isShell(object.name)) {
+      if (!(object instanceof Mesh)) {
+        return
+      }
+      const group = skeletonGroup(object)
+      if (!group) {
         return
       }
       if (!originalMaterials.current.has(object)) {
         originalMaterials.current.set(object, object.material)
       }
-      if (hasSkeletonEdges(object.name) && !edgeObjects.current.has(object)) {
+      if (
+        group === 'Body' &&
+        !edgeObjects.current.has(object)
+      ) {
         const edges = new LineSegments(
-          new EdgesGeometry(object.geometry, 28),
+          new EdgesGeometry(object.geometry, 45),
           edgeMaterial,
         )
         edges.name = 'SkeletonEdges'
         object.add(edges)
         edgeObjects.current.set(object, edges)
       }
-      const edge = edgeObjects.current.get(object)
+      const edges = edgeObjects.current.get(object)
       if (skeleton) {
-        object.material = object.name.startsWith('Glass_')
-          ? ghostMaterials.glass
-          : object.name.startsWith('Tire_') ||
-              object.name.startsWith('Spare_Tire')
-            ? ghostMaterials.tire
-            : object.name.startsWith('Rim_') ||
-                object.name.startsWith('Spare_Rim')
-              ? ghostMaterials.rim
-              : ghostMaterials.shell
+        const materialName = Array.isArray(object.material)
+          ? object.material.map((material) => material.name).join(' ')
+          : (object.material?.name ?? '')
+        object.material =
+          group === 'Wheels'
+            ? ghostMaterials.wheel
+            : group === 'Interior'
+              ? ghostMaterials.interior
+              : /Glass/i.test(materialName) || /Glass/i.test(object.name)
+                ? ghostMaterials.glass
+                : ghostMaterials.shell
         object.castShadow = false
       } else {
         object.material = originalMaterials.current.get(object) ?? object.material
         object.castShadow = true
       }
-      if (edge) {
-        edge.visible = skeleton
+      if (edges) {
+        edges.visible = skeleton
       }
     })
   }, [model, skeleton, ghostMaterials, edgeMaterial])
@@ -626,7 +653,14 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
       >
         <TouchAction interactive={interactive} />
         <color attach="background" args={[background]} />
-        <ambientLight intensity={1} />
+        <ambientLight intensity={1.25} />
+        <pointLight
+          position={[0, 1.2, 0]}
+          intensity={2.4}
+          distance={8}
+          decay={2}
+          color="#d9e7f2"
+        />
         <directionalLight
           position={[5, 8, 5]}
           intensity={1.75}
@@ -635,10 +669,20 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
           shadow-mapSize-height={1024}
         />
         <directionalLight position={[-5, 4, -4]} intensity={0.55} />
+        <directionalLight position={[2, -1, 3]} intensity={0.9} color="#cfe4f4" />
         <pointLight position={[0, 3, -3]} intensity={0.35} color={accent} />
 
         {model ? (
-          <primitive object={model} />
+          <>
+            <group
+              rotation={[0, Math.PI / 2, 0]}
+              scale={MODEL_SCALE}
+              position={[0, MODEL_Y, 0]}
+            >
+              <primitive object={model} />
+            </group>
+            <Mechanicals />
+          </>
         ) : (
           <group position={[0, -0.25, 0]}>
             <Suv accent={accent} skeleton={skeleton} />
@@ -678,7 +722,7 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
           return (
             <Html
               key={point.id}
-              position={anchors.get(point.serviceType) ?? point.position}
+              position={point.position}
               center
               zIndexRange={[60, 0]}
             >
@@ -767,8 +811,28 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
       )}
       </div>
       <p className="vehicle-diagram__caption">
-        Original prototype 3D map, not a workshop manual. Confirm service
-        locations for your vehicle in the owner’s manual.
+        3D model adapted from{' '}
+        <a
+          href="https://sketchfab.com/3d-models/toyota-landcruiser-200-series-stock-fbx-3020fa24fc0b4f0bbf2b8d79e2a0af8c"
+          target="_blank"
+          rel="noreferrer"
+        >
+          “Toyota Landcruiser 200 Series Stock .FBX”
+        </a>{' '}
+        by{' '}
+        <a href="https://sketchfab.com/claveranass" target="_blank" rel="noreferrer">
+          claveranass
+        </a>
+        , licensed{' '}
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          CC BY 4.0
+        </a>
+        ; decimated for the app. Not a workshop manual — confirm service
+        locations in the owner’s manual.
       </p>
     </div>
   )

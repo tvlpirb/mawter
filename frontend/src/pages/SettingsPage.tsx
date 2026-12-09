@@ -345,6 +345,29 @@ export function SettingsPage() {
           <legend>About</legend>
           <p className="muted">driveIQ {__APP_VERSION__}</p>
           <p className="muted">API surface: /api/v1</p>
+          <p className="muted">
+            3D vehicle model:{' '}
+            <a
+              href="https://sketchfab.com/3d-models/toyota-landcruiser-200-series-stock-fbx-3020fa24fc0b4f0bbf2b8d79e2a0af8c"
+              target="_blank"
+              rel="noreferrer"
+            >
+              “Toyota Landcruiser 200 Series Stock .FBX”
+            </a>{' '}
+            by{' '}
+            <a href="https://sketchfab.com/claveranass" target="_blank" rel="noreferrer">
+              claveranass
+            </a>
+            ,{' '}
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY 4.0
+            </a>
+            . Modified (decimated/compressed).
+          </p>
         </fieldset>
       </div>
 
