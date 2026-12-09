@@ -245,6 +245,7 @@ export function ServiceMapPage() {
               points={points}
               selectedId={selected.id}
               onSelect={setSelectedId}
+              modelId={modelId}
             />
           )}
         </div>

@@ -34,6 +34,8 @@ export type ServiceMapModel = {
   edgePattern?: RegExp
   /** Civic-only: service anchors resolved from named model nodes. */
   anchorNodes?: Partial<Record<string, AnchorNode>>
+  /** 2D side-view positions, as percentages of the flat drawing. */
+  flatHotspots?: Partial<Record<string, { x: number; y: number }>>
   showMechanicals: boolean
   credit: ServiceMapCredit
 }
@@ -96,12 +98,24 @@ export const SERVICE_MAP_MODELS: ServiceMapModel[] = [
         name: 'meowcivic_engine_',
         offset: [0.1, 0.12, 0.35],
       },
-      tires: { name: 'tire_R_14x5.5' },
+      tires: { name: 'tire_F_14x5.5' },
       brakes: { name: 'meowcivic_brake_R' },
       transmission: { name: 'meowcivic_transmission_' },
       differential: { name: 'meowcivic_halfshafts_F' },
       suspension: { name: 'meowcivic_strut_R' },
       fuel_filter: { name: 'meowcivic_fueltank_' },
+    },
+    flatHotspots: {
+      oil_change: { x: 81.25, y: 58.33 },
+      air_filter: { x: 77.5, y: 53.57 },
+      coolant: { x: 87.5, y: 54.76 },
+      battery: { x: 73.75, y: 53.57 },
+      tires: { x: 76.25, y: 74.29 },
+      brakes: { x: 25.6, y: 74.29 },
+      transmission: { x: 65, y: 66.67 },
+      differential: { x: 58.75, y: 70.24 },
+      suspension: { x: 21.9, y: 70.24 },
+      fuel_filter: { x: 41.25, y: 65.48 },
     },
     showMechanicals: false,
     credit: CIVIC_CREDIT,

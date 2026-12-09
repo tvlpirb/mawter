@@ -192,7 +192,7 @@ drivetrain, and interior geometry inside. The map defaults from the vehicle's
 make/model — Land Cruiser 200 or Honda Civic (2000) — and can be overridden;
 the choice is remembered per vehicle. Touch and mouse users can rotate and
 zoom, reset the view, and switch between skeleton and solid shells; a flat map
-is the fallback when WebGL is unavailable. Selecting a point or its list entry
+with the same model silhouette is the fallback when WebGL is unavailable. Selecting a point or its list entry
 shows the same status, history, and next due, with links to log the service or
 manage its reminder. The model is a guide, not an OEM workshop diagram, and the
 caption credits the model authors and tells owners to verify locations in their

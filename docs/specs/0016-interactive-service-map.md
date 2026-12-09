@@ -46,6 +46,8 @@ between a service point and the vehicle much clearer, particularly on a phone.
 - [x] Browsers with WebGL open the 3D map by default; browsers without it get
       the flat map with no broken canvas.
 - [x] A 3D / Flat control switches views without losing the selected service.
+- [x] The flat view uses the selected model's side-view silhouette and
+      hotspot layout rather than one generic car.
 - [x] Touch users can page-scroll over the canvas until they press
       **Explore in 3D**; **Done** returns the canvas to page scrolling.
 - [x] Drag rotates, pinch/wheel zooms, the camera is bounded, and **Reset**
@@ -99,6 +101,8 @@ None.
   interior. The Civic keeps its engine/interior parts solid while ghosting
   the exterior shell and wheels. Pin anchors come from model node positions
   for the Civic and shared service coordinates for the Land Cruiser.
+- Both models have a matching flat side-view drawing and hotspot percentage
+  layout; the flat view follows the same model selector as the 3D view.
 - A procedural body remains as a fallback while a glTF loads or if it cannot
   be fetched. Vehicle models are runtime-cached on first use, so the map works
   offline after it has been opened once; there is no database change.
@@ -107,8 +111,8 @@ None.
 
 - Unit tests for joining service types to schedule rows, counts, spend, and
   default urgency.
-- Component tests for the flat fallback, 3D/Flat toggle, selection, untracked
-  state, and action links.
+- Component tests for model-specific flat silhouettes, 3D/Flat toggle,
+  selection, untracked state, and action links.
 - Manual: rotate/zoom on a phone, confirm page scroll works before Explore and
   after Done, switch Skeleton/Solid, open offline, open an archived vehicle,
   and confirm the model credit is visible.
@@ -116,8 +120,6 @@ None.
 
 ## Open questions
 
-- The flat 2D map is still a generic SUV silhouette, not model-specific.
-  Should it get Civic and Land Cruiser variants?
 - Are the Land Cruiser's mechanical component meshes detailed enough to sit
   beside the licensed exterior, or should they be modelled further?
 - How does the scene perform on low-end phones with the decimated Civic
