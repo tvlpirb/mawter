@@ -129,6 +129,12 @@ content area and denser tables/lists.
 - Search is a top-level screen, opened from a control on every tab or with
   `/` (outside a field) or `Cmd/Ctrl+K`. It searches the locally cached data,
   so it keeps working offline. See [spec 0015](specs/0015-global-search.md).
+- Back navigation uses the platform: Android system back, desktop browser
+  back, and native iOS swipes where available. The app does not add a custom
+  swipe-back gesture; visible Back controls remain the fallback. Author View
+  Transitions are skipped when the platform already animated the swipe. Back
+  at the root with no in-app history exits the installed app. See
+  [spec 0017](specs/0017-native-back-swipe.md).
 - Installed/standalone mode respects safe-area insets.
 
 Structural routing changes should be recorded in an ADR and reflected here.

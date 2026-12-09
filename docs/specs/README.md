@@ -53,3 +53,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0014](0014-swipe-actions.md) | In progress | Swipe actions on log rows |
 | [0015](0015-global-search.md) | In progress | Global search |
 | [0016](0016-interactive-service-map.md) | In progress | Interactive service map (prototype) |
+| [0017](0017-native-back-swipe.md) | In progress | Native back and swipe compatibility |
