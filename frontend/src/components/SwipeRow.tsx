@@ -159,13 +159,12 @@ export function SwipeRow({
     <div
       className={`swipe-row${open ? ' swipe-row--open' : ''}${className ? ` ${className}` : ''}`}
       data-open={open}
+      style={{ overflow: offset < 0 ? 'hidden' : undefined }}
     >
       <div
-        className={`swipe-row__actions${dragging ? ' swipe-row__actions--dragging' : ''}`}
+        className="swipe-row__actions"
         style={{
           width: `${width}px`,
-          transform: `translateX(${width + offset}px)`,
-          opacity: offset < 0 ? 1 : 0,
           pointerEvents: offset < 0 ? 'auto' : 'none',
         }}
         aria-hidden="true"
@@ -187,7 +186,8 @@ export function SwipeRow({
         ))}
       </div>
       <div
-        className={`swipe-row__content${contentClassName ? ` ${contentClassName}` : ''}`}
+        className={`swipe-row__content${dragging ? ' swipe-row__content--dragging' : ''}${contentClassName ? ` ${contentClassName}` : ''}`}
+        style={{ transform: `translateX(${offset}px)` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={finishGesture}

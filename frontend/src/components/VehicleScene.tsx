@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import {
   ContactShadows,
@@ -7,6 +7,17 @@ import {
   OrbitControls,
   RoundedBox,
 } from '@react-three/drei'
+import {
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+  Vector3,
+  type Material,
+} from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 import type { DiagramPoint } from '../vehicle-diagram'
 
@@ -42,8 +53,8 @@ function CameraFit() {
 
   useEffect(() => {
     const aspect = width / Math.max(1, height)
-    const distance = aspect < 1 ? 11.5 : aspect < 1.4 ? 8.6 : 6.8
-    camera.position.set(0.58 * distance, 0.24 * distance, 0.76 * distance)
+    const distance = aspect < 1 ? 11.5 : aspect < 1.4 ? 8.2 : 5.9
+    camera.position.set(0.72 * distance, 0.20 * distance, 0.62 * distance)
     camera.lookAt(0, 0.85, 0)
     controls?.target?.set(0, 0.85, 0)
     controls?.update?.()
@@ -91,6 +102,42 @@ const PIN_OFFSETS: Array<[number, number]> = [
   [0, 24],
   [-10, -30],
 ]
+
+
+const MODEL_URL = '/models/land-cruiser-200-2011.glb'
+const SHELL_PATTERN = /^(Shell_|Glass_|Tire_|Rim_|Spare_)/
+const EDGE_PATTERN = /^(Shell_|Glass_|Tire_|Spare_)/
+
+function isShell(name: string): boolean {
+  return SHELL_PATTERN.test(name)
+}
+
+function hasSkeletonEdges(name: string): boolean {
+  return EDGE_PATTERN.test(name)
+}
+
+function useVehicleModel(): Group | null {
+  const [scene, setScene] = useState<Group | null>(null)
+  useEffect(() => {
+    let active = true
+    new GLTFLoader().load(
+      MODEL_URL,
+      (gltf) => {
+        if (active) {
+          setScene(gltf.scene)
+        }
+      },
+      undefined,
+      () => {
+        // The procedural SUV stays as the fallback.
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [])
+  return scene
+}
 
 function Wheel({
   x,
@@ -444,6 +491,122 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
   const accent = cssColor('--accent', '#ff7a1a')
   const background = cssColor('--surface', '#161a1e')
   const platform = cssColor('--code-bg', '#101820')
+  const model = useVehicleModel()
+
+  const anchors = useMemo(() => {
+    const found = new Map<string, [number, number, number]>()
+    if (!model) {
+      return found
+    }
+    model.updateMatrixWorld(true)
+    model.traverse((object) => {
+      if (!object.name.startsWith('POINT_')) {
+        return
+      }
+      const position = new Vector3()
+      object.getWorldPosition(position)
+      found.set(object.name.slice(6), [position.x, position.y, position.z])
+    })
+    return found
+  }, [model])
+
+  const ghostMaterials = useMemo(
+    () => ({
+      shell: new MeshStandardMaterial({
+        color: '#8fa6b8',
+        transparent: true,
+        opacity: 0.09,
+        depthWrite: false,
+        roughness: 0.7,
+      }),
+      glass: new MeshStandardMaterial({
+        color: '#6d8ba0',
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+        roughness: 0.4,
+      }),
+      tire: new MeshStandardMaterial({
+        color: '#8fa6b8',
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false,
+        roughness: 0.8,
+      }),
+      rim: new MeshStandardMaterial({
+        color: '#9fb2c2',
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        roughness: 0.5,
+      }),
+    }),
+    [],
+  )
+  const edgeMaterial = useMemo(
+    () =>
+      new LineBasicMaterial({
+        color: '#4f6c80',
+        transparent: true,
+        opacity: 0.42,
+      }),
+    [],
+  )
+  const originalMaterials = useRef(new Map<Mesh, Material | Material[]>())
+  const edgeObjects = useRef(new Map<Mesh, LineSegments>())
+
+  useEffect(() => {
+    if (!model) {
+      return
+    }
+    model.traverse((object) => {
+      if (!(object instanceof Mesh) || !isShell(object.name)) {
+        return
+      }
+      if (!originalMaterials.current.has(object)) {
+        originalMaterials.current.set(object, object.material)
+      }
+      if (hasSkeletonEdges(object.name) && !edgeObjects.current.has(object)) {
+        const edges = new LineSegments(
+          new EdgesGeometry(object.geometry, 28),
+          edgeMaterial,
+        )
+        edges.name = 'SkeletonEdges'
+        object.add(edges)
+        edgeObjects.current.set(object, edges)
+      }
+      const edge = edgeObjects.current.get(object)
+      if (skeleton) {
+        object.material = object.name.startsWith('Glass_')
+          ? ghostMaterials.glass
+          : object.name.startsWith('Tire_') ||
+              object.name.startsWith('Spare_Tire')
+            ? ghostMaterials.tire
+            : object.name.startsWith('Rim_') ||
+                object.name.startsWith('Spare_Rim')
+              ? ghostMaterials.rim
+              : ghostMaterials.shell
+        object.castShadow = false
+      } else {
+        object.material = originalMaterials.current.get(object) ?? object.material
+        object.castShadow = true
+      }
+      if (edge) {
+        edge.visible = skeleton
+      }
+    })
+  }, [model, skeleton, ghostMaterials, edgeMaterial])
+
+  useEffect(
+    () => () => {
+      edgeObjects.current.forEach((edge) => edge.geometry.dispose())
+      Object.values(ghostMaterials).forEach((material) => material.dispose())
+      edgeMaterial.dispose()
+    },
+    [ghostMaterials, edgeMaterial],
+  )
+
+  const groundY = model ? -0.02 : -0.27
 
   return (
     <div className="vehicle-scene-shell">
@@ -474,26 +637,28 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
         <directionalLight position={[-5, 4, -4]} intensity={0.55} />
         <pointLight position={[0, 3, -3]} intensity={0.35} color={accent} />
 
-        <Suspense fallback={null}>
+        {model ? (
+          <primitive object={model} />
+        ) : (
           <group position={[0, -0.25, 0]}>
             <Suv accent={accent} skeleton={skeleton} />
           </group>
-        </Suspense>
+        )}
 
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, -0.27, 0]}
+          position={[0, groundY, 0]}
           receiveShadow
         >
           <circleGeometry args={[4.8, 64]} />
           <meshStandardMaterial color={platform} roughness={0.95} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.265, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, groundY + 0.005, 0]}>
           <ringGeometry args={[4.62, 4.7, 64]} />
           <meshBasicMaterial color={accent} transparent opacity={0.45} />
         </mesh>
         <ContactShadows
-          position={[0, -0.26, 0]}
+          position={[0, groundY + 0.01, 0]}
           opacity={0.42}
           scale={11}
           blur={2.4}
@@ -513,7 +678,7 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
           return (
             <Html
               key={point.id}
-              position={point.position}
+              position={anchors.get(point.serviceType) ?? point.position}
               center
               zIndexRange={[60, 0]}
             >

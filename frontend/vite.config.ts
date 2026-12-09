@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         manifest: false,
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,glb}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/health/, /^\/api\//],
           cleanupOutdatedCaches: true,

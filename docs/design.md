@@ -181,7 +181,8 @@ Clicking a service opens its own history with a summary of count, spend, last
 service, and next due.
 
 A prototype **service map** on the vehicle screen shows an original low-poly
-SUV in 3D with numbered service points. Touch and mouse users can rotate and
+2011 Land Cruiser 200 in 3D, generated as a glTF asset, with numbered service
+points. Touch and mouse users can rotate and
 zoom, reset the view, and switch between a skeleton (see-through) and solid shell; a flat
 map is the fallback when WebGL is unavailable. Selecting a point or its list
 entry shows the same status, history, and next due, with links to log the

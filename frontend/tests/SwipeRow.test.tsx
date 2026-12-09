@@ -64,6 +64,14 @@ describe('SwipeRow', () => {
     expect(screen.getByText('Delete')).toHaveAttribute('tabindex', '-1')
   })
 
+  it('slides the row content over the revealed actions', () => {
+    const { container } = renderRow()
+
+    swipe(content(container), 220, 80, 100)
+
+    expect(content(container).style.transform).toBe('translateX(-76px)')
+  })
+
   it('does not open when the gesture is mostly vertical', () => {
     const { container } = renderRow()
 

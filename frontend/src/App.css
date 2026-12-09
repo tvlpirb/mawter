@@ -1274,20 +1274,12 @@
 
 .swipe-row__actions {
   position: absolute;
-  z-index: 2;
+  z-index: 0;
   top: 0;
   right: 0;
   bottom: 0;
   display: flex;
-  box-shadow: -6px 0 14px rgba(0, 0, 0, 0.16);
   border-radius: 0 var(--radius) var(--radius) 0;
-  transition:
-    transform 170ms ease,
-    opacity 120ms ease;
-}
-
-.swipe-row__actions--dragging {
-  transition: none;
 }
 
 .swipe-action {
@@ -1322,6 +1314,15 @@
   z-index: 1;
   background: var(--surface);
   touch-action: pan-y;
+  transition: transform 170ms ease;
+}
+
+.swipe-row__content--dragging {
+  transition: none;
+}
+
+.swipe-row--open .swipe-row__content {
+  box-shadow: 6px 0 14px rgba(0, 0, 0, 0.18);
 }
 
 .log-card__head {
@@ -3561,7 +3562,7 @@ a.maintenance-entry__also:hover {
     animation: none;
   }
 
-  .swipe-row__actions {
+  .swipe-row__content {
     transition: none;
   }
 }
