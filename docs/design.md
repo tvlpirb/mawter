@@ -82,6 +82,7 @@ Labels used below:
 | Vehicles | Vehicle list, detail (fill-up log, maintenance, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
+| Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Settings | Account-wide appearance (theme, density, shape, design language), units, currency, data export, install help, version, sign out |
 | Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
@@ -185,6 +186,13 @@ on a vertical rule with content cards beside them, filtered by a search field.
 A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
 service, and next due.
+
+Reminders have a status-first overview at `/reminders` with a vehicle filter;
+vehicle schedules and Home show counts and links into it. Rows explain the
+date and distance countdown, source, progress, and odometer freshness. The
+reminder form uses explicit Date / Days / Distance / Both modes and previews
+the next due from the same derivation logic. See
+[spec 0018](specs/0018-better-reminder-ui.md).
 
 A prototype **service map** on the vehicle screen shows a licensed glTF
 exterior with numbered service points, a translucent skeleton mode, and engine,

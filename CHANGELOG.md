@@ -11,6 +11,9 @@ All notable changes to driveIQ are recorded here. The format follows
 
 - Per-vehicle 3D service maps with a Land Cruiser 200 and 2000 Honda Civic model, inferred from the vehicle and remembered per vehicle.
 - The Civic's detailed engine bay and interior are revealed in skeleton mode.
+- A fleet Reminders screen grouped by urgency, with a vehicle filter and richer rows showing countdowns, progress, source, and odometer freshness.
+- Explicit reminder trigger modes (date, days, distance, both), presets, and a live next-due preview.
+- Reminder summaries and links on Home and the vehicle screen.
 
 ### Changed
 

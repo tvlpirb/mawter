@@ -17,6 +17,7 @@ import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
 import { VehicleAvatar } from '../components/VehicleAvatar'
+import { VehicleReminderSummary } from '../components/VehicleReminderSummary'
 import { serializeVehicleCsv } from '../import-export/csv'
 import { downloadTextFile } from '../import-export/download'
 import { formatOdometer } from '../units'
@@ -259,6 +260,8 @@ export function VehicleDetailPage() {
           <dd>{vehicle.notes ?? '—'}</dd>
         </div>
       </dl>
+
+      <VehicleReminderSummary vehicle={vehicle} />
 
       <SegmentedControl
         className="vehicle-logs"

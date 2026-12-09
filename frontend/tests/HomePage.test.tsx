@@ -154,5 +154,8 @@ describe('HomePage maintenance', () => {
     expect(link.getAttribute('href')).toContain(
       '/vehicles/v1?log=maintenance&service=oil_change',
     )
+    expect(
+      screen.getByRole('link', { name: 'View all' }),
+    ).toHaveAttribute('href', '/reminders?vehicle=v1')
   })
 })

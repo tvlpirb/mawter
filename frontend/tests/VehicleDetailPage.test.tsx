@@ -95,6 +95,47 @@ describe('VehicleDetailPage', () => {
     )
   })
 
+  it('shows a reminder summary linking to the reminders screen', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return jsonResponse({
+            items: [
+              {
+                id: 'r1',
+                vehicle_id: 'abc',
+                service_type: 'oil_change',
+                interval_days: 30,
+                interval_km: null,
+                due_on: null,
+                baseline_at: '2026-01-01',
+                baseline_odometer_km: 1000,
+                created_at: '2026-01-01T00:00:00Z',
+                updated_at: '2026-01-01T00:00:00Z',
+              },
+            ],
+          })
+        }
+        if (url.includes('/maintenance')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/fill-ups')) {
+          return jsonResponse({ items: [] })
+        }
+        return jsonResponse(activeVehicle)
+      }),
+    )
+
+    renderDetail()
+
+    expect(await screen.findByText(/1 overdue/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /1 overdue/ }),
+    ).toHaveAttribute('href', '/reminders?vehicle=abc')
+  })
+
   it('restores an archived vehicle', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).includes('/maintenance')) {

@@ -14,13 +14,23 @@ import type { FillUp } from '../api/fill-ups'
 import type { MaintenanceRecord } from '../api/maintenance'
 import type { MaintenanceReminder } from '../api/reminders'
 import { BackLink } from '../components/BackLink'
+import { SegmentedControl } from '../components/SegmentedControl'
 import { ErrorState, LoadingState } from '../components/PageState'
-import { todayISO } from '../dates'
+import { formatDateOnly, todayISO } from '../dates'
 import {
   SERVICE_TYPE_PRESETS,
   isPresetServiceType,
+  maintenanceTypeLabel,
 } from '../maintenance-types'
-import { currentOdometerKm } from '../reminders'
+import {
+  currentOdometerKm,
+  describeReminder,
+  type ReminderStatus,
+} from '../reminders'
+import {
+  reminderDateCountdown,
+  reminderDistanceCountdown,
+} from '../reminder-view'
 import {
   convertDisplayToKilometers,
   formatOdometer,
@@ -30,10 +40,12 @@ import {
 import { useUnits } from '../units-context'
 
 type Mode = 'create' | 'edit'
+type TriggerMode = 'date' | 'days' | 'km' | 'both'
 
 type FormValues = {
   typeMode: string
   customType: string
+  triggerMode: TriggerMode
   intervalDays: string
   intervalKm: string
   dueOn: string
@@ -44,6 +56,7 @@ type FormValues = {
 const EMPTY: FormValues = {
   typeMode: 'oil_change',
   customType: '',
+  triggerMode: 'days',
   intervalDays: '',
   intervalKm: '',
   dueOn: '',
@@ -53,10 +66,19 @@ const EMPTY: FormValues = {
 
 const FIELD_IDS: Record<string, string> = {
   service_type: 'reminder-type',
-  interval: 'reminder-days',
-  trigger: 'reminder-due-on',
+  interval_days: 'reminder-days',
+  interval_km: 'reminder-km',
+  due_on: 'reminder-due-on',
   baseline_at: 'reminder-baseline-date',
   baseline_odometer_km: 'reminder-baseline-odometer',
+}
+
+const PREVIEW_STATUS: Record<ReminderStatus, string> = {
+  overdue: 'Overdue',
+  due_soon: 'Due soon',
+  upcoming: 'Upcoming',
+  not_started: 'Not started',
+  completed: 'Completed',
 }
 
 const EMPTY_REMINDERS: MaintenanceReminder[] = []
@@ -90,16 +112,30 @@ function validate(values: FormValues, isEdit: boolean): Record<string, string> {
   const days = values.intervalDays.trim()
   const km = values.intervalKm.trim()
   const dueOn = values.dueOn.trim()
-  if (!days && !km && !dueOn) {
-    errors.trigger = 'Set a due date, an interval, or both.'
-  } else if (days && (!Number.isInteger(Number(days)) || Number(days) <= 0)) {
-    errors.interval = 'Days must be a whole number greater than 0.'
-  } else if (km && (!Number.isFinite(Number(km)) || Number(km) <= 0)) {
-    errors.interval = 'Kilometres must be greater than 0.'
+
+  if (values.triggerMode === 'date') {
+    if (!dueOn) {
+      errors.due_on = 'Choose a due date.'
+    }
+  } else {
+    if (values.triggerMode !== 'km') {
+      if (!days) {
+        errors.interval_days = 'Enter an interval in days.'
+      } else if (!Number.isInteger(Number(days)) || Number(days) <= 0) {
+        errors.interval_days = 'Days must be a whole number greater than 0.'
+      }
+    }
+    if (values.triggerMode !== 'days') {
+      if (!km) {
+        errors.interval_km = 'Enter a distance interval.'
+      } else if (!Number.isFinite(Number(km)) || Number(km) <= 0) {
+        errors.interval_km = 'Distance must be greater than 0.'
+      }
+    }
   }
 
   if (!values.baselineAt.trim()) {
-    if (isEdit) {
+    if (isEdit && values.triggerMode !== 'date') {
       errors.baseline_at = 'Baseline date is required.'
     }
   } else if (values.baselineAt > todayISO()) {
@@ -194,6 +230,57 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
     return vehicle.created_at.slice(0, 10)
   }, [vehicle])
 
+  const preview = useMemo(() => {
+    if (!vehicle) {
+      return null
+    }
+    const days = values.intervalDays.trim()
+    const km = values.intervalKm.trim()
+    const dueOn = values.dueOn.trim()
+    const usesDays = values.triggerMode === 'days' || values.triggerMode === 'both'
+    const usesKm = values.triggerMode === 'km' || values.triggerMode === 'both'
+    if (
+      (values.triggerMode === 'date' && !dueOn) ||
+      (usesDays && (!days || !Number.isInteger(Number(days)) || Number(days) <= 0)) ||
+      (usesKm && (!km || !Number.isFinite(Number(km)) || Number(km) <= 0))
+    ) {
+      return null
+    }
+    const baselineAt =
+      values.baselineAt.trim() || defaultBaseline || todayISO()
+    const baselineOdometer = values.baselineOdometer.trim()
+      ? Math.round(
+          convertDisplayToKilometers(Number(values.baselineOdometer), units) * 10,
+        ) / 10
+      : vehicle.starting_odometer_km
+    const previewReminder: MaintenanceReminder = {
+      id: editing?.id ?? 'preview',
+      vehicle_id: vehicle.id,
+      service_type: typeValue(values) || 'service',
+      interval_days: usesDays ? Number(days) : null,
+      interval_km: usesKm
+        ? Math.round(convertDisplayToKilometers(Number(km), units) * 10) / 10
+        : null,
+      due_on: values.triggerMode === 'date' ? dueOn : null,
+      baseline_at: baselineAt,
+      baseline_odometer_km: baselineOdometer,
+      created_at: editing?.created_at ?? `${todayISO()}T00:00:00Z`,
+      updated_at: editing?.updated_at ?? `${todayISO()}T00:00:00Z`,
+    }
+    return {
+      reminder: previewReminder,
+      due: describeReminder(previewReminder, records, fillUps, vehicle),
+    }
+  }, [
+    vehicle,
+    values,
+    editing,
+    records,
+    fillUps,
+    units,
+    defaultBaseline,
+  ])
+
   // oxlint-disable react/set-state-in-effect
   useEffect(() => {
     if (loading || loadError) {
@@ -201,9 +288,18 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
     }
     if (isEdit && editing) {
       const preset = isPresetServiceType(editing.service_type)
+      const triggerMode: TriggerMode =
+        editing.due_on !== null
+          ? 'date'
+          : editing.interval_days !== null && editing.interval_km !== null
+            ? 'both'
+            : editing.interval_km !== null
+              ? 'km'
+              : 'days'
       setValues({
         typeMode: preset ? editing.service_type : 'custom',
         customType: preset ? '' : editing.service_type,
+        triggerMode,
         intervalDays: editing.interval_days === null ? '' : String(editing.interval_days),
         intervalKm:
           editing.interval_km === null
@@ -234,7 +330,7 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
       setValues((current) => ({ ...current, [field]: event.target.value }))
       setFieldErrors((current) => {
         const next = { ...current }
-        delete next[field === 'intervalDays' || field === 'intervalKm' ? 'interval' : field]
+        delete next[field]
         return next
       })
     }
@@ -252,15 +348,17 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
       return
     }
 
+    const usesDays = values.triggerMode === 'days' || values.triggerMode === 'both'
+    const usesKm = values.triggerMode === 'km' || values.triggerMode === 'both'
     const payload = {
       service_type: typeValue(values),
-      interval_days: values.intervalDays.trim()
+      interval_days: usesDays
         ? Number(values.intervalDays)
         : null,
-      interval_km: values.intervalKm.trim()
+      interval_km: usesKm
         ? Math.round(convertDisplayToKilometers(Number(values.intervalKm), units) * 10) / 10
         : null,
-      due_on: values.dueOn.trim() || null,
+      due_on: values.triggerMode === 'date' ? values.dueOn.trim() || null : null,
       baseline_at: values.baselineAt.trim() || null,
       baseline_odometer_km: values.baselineOdometer.trim()
         ? Math.round(convertDisplayToKilometers(Number(values.baselineOdometer), units) * 10) / 10
@@ -371,95 +469,231 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
             ) : null}
           </Field>
 
-          <Field
-            id="reminder-due-on"
-            label="Due on a specific date"
-            error={fieldErrors.trigger}
-            hint="Optional. For one-off deadlines such as an inspection."
-          >
-            <input
+          <Field id="reminder-mode" label="When is it due?" full>
+            <SegmentedControl
+              role="group"
+              ariaLabel="Reminder trigger"
+              value={values.triggerMode}
+              onChange={(mode) => {
+                setValues((current) => ({ ...current, triggerMode: mode }))
+                setFieldErrors((current) => {
+                  const next = { ...current }
+                  delete next.due_on
+                  delete next.interval_days
+                  delete next.interval_km
+                  return next
+                })
+              }}
+              options={[
+                { value: 'date', label: 'Date' },
+                { value: 'days', label: 'Days' },
+                { value: 'km', label: 'Distance' },
+                { value: 'both', label: 'Both' },
+              ]}
+            />
+          </Field>
+
+          {values.triggerMode === 'date' ? (
+            <Field
               id="reminder-due-on"
-              type="date"
-              value={values.dueOn}
-              onChange={change('dueOn')}
-            />
-          </Field>
+              label="Due date"
+              required
+              error={fieldErrors.due_on}
+              hint="A one-off deadline, such as an inspection or registration."
+              full
+            >
+              <input
+                id="reminder-due-on"
+                type="date"
+                value={values.dueOn}
+                onChange={change('dueOn')}
+                aria-invalid={Boolean(fieldErrors.due_on)}
+              />
+            </Field>
+          ) : null}
 
-          <Field
-            id="reminder-days"
-            label="Every (days)"
-            error={fieldErrors.interval}
-            hint="Set days, kilometres, a due date, or a combination."
-          >
-            <input
+          {values.triggerMode === 'days' || values.triggerMode === 'both' ? (
+            <Field
               id="reminder-days"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              value={values.intervalDays}
-              onChange={change('intervalDays')}
-            />
-          </Field>
+              label="Every (days)"
+              required
+              error={fieldErrors.interval_days}
+              hint="Based on the last service or the baseline below."
+            >
+              <input
+                id="reminder-days"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                value={values.intervalDays}
+                onChange={change('intervalDays')}
+                aria-invalid={Boolean(fieldErrors.interval_days)}
+              />
+              <span className="reminder-presets">
+                {[90, 180, 365].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    className="reminder-preset"
+                    onClick={() =>
+                      setValues((current) => ({
+                        ...current,
+                        intervalDays: String(days),
+                      }))
+                    }
+                  >
+                    {days === 365 ? '12 months' : `${days / 30} months`}
+                  </button>
+                ))}
+              </span>
+            </Field>
+          ) : null}
 
-          <Field id="reminder-km" label={`Every (${odometerLabel})`}>
-            <input
+          {values.triggerMode === 'km' || values.triggerMode === 'both' ? (
+            <Field
               id="reminder-km"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              value={values.intervalKm}
-              onChange={change('intervalKm')}
-            />
-          </Field>
-
-          <Field
-            id="reminder-baseline-date"
-            label="Baseline date"
-            required={isEdit}
-            error={fieldErrors.baseline_at}
-            hint={
-              isEdit
-                ? undefined
-                : 'Optional. Defaults to when the vehicle was added.'
-            }
-          >
-            <input
-              id="reminder-baseline-date"
-              type="date"
-              max={todayISO()}
-              value={values.baselineAt}
-              onChange={change('baselineAt')}
-            />
-          </Field>
-
-          <Field
-            id="reminder-baseline-odometer"
-            label={`Baseline odometer (${odometerLabel})`}
-            error={fieldErrors.baseline_odometer_km}
-            hint={
-              currentOdometer !== null
-                ? `Current odometer: ${formatOdometer(
-                    currentOdometer,
-                    units,
-                  )}${isEdit ? '' : '. Defaults to the starting odometer.'}`
-                : isEdit
-                  ? undefined
-                  : 'Optional. Defaults to the vehicle’s starting odometer.'
-            }
-          >
-            <input
-              id="reminder-baseline-odometer"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              value={values.baselineOdometer}
-              onChange={change('baselineOdometer')}
-            />
-          </Field>
+              label={`Every (${odometerLabel})`}
+              required
+              error={fieldErrors.interval_km}
+              hint="Based on the current odometer once a service is logged."
+            >
+              <input
+                id="reminder-km"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={values.intervalKm}
+                onChange={change('intervalKm')}
+                aria-invalid={Boolean(fieldErrors.interval_km)}
+              />
+              <span className="reminder-presets">
+                {[5000, 10000, 15000].map((distance) => (
+                  <button
+                    key={distance}
+                    type="button"
+                    className="reminder-preset"
+                    onClick={() =>
+                      setValues((current) => ({
+                        ...current,
+                        intervalKm: String(distance),
+                      }))
+                    }
+                  >
+                    {distance.toLocaleString()} {odometerLabel}
+                  </button>
+                ))}
+              </span>
+            </Field>
+          ) : null}
         </div>
+
+        <div className="reminder-preview" aria-live="polite">
+          <p className="eyebrow">Preview</p>
+          {preview ? (
+            <>
+              <p className="reminder-preview__next">
+                <span
+                  className={`reminder-badge reminder-badge--${preview.due.status}`}
+                >
+                  {PREVIEW_STATUS[preview.due.status]}
+                </span>
+                <span>
+                  <strong>Next due:</strong>{' '}
+                  {preview.due.dueDate
+                    ? `${formatDateOnly(preview.due.dueDate)}${
+                        reminderDateCountdown(preview.due.daysRemaining)
+                          ? ` · ${reminderDateCountdown(preview.due.daysRemaining)}`
+                          : ''
+                      }`
+                    : null}
+                  {preview.due.dueDate && preview.due.dueOdometerKm !== null
+                    ? ' · '
+                    : ''}
+                  {preview.due.dueOdometerKm !== null
+                    ? `${formatOdometer(preview.due.dueOdometerKm, units)}${
+                        reminderDistanceCountdown(
+                          preview.due.kmRemaining,
+                          (km) => formatOdometer(km, units),
+                        )
+                          ? ` · ${reminderDistanceCountdown(
+                              preview.due.kmRemaining,
+                              (km) => formatOdometer(km, units),
+                            )}`
+                          : ''
+                      }`
+                    : null}
+                </span>
+              </p>
+              <p className="reminder-preview__source">
+                {values.triggerMode === 'date'
+                  ? 'A one-off deadline; a matching service logged after this reminder was created completes it.'
+                  : preview.due.fromService
+                    ? `Based on your last ${maintenanceTypeLabel(
+                        preview.reminder.service_type,
+                      )} service.`
+                    : `Based on the baseline from ${formatDateOnly(
+                        preview.reminder.baseline_at,
+                      )}.`}
+              </p>
+            </>
+          ) : (
+            <p className="muted">
+              Choose a complete trigger above to preview the next due.
+            </p>
+          )}
+        </div>
+
+        {values.triggerMode !== 'date' ? (
+          <details className="form-advanced">
+            <summary>Baseline (advanced)</summary>
+            <p className="field__hint">
+              Only used until the first matching service is logged. Defaults
+              to when the vehicle was added and its starting odometer.
+            </p>
+            <div className="field-grid">
+              <Field
+                id="reminder-baseline-date"
+                label="Baseline date"
+                required={isEdit}
+                error={fieldErrors.baseline_at}
+              >
+                <input
+                  id="reminder-baseline-date"
+                  type="date"
+                  max={todayISO()}
+                  value={values.baselineAt}
+                  onChange={change('baselineAt')}
+                />
+              </Field>
+
+              <Field
+                id="reminder-baseline-odometer"
+                label={`Baseline odometer (${odometerLabel})`}
+                error={fieldErrors.baseline_odometer_km}
+                hint={
+                  currentOdometer !== null
+                    ? `Current odometer: ${formatOdometer(
+                        currentOdometer,
+                        units,
+                      )}`
+                    : undefined
+                }
+              >
+                <input
+                  id="reminder-baseline-odometer"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  value={values.baselineOdometer}
+                  onChange={change('baselineOdometer')}
+                />
+              </Field>
+            </div>
+          </details>
+        ) : null}
 
         <div className="form-actions">
           <BackLink className="button button--ghost" to={backTo}>

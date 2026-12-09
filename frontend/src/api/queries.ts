@@ -107,21 +107,30 @@ export function useFleetData(status: VehicleStatus = 'active') {
       queryFn: () => listMaintenance(vehicle.id),
     })),
   })
+  const reminderQueries = useQueries({
+    queries: vehicles.map((vehicle) => ({
+      queryKey: queryKeys.reminders.list(vehicle.id),
+      queryFn: () => listReminders(vehicle.id),
+    })),
+  })
 
   return {
     entries: vehicles.map((vehicle, index) => ({
       vehicle,
       fillUps: fillUpsQueries[index]?.data ?? [],
       maintenance: maintenanceQueries[index]?.data ?? [],
+      reminders: reminderQueries[index]?.data ?? [],
     })),
     pending:
       vehiclesQuery.isPending ||
       fillUpsQueries.some((query) => query.isPending) ||
-      maintenanceQueries.some((query) => query.isPending),
+      maintenanceQueries.some((query) => query.isPending) ||
+      reminderQueries.some((query) => query.isPending),
     error:
       vehiclesQuery.error ??
       fillUpsQueries.find((query) => query.error)?.error ??
       maintenanceQueries.find((query) => query.error)?.error ??
+      reminderQueries.find((query) => query.error)?.error ??
       null,
   }
 }

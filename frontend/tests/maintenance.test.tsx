@@ -558,7 +558,82 @@ describe('MaintenanceSchedule', () => {
 })
 
 
+function renderReminderForm() {
+  return render(
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/vehicles/v1/reminders/new']}>
+        <Routes>
+          <Route
+            path="/vehicles/:vehicleId/reminders/new"
+            element={<ReminderFormPage mode="create" />}
+          />
+          <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
+  )
+}
+
 describe('ReminderFormPage', () => {
+  it('creates a one-off date reminder from date mode', async () => {
+    const fetchMock = stubApi()
+    renderReminderForm()
+
+    const trigger = await screen.findByRole('group', {
+      name: 'Reminder trigger',
+    })
+    fireEvent.click(within(trigger).getByRole('button', { name: 'Date' }))
+    fireEvent.change(screen.getByLabelText(/^Due date/), {
+      target: { value: '2027-06-01' },
+    })
+
+    expect(screen.getAllByText(/A one-off deadline/).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Save reminder' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/maintenance-reminders'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toMatchObject({
+      due_on: '2027-06-01',
+      interval_days: null,
+      interval_km: null,
+    })
+  })
+
+  it('creates a day interval and previews its source', async () => {
+    const fetchMock = stubApi()
+    renderReminderForm()
+
+    fireEvent.change(await screen.findByLabelText(/^Every \(days\)/), {
+      target: { value: '180' },
+    })
+    expect(
+      await screen.findByText(/Based on your last Oil change service/),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save reminder' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/maintenance-reminders'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toMatchObject({
+      interval_days: 180,
+      interval_km: null,
+      due_on: null,
+    })
+  })
+
   it('shows the current odometer beside the baseline field', async () => {
     vi.stubGlobal(
       'fetch',

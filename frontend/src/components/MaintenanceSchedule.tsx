@@ -26,7 +26,17 @@ import {
   type ScheduleStatus,
 } from '../maintenance-schedule'
 import { maintenanceTypeLabel } from '../maintenance-types'
-import { currentOdometerKm } from '../reminders'
+import {
+  currentOdometerKm,
+  latestOdometerReading,
+} from '../reminders'
+import {
+  odometerReadingText,
+  reminderDateCountdown,
+  reminderDistanceCountdown,
+  reminderSourceText,
+  reminderSummaryText,
+} from '../reminder-view'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
@@ -168,6 +178,43 @@ export function MaintenanceSchedule({
     fillUpsQuery.data ?? [],
     recordsQuery.data ?? [],
   )
+  const reading = latestOdometerReading(
+    vehicle,
+    fillUpsQuery.data ?? [],
+    recordsQuery.data ?? [],
+  )
+  const reminderRows = rows.filter((row) => row.reminder !== null)
+  const reminderCounts = reminderRows.reduce(
+    (counts, row) => {
+      counts.total += 1
+      if (row.status === 'overdue') counts.overdue += 1
+      else if (row.status === 'due_soon') counts.dueSoon += 1
+      else if (row.status === 'upcoming') counts.upcoming += 1
+      else if (row.status === 'not_started') counts.notStarted += 1
+      else if (row.status === 'completed') counts.completed += 1
+      return counts
+    },
+    {
+      overdue: 0,
+      dueSoon: 0,
+      upcoming: 0,
+      notStarted: 0,
+      completed: 0,
+      total: 0,
+    },
+  )
+  const summaryText = reminderSummaryText(reminderCounts)
+  const nextUrgent = reminderRows.find(
+    (row) =>
+      row.status === 'overdue' ||
+      row.status === 'due_soon' ||
+      row.status === 'upcoming',
+  )
+  const readingText = odometerReadingText(
+    reading,
+    (km) => formatOdometer(km, units),
+    formatDateOnly,
+  )
 
   const markDone = async (row: ScheduleRow) => {
     const label = maintenanceTypeLabel(row.serviceType)
@@ -251,30 +298,44 @@ export function MaintenanceSchedule({
   return (
     <section className={`schedule schedule--${variant}`} ref={containerRef}>
       <div className="schedule__header">
-        <h2>{variant === 'compact' ? 'Maintenance' : 'Maintenance schedule'}</h2>
-        {variant === 'compact' ? (
-          <Link to={`/vehicles/${vehicle.id}?log=maintenance`} viewTransition>
-            View all
+        <h2>{variant === 'compact' ? 'Reminders' : 'Maintenance schedule'}</h2>
+        <span className="schedule__actions">
+          <Link
+            className="button button--ghost button--sm"
+            to={`/reminders?vehicle=${vehicle.id}`}
+            viewTransition
+          >
+            {variant === 'compact' ? 'View all' : 'All reminders'}
           </Link>
-        ) : !vehicle.archived_at ? (
-          <span className="schedule__actions">
-            <Link
-              className="button button--ghost button--sm"
-              to={`/vehicles/${vehicle.id}/templates`}
-              viewTransition
-            >
-              Templates
-            </Link>
-            <Link
-              className="button button--ghost button--sm"
-              to={`/vehicles/${vehicle.id}/reminders/new`}
-              viewTransition
-            >
-              Add reminder
-            </Link>
-          </span>
-        ) : null}
+          {variant === 'full' && !vehicle.archived_at ? (
+            <>
+              <Link
+                className="button button--ghost button--sm"
+                to={`/vehicles/${vehicle.id}/templates`}
+                viewTransition
+              >
+                Templates
+              </Link>
+              <Link
+                className="button button--ghost button--sm"
+                to={`/vehicles/${vehicle.id}/reminders/new`}
+                viewTransition
+              >
+                Add reminder
+              </Link>
+            </>
+          ) : null}
+        </span>
       </div>
+
+      {summaryText ? (
+        <p className="schedule__summary">
+          {summaryText}
+          {nextUrgent
+            ? ` · Next: ${maintenanceTypeLabel(nextUrgent.serviceType)} ${nextText(nextUrgent)}`
+            : ''}
+        </p>
+      ) : null}
 
       {lastLogged ? (
         <div className="schedule-toast">
@@ -398,11 +459,46 @@ export function MaintenanceSchedule({
                     <span className="schedule-item__next">{nextText(row)}</span>
                   </span>
 
-                  {row.due?.progress !== null && row.due?.progress !== undefined ? (
-                    <span className="schedule-item__progress" aria-hidden="true">
-                      <span
-                        style={{ width: `${Math.round(row.due.progress * 100)}%` }}
-                      />
+                  {variant === 'full' && row.due ? (
+                    <span className="schedule-item__details">
+                      <span className="schedule-item__details-line">
+                        {reminderSourceText(row, formatDateOnly)}
+                        {row.due.daysRemaining !== null
+                          ? ` · ${reminderDateCountdown(row.due.daysRemaining)}`
+                          : ''}
+                        {row.due.kmRemaining !== null
+                          ? ` · ${reminderDistanceCountdown(
+                              row.due.kmRemaining,
+                              (km) => formatOdometer(km, units),
+                            )}`
+                          : ''}
+                      </span>
+                      {readingText ? (
+                        <span className="schedule-item__reading">{readingText}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                  {row.due &&
+                  (row.due.dateProgress !== null || row.due.kmProgress !== null) ? (
+                    <span className="schedule-item__meters" aria-hidden="true">
+                      {row.due.dateProgress !== null ? (
+                        <span className="schedule-item__progress">
+                          <span
+                            style={{
+                              width: `${Math.round(row.due.dateProgress * 100)}%`,
+                            }}
+                          />
+                        </span>
+                      ) : null}
+                      {row.due.kmProgress !== null ? (
+                        <span className="schedule-item__progress">
+                          <span
+                            style={{
+                              width: `${Math.round(row.due.kmProgress * 100)}%`,
+                            }}
+                          />
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
 

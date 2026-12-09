@@ -1,0 +1,150 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+
+import { RemindersPage } from '../src/pages/RemindersPage'
+import { TestQueryProvider } from './test-utils'
+import type { Vehicle } from '../src/api/vehicles'
+
+const daily: Vehicle = {
+  id: 'v1',
+  name: 'Daily',
+  make: 'Toyota',
+  model: 'Corolla',
+  year: 2020,
+  license_plate: null,
+  starting_odometer_km: 1000,
+  notes: null,
+  archived_at: null,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+}
+
+const weekend: Vehicle = {
+  ...daily,
+  id: 'v2',
+  name: 'Weekend',
+  make: 'Honda',
+  model: 'Civic',
+}
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function stubApi() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/api/v1/vehicles?status=active')) {
+        return jsonResponse({ items: [daily, weekend] })
+      }
+      if (url.includes('/vehicles/v1/fill-ups')) return jsonResponse({ items: [] })
+      if (url.includes('/vehicles/v2/fill-ups')) return jsonResponse({ items: [] })
+      if (url.includes('/vehicles/v1/maintenance-reminders')) {
+        return jsonResponse({
+          items: [
+            {
+              id: 'r1',
+              vehicle_id: 'v1',
+              service_type: 'oil_change',
+              interval_days: 30,
+              interval_km: null,
+              due_on: null,
+              baseline_at: '2026-01-01',
+              baseline_odometer_km: 1000,
+              created_at: '2026-01-01T00:00:00Z',
+              updated_at: '2026-01-01T00:00:00Z',
+            },
+          ],
+        })
+      }
+      if (url.includes('/vehicles/v2/maintenance-reminders')) {
+        return jsonResponse({
+          items: [
+            {
+              id: 'r2',
+              vehicle_id: 'v2',
+              service_type: 'tires',
+              interval_days: 365,
+              interval_km: null,
+              due_on: null,
+              baseline_at: '2026-12-01',
+              baseline_odometer_km: 1000,
+              created_at: '2026-01-01T00:00:00Z',
+              updated_at: '2026-01-01T00:00:00Z',
+            },
+          ],
+        })
+      }
+      if (url.includes('/maintenance')) return jsonResponse({ items: [] })
+      return jsonResponse({ items: [] })
+    }),
+  )
+}
+
+function renderPage() {
+  return render(
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/reminders']}>
+        <Routes>
+          <Route path="/reminders" element={<RemindersPage />} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('RemindersPage', () => {
+  it('groups reminders across vehicles and filters by vehicle', async () => {
+    stubApi()
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Reminders' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Overdue/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Upcoming/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Daily' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Weekend' })).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Vehicle'), {
+      target: { value: 'v1' },
+    })
+
+    expect(
+      screen.queryByRole('link', { name: 'Weekend' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Oil change' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows an empty state when nothing is configured', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        if (String(input).includes('/api/v1/vehicles?status=active')) {
+          return jsonResponse({ items: [daily] })
+        }
+        return jsonResponse({ items: [] })
+      }),
+    )
+    renderPage()
+
+    expect(await screen.findByText('No reminders yet')).toBeInTheDocument()
+  })
+})

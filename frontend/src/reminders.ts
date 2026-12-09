@@ -28,6 +28,10 @@ export type ReminderDue = {
   kmRemaining: number | null
   /** True when a matching service record supplied the base. */
   fromService: boolean
+  /** Fraction elapsed toward the date due, 0..1. */
+  dateProgress: number | null
+  /** Fraction elapsed toward the distance due, 0..1. */
+  kmProgress: number | null
   /** Fraction elapsed toward due, 0..1, across the worst dimension. */
   progress: number | null
 }
@@ -54,18 +58,50 @@ function daysBetween(from: string, to: string): number {
   )
 }
 
+export type OdometerReading = {
+  km: number
+  at: string | null
+  source: 'starting' | 'fill-up' | 'maintenance'
+}
+
+/** The vehicle's best-known odometer reading and when it was recorded. */
+export function latestOdometerReading(
+  vehicle: Vehicle,
+  fillUps: FillUp[],
+  records: MaintenanceRecord[],
+): OdometerReading | null {
+  const readings: OdometerReading[] = []
+  if (vehicle.starting_odometer_km !== null) {
+    readings.push({
+      km: vehicle.starting_odometer_km,
+      at: null,
+      source: 'starting',
+    })
+  }
+  for (const fillUp of fillUps) {
+    readings.push({
+      km: fillUp.odometer_km,
+      at: fillUp.filled_at.slice(0, 10),
+      source: 'fill-up',
+    })
+  }
+  for (const record of records) {
+    readings.push({
+      km: record.odometer_km,
+      at: record.performed_at,
+      source: 'maintenance',
+    })
+  }
+  return readings.sort((a, b) => b.km - a.km || (b.at ?? '').localeCompare(a.at ?? ''))[0] ?? null
+}
+
 /** The vehicle's best-known odometer: latest fill-up, maintenance, or start. */
 export function currentOdometerKm(
   vehicle: Vehicle,
   fillUps: FillUp[],
   records: MaintenanceRecord[],
 ): number | null {
-  const values = [
-    vehicle.starting_odometer_km,
-    ...fillUps.map((fillUp) => fillUp.odometer_km),
-    ...records.map((record) => record.odometer_km),
-  ].filter((value): value is number => value !== null)
-  return values.length > 0 ? Math.max(...values) : null
+  return latestOdometerReading(vehicle, fillUps, records)?.km ?? null
 }
 
 function latestMatchingRecord(
@@ -124,6 +160,8 @@ export function describeReminder(
       daysRemaining,
       kmRemaining: null,
       fromService: completed,
+      dateProgress: completed ? 1 : total > 0 ? clamp01(elapsed / total) : null,
+      kmProgress: null,
       progress: completed ? 1 : total > 0 ? clamp01(elapsed / total) : null,
     }
   }
@@ -189,6 +227,8 @@ export function describeReminder(
     daysRemaining,
     kmRemaining,
     fromService: record !== null,
+    dateProgress,
+    kmProgress,
     progress: candidates.length > 0 ? Math.max(...candidates) : null,
   }
 }
