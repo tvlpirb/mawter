@@ -1,7 +1,7 @@
 # driveIQ — design overview
 
 - Status: Draft
-- Last updated: 2026-12-06
+- Last updated: 2026-12-09
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -82,15 +82,17 @@ Labels used below:
 | Vehicles | Vehicle list, detail (fill-up log, maintenance, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
-| Settings | Account-wide units, currency, theme, data export, install help, sign out |
+| Settings | Account-wide appearance (theme, density, shape, design language), units, currency, data export, install help, sign out |
 | Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
 
 Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
 
 Maintenance lives on the vehicle screen: a service log with an add/edit form,
-and (from stage 2) derived due/overdue reminders. It is not a top-level tab.
-See [spec 0009](specs/0009-car-maintenance.md).
+(and from stage 2) derived due/overdue reminders, plus a per-service history
+screen opened from a record or the schedule. The log is searchable by service,
+vendor, notes, item, or date. See [spec 0009](specs/0009-car-maintenance.md)
+and [spec 0012](specs/0012-maintenance-search.md). It is not a top-level tab.
 
 Mobile screens are single-column. Desktop uses the same screens with a wider
 content area and denser tables/lists.
@@ -116,8 +118,9 @@ content area and denser tables/lists.
 - Create/edit forms use full-screen pages on mobile and side panels on
   desktop. They remain URL-addressable for deep linking and browser back.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
-  `/vehicles/:vehicleId/edit`, `/activity`, `/settings`. Client-side routing
-  uses React Router (see [ADR 0007](decisions/0007-client-side-routing.md)).
+  `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/maintenance/service/:serviceType`,
+  `/activity`, `/settings`. Client-side routing uses React Router (see
+  [ADR 0007](decisions/0007-client-side-routing.md)).
 - Installed/standalone mode respects safe-area insets.
 
 Structural routing changes should be recorded in an ADR and reflected here.
@@ -159,11 +162,14 @@ odometer readout.
 Vehicle avatars are generated locally from initials and a deterministic color
 derived from the vehicle ID; there is no image upload.
 
-Maintenance service types carry a small monochrome line icon in a circular
-tile (`ServiceIcon`), mapped by type with a wrench fallback for custom
-services. Service history is drawn as a timeline: icon markers on a vertical
-rule with content cards beside them. Icons are inline SVG and inherit the
-theme colour.
+Maintenance service types carry a small line icon in a circular tile
+(`ServiceIcon`), mapped by type with a wrench fallback for custom services.
+Icons are colour-coded by category — routine, engine, tires, fluids, chassis,
+electrical, admin, other — through theme tokens, while status colours remain
+reserved for due state. Service history is drawn as a timeline: icon markers
+on a vertical rule with content cards beside them, filtered by a search field.
+Clicking a service opens its own history with a summary of count, spend, last
+service, and next due.
 
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile
@@ -197,6 +203,8 @@ region.
 
 - The app is installable and opens in a standalone window.
 - The app shell is precached; API requests stay network-only.
+- Appearance is chosen in Settings (theme, density, shape, design language) and
+  applies immediately; the theme also updates the PWA `theme-color`.
 - The connectivity indicator reports **Disconnected** when the API is
   unreachable. It is also a button: tapping it replays queued writes,
   refreshes cached data, and re-checks health, showing *Syncing…* then

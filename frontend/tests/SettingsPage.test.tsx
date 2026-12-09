@@ -7,6 +7,12 @@ import { SettingsPage } from '../src/pages/SettingsPage'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  localStorage.clear()
+  const root = document.documentElement
+  delete root.dataset.theme
+  delete root.dataset.density
+  delete root.dataset.shape
+  delete root.dataset.language
 })
 
 describe('Settings install', () => {
@@ -67,5 +73,31 @@ describe('Settings sign out', () => {
     expect(
       screen.queryByRole('button', { name: 'Sign out' }),
     ).not.toBeInTheDocument()
+  })
+})
+
+
+describe('Settings appearance', () => {
+  it('applies theme, density, shape, and language choices', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByLabelText(/Paper/))
+    expect(document.documentElement.dataset.theme).toBe('paper')
+    expect(localStorage.getItem('driveiq.theme')).toBe('paper')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sharp' }))
+    expect(document.documentElement.dataset.shape).toBe('sharp')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Comfortable' }))
+    expect(document.documentElement.hasAttribute('data-density')).toBe(false)
+
+    fireEvent.change(screen.getByLabelText('Design language'), {
+      target: { value: 'flat' },
+    })
+    expect(document.documentElement.hasAttribute('data-language')).toBe(false)
   })
 })

@@ -15,14 +15,28 @@ describe('ServiceIcon', () => {
     expect(iconFor('brakes')?.getAttribute('data-icon')).toBe('brake')
     expect(iconFor('battery')?.getAttribute('data-icon')).toBe('battery')
     expect(iconFor('inspection')?.getAttribute('data-icon')).toBe('clipboard')
+    expect(
+      iconFor('tires')?.classList.contains('service-icon--cat-tires'),
+    ).toBe(true)
+    expect(
+      iconFor('brakes')?.classList.contains('service-icon--cat-chassis'),
+    ).toBe(true)
+    expect(
+      iconFor('battery')?.classList.contains('service-icon--cat-electrical'),
+    ).toBe(true)
+    expect(
+      iconFor('inspection')?.classList.contains('service-icon--cat-admin'),
+    ).toBe(true)
     expect(iconFor('air_filter')?.getAttribute('data-icon')).toBe('airFilter')
     expect(iconFor('cabin_filter')?.getAttribute('data-icon')).toBe('cabinFilter')
     expect(iconFor('fuel_filter')?.getAttribute('data-icon')).toBe('fuelFilter')
     expect(iconFor('oil_filter')?.getAttribute('data-icon')).toBe('oilFilter')
   })
 
-  it('falls back to a wrench for custom services', () => {
-    expect(iconFor('Prop shaft greasing')?.getAttribute('data-icon')).toBe('wrench')
+  it('falls back to a wrench and the other colour for custom services', () => {
+    const icon = iconFor('Prop shaft greasing')
+    expect(icon?.getAttribute('data-icon')).toBe('wrench')
+    expect(icon?.classList.contains('service-icon--cat-other')).toBe(true)
   })
 
   it('renders an svg and hides it from assistive tech', () => {

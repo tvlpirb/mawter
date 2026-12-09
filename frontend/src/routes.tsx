@@ -5,6 +5,7 @@ import { ActivityPage } from './pages/ActivityPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
 import { MaintenanceFormPage } from './pages/MaintenanceFormPage'
 import { ReminderFormPage } from './pages/ReminderFormPage'
+import { ServiceHistoryPage } from './pages/ServiceHistoryPage'
 import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -39,6 +40,10 @@ export const appRoutes = (
       <Route
         path=":vehicleId/maintenance/:recordId/edit"
         element={<MaintenanceFormPage mode="edit" />}
+      />
+      <Route
+        path=":vehicleId/maintenance/service/:serviceType"
+        element={<ServiceHistoryPage />}
       />
       <Route
         path=":vehicleId/reminders/new"

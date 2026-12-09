@@ -105,6 +105,30 @@ describe('runSync', () => {
     expect((calls[1]?.[1] as RequestInit | undefined)?.method).toBe('POST')
   })
 
+  it('replays queued reminder writes', async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
+      Promise.resolve(jsonResponse({})),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await enqueueOp({
+      id: 'r',
+      kind: 'create-reminder',
+      vehicleId: 'v1',
+      body: {
+        id: 'r1',
+        service_type: 'oil_change',
+        interval_days: 365,
+        interval_km: null,
+      },
+    })
+
+    expect(await runSync()).toBe(1)
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
+      '/api/v1/vehicles/v1/maintenance-reminders',
+    )
+  })
+
   it('stops at the first failure and keeps the remaining operations', async () => {
     const fetchMock = vi.fn((input: unknown) => {
       if (String(input).includes('/api/v1/vehicles/v1')) {

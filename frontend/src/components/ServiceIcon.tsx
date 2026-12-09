@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { serviceCategory } from '../service-category'
+
 type IconName =
   | 'drop'
   | 'airFilter'
@@ -196,9 +198,10 @@ type Props = {
 /** A small line icon tile for a maintenance service type. */
 export function ServiceIcon({ serviceType, inline = false }: Props) {
   const name = serviceIconName(serviceType)
+  const category = serviceCategory(serviceType)
   return (
     <span
-      className={`service-icon${inline ? ' service-icon--inline' : ''}`}
+      className={`service-icon service-icon--cat-${category}${inline ? ' service-icon--inline' : ''}`}
       data-icon={name}
       aria-hidden="true"
     >

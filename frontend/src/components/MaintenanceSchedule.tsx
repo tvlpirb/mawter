@@ -377,7 +377,7 @@ export function MaintenanceSchedule({
                         className={`schedule-dot schedule-dot--${row.status}`}
                         aria-hidden="true"
                       />
-                      <ServiceIcon serviceType={row.serviceType} inline />
+                      <ServiceIcon serviceType={row.serviceType} />
                       <span className="schedule-item__name">{label}</span>
                       <span className="schedule-item__status">
                         {STATUS_LABEL[row.status]}
@@ -445,6 +445,15 @@ export function MaintenanceSchedule({
                             onClick={() => setMenuId(null)}
                           />
                           <div className="fillup-menu" role="menu">
+                            <Link
+                              className="fillup-menu__item"
+                              role="menuitem"
+                              to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(row.serviceType)}`}
+                              onClick={() => setMenuId(null)}
+                              viewTransition
+                            >
+                              View history
+                            </Link>
                             <Link
                               className="fillup-menu__item"
                               role="menuitem"

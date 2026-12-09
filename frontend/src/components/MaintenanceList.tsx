@@ -33,6 +33,7 @@ export function MaintenanceList({ vehicle }: Props) {
   const [bulkConfirm, setBulkConfirm] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
   const [bulkError, setBulkError] = useState('')
+  const [search, setSearch] = useState('')
 
   const confirmDelete = () => {
     if (!pendingDelete) {
@@ -67,11 +68,29 @@ export function MaintenanceList({ vehicle }: Props) {
     })
   }
 
-  const allSelected = records.length > 0 && selectedIds.size === records.length
+  const needle = search.trim().toLowerCase()
+  const filtered = needle
+    ? records.filter(
+        (record) =>
+          maintenanceTypeLabel(record.service_type)
+            .toLowerCase()
+            .includes(needle) ||
+          (record.vendor ?? '').toLowerCase().includes(needle) ||
+          (record.notes ?? '').toLowerCase().includes(needle) ||
+          record.performed_at.includes(needle) ||
+          (record.items ?? []).some((item) =>
+            item.name.toLowerCase().includes(needle),
+          ),
+      )
+    : records
+
+  const allSelected =
+    filtered.length > 0 &&
+    filtered.every((record) => selectedIds.has(record.id))
 
   const toggleAll = () => {
     setSelectedIds(
-      allSelected ? new Set() : new Set(records.map((record) => record.id)),
+      allSelected ? new Set() : new Set(filtered.map((record) => record.id)),
     )
   }
 
@@ -125,6 +144,18 @@ export function MaintenanceList({ vehicle }: Props) {
           </span>
         ) : null}
       </div>
+
+      {records.length > 0 ? (
+        <div className="maintenance-search">
+          <input
+            type="search"
+            aria-label="Search maintenance"
+            placeholder="Search services, vendors, notes…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      ) : null}
 
       {selecting ? (
         <div className="maintenance-selection" role="region" aria-label="Selected records">
@@ -180,9 +211,13 @@ export function MaintenanceList({ vehicle }: Props) {
         </div>
       ) : null}
 
-      {ready && records.length > 0 ? (
+      {ready && records.length > 0 && filtered.length === 0 ? (
+        <p className="muted">No records match your search.</p>
+      ) : null}
+
+      {ready && filtered.length > 0 ? (
         <ul className="maintenance-timeline">
-          {records.map((record) => {
+          {filtered.map((record) => {
             const label = maintenanceTypeLabel(record.service_type)
             return (
               <li className="maintenance-entry" key={record.id}>
@@ -201,7 +236,17 @@ export function MaintenanceList({ vehicle }: Props) {
                         />
                       </label>
                     ) : null}
-                    <span className="maintenance-entry__type">{label}</span>
+                    {!selecting ? (
+                      <Link
+                        className="maintenance-entry__type maintenance-entry__type--link"
+                        to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(record.service_type)}`}
+                        viewTransition
+                      >
+                        {label}
+                      </Link>
+                    ) : (
+                      <span className="maintenance-entry__type">{label}</span>
+                    )}
                     <span className="maintenance-entry__cost">
                       {record.cost === null
                         ? '—'
@@ -225,6 +270,12 @@ export function MaintenanceList({ vehicle }: Props) {
                   ) : null}
                   {!vehicle.archived_at && !selecting ? (
                     <span className="maintenance-entry__actions">
+                      <Link
+                        to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(record.service_type)}`}
+                        viewTransition
+                      >
+                        History
+                      </Link>
                       <Link
                         to={`/vehicles/${vehicle.id}/maintenance/${record.id}/edit`}
                         viewTransition

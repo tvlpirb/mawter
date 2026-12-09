@@ -51,6 +51,11 @@ cp .env.example .env
 ./scripts/dev.sh
 ```
 
+```bash
+./scripts/check.sh --fast   # linters + tests for a tight edit loop
+./scripts/check.sh          # full: adds the build, OpenAPI, and docs checks
+```
+
 ## Conventions
 
 - **Contract-first.** `docs/openapi.yaml` (OpenAPI 3.1) is the hand-written
@@ -128,8 +133,7 @@ to an ADR, and endpoint shapes to `docs/openapi.yaml`.
 
 ## Verification expectations
 
-Before finishing a change, run both test suites, both linters, the frontend
-type-check and production build, and
-`uvx openapi-spec-validator docs/openapi.yaml`. After editing
-`docs/design.md`, `docs/decisions/`, or `docs/specs/`, also run
-`python3 scripts/check_docs.py`.
+Before finishing a change, run `./scripts/check.sh` (both test suites, both
+linters, the frontend type-check and production build, the OpenAPI validator,
+and the docs checker). Use `./scripts/check.sh --fast` during the edit loop;
+it skips only the build, OpenAPI, and docs steps.

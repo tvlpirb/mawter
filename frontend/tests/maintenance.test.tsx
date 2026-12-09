@@ -6,6 +6,7 @@ import { MaintenanceList } from '../src/components/MaintenanceList'
 import { MaintenanceSchedule } from '../src/components/MaintenanceSchedule'
 import { MaintenanceFormPage } from '../src/pages/MaintenanceFormPage'
 import { ReminderFormPage } from '../src/pages/ReminderFormPage'
+import { ServiceHistoryPage } from '../src/pages/ServiceHistoryPage'
 import { TestQueryProvider } from './test-utils'
 import type { Vehicle } from '../src/api/vehicles'
 import type { MaintenanceRecord } from '../src/api/maintenance'
@@ -170,6 +171,43 @@ describe('MaintenanceList', () => {
     expect(screen.getByText('Filter')).toBeInTheDocument()
     expect(screen.getByText('$80.00')).toBeInTheDocument()
     expect(screen.getByText('$40.00')).toBeInTheDocument()
+  })
+
+  it('filters the history by search text', async () => {
+    const second = {
+      ...record,
+      id: 'm2',
+      service_type: 'tires',
+      performed_at: '2026-09-01',
+      cost: 400,
+      vendor: 'Tire Shop',
+    }
+    stubApi([record, second])
+    renderList()
+
+    await screen.findByText('Oil change')
+    const search = screen.getByLabelText('Search maintenance')
+    fireEvent.change(search, { target: { value: 'tire shop' } })
+
+    expect(screen.queryByText('Oil change')).not.toBeInTheDocument()
+    expect(screen.getByText('Tires')).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'nothing matches' } })
+    expect(
+      screen.getByText('No records match your search.'),
+    ).toBeInTheDocument()
+  })
+
+  it('links a service name to its full history', async () => {
+    stubApi()
+    renderList()
+
+    expect(
+      await screen.findByRole('link', { name: 'Oil change' }),
+    ).toHaveAttribute(
+      'href',
+      '/vehicles/v1/maintenance/service/oil_change',
+    )
   })
 
   it('lists records and deletes after confirmation', async () => {
@@ -528,5 +566,84 @@ describe('MaintenanceFormPage prefill', () => {
 
     const select = (await screen.findByLabelText(/^Service/)) as HTMLSelectElement
     expect(select.value).toBe('tires')
+  })
+})
+
+
+function renderServiceHistory(serviceType = 'oil_change') {
+  return render(
+    <TestQueryProvider>
+      <MemoryRouter
+        initialEntries={[
+          `/vehicles/v1/maintenance/service/${encodeURIComponent(serviceType)}`,
+        ]}
+      >
+        <Routes>
+          <Route
+            path="/vehicles/:vehicleId/maintenance/service/:serviceType"
+            element={<ServiceHistoryPage />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
+  )
+}
+
+describe('ServiceHistoryPage', () => {
+  it('summarises every record for one service type', async () => {
+    const older = {
+      ...record,
+      id: 'm0',
+      performed_at: '2026-06-01',
+      odometer_km: 10000,
+      cost: 80,
+      vendor: null,
+    }
+    const other = {
+      ...record,
+      id: 'm2',
+      service_type: 'tires',
+      performed_at: '2026-09-01',
+    }
+    stubApi([record, older, other])
+
+    renderServiceHistory()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Oil change' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('$200.00')).toBeInTheDocument()
+    expect(screen.getAllByText('Oil change')).toHaveLength(3)
+    expect(screen.queryByText('Tires')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Log service' }),
+    ).toHaveAttribute(
+      'href',
+      '/vehicles/v1/maintenance/new?service_type=oil_change',
+    )
+  })
+
+  it('shows the derived next due state for the service', async () => {
+    stubApi([{ ...record, performed_at: '2026-10-01' }], [
+      {
+        id: 'r1',
+        vehicle_id: 'v1',
+        service_type: 'oil_change',
+        interval_days: 30,
+        interval_km: null,
+        due_on: null,
+        baseline_at: '2026-01-01',
+        baseline_odometer_km: 1000,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ])
+
+    renderServiceHistory()
+
+    expect(await screen.findByText('Overdue')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Edit reminder' }),
+    ).toBeInTheDocument()
   })
 })

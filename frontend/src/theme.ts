@@ -66,6 +66,11 @@ export function applyTheme(id: ThemeId): void {
     root.setAttribute('data-theme', id)
   }
   writeStored(THEME_KEY, id)
+  const background = getComputedStyle(root).getPropertyValue('--bg').trim()
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta && background) {
+    meta.setAttribute('content', background)
+  }
 }
 
 export function loadDensity(): DensityId {

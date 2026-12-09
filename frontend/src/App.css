@@ -2283,6 +2283,60 @@ html[data-nav='tab'] ::view-transition-new(content) {
   white-space: nowrap;
 }
 
+.maintenance-entry__type--link {
+  text-decoration: none;
+}
+
+.maintenance-entry__type--link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.maintenance-search {
+  display: flex;
+}
+
+.maintenance-search input {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.service-history__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.service-history__header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+.service-history__header .subtitle {
+  margin: 0;
+}
+
+.service-history__icon .service-icon {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.service-history__detail {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text);
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+.service-history__notes {
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
 .maintenance-entry__cost {
   margin-left: auto;
   color: var(--text-h);
@@ -3080,11 +3134,6 @@ html[data-nav='tab'] ::view-transition-new(content) {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
-.activity-row__detail .service-icon--inline,
-.starter-row__toggle .service-icon--inline {
-  color: var(--accent);
-  opacity: 1;
-}
 
 .schedule-toast {
   flex-wrap: wrap;
@@ -3214,4 +3263,86 @@ html[data-nav='tab'] ::view-transition-new(content) {
   .connectivity .spinner {
     animation: none;
   }
+}
+
+
+/* Service icon colours by category */
+.service-icon {
+  --icon-color: var(--cat-other);
+  border: 1px solid color-mix(in srgb, var(--icon-color) 55%, transparent);
+  background: color-mix(in srgb, var(--icon-color) 30%, var(--code-bg));
+  color: var(--icon-color);
+}
+
+.service-icon--cat-routine {
+  --icon-color: var(--cat-routine);
+}
+
+.service-icon--cat-engine {
+  --icon-color: var(--cat-engine);
+}
+
+.service-icon--cat-tires {
+  --icon-color: var(--cat-tires);
+}
+
+.service-icon--cat-fluids {
+  --icon-color: var(--cat-fluids);
+}
+
+.service-icon--cat-chassis {
+  --icon-color: var(--cat-chassis);
+}
+
+.service-icon--cat-electrical {
+  --icon-color: var(--cat-electrical);
+}
+
+.service-icon--cat-admin {
+  --icon-color: var(--cat-admin);
+}
+
+.service-icon--cat-other {
+  --icon-color: var(--cat-other);
+}
+
+.service-icon--inline {
+  border: 0;
+  background: none;
+  color: var(--icon-color);
+  opacity: 1;
+}
+
+.service-icon--inline svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.schedule-item__label .service-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.schedule-item__label .service-icon svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.theme-swatch {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.fieldset select {
+  max-width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
 }
