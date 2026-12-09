@@ -13,8 +13,11 @@ between a service point and the vehicle much clearer, particularly on a phone.
 
 ## Goals
 
-- Render a detailed Land Cruiser 200 Series exterior from the licensed CC-BY
-  glTF model, with numbered service points.
+- Render a detailed exterior from licensed glTF models, with numbered
+  service points.
+- Choose a map per vehicle: the Land Cruiser 200 exterior or the 2000 Honda
+  Civic sedan, inferred from the vehicle and overrideable from the map screen.
+- Persist the chosen model per vehicle and keep the flat map as a fallback.
 - Keep the supplied exterior proportions and shapes rather than approximate
   them with primitive boxes.
 - Rotate with one finger or a mouse, zoom with a pinch or the wheel, and reset
@@ -30,7 +33,10 @@ between a service point and the vehicle much clearer, particularly on a phone.
 ## Non-goals
 
 - Copying manufacturer workshop manuals, logos, CAD data, or exact clearances.
-- New per-model or per-engine geometry, manufacturer CAD, or user uploads.
+- Manufacturer CAD, user uploads, or models beyond the checked-in Land
+  Cruiser and 2000 Civic.
+- Using the CC-BY-NC 2004 Civic asset; its license requires attribution and
+  non-commercial use, and provenance must not be stripped.
 - Part numbers, torque specs, fluid capacities, or other reference content.
 - Simulated repair steps, exploded diagrams, or physics.
 - In-canvas text labels or an AR view.
@@ -44,9 +50,17 @@ between a service point and the vehicle much clearer, particularly on a phone.
       **Explore in 3D**; **Done** returns the canvas to page scrolling.
 - [x] Drag rotates, pinch/wheel zooms, the camera is bounded, and **Reset**
       returns to the framed view.
-- [x] **Skeleton / Solid** toggles a translucent shell that exposes the
-      engine, battery, air filter, coolant, transmission, fuel tank, brakes,
-      suspension, and differential models.
+- [x] **Skeleton / Solid** toggles a translucent shell that exposes engine,
+      drivetrain, brake, suspension, and interior geometry.
+- [x] A **3D model** selector offers Land Cruiser 200 and Honda Civic (2000),
+      defaults from the vehicle's make/model, and remembers the choice per
+      vehicle.
+- [x] The Civic model uses its own detailed engine bay and interior in
+      skeleton mode; the Land Cruiser uses the app's mechanical components.
+- [x] Each model shows its correct author and CC-BY-4.0 credit.
+- [x] Vehicle models are cached on first use rather than all being
+      precached at install time.
+- [x] The 2004 Civic model is not included or shipped.
 - [x] Numbered 3D points and the service list stay in sync; selecting either
       updates the detail panel.
 - [x] The detail shows status, last service, next due, service count, spend,
@@ -67,20 +81,27 @@ None.
 
 ## Data and migration notes
 
-- Exterior: **“Toyota Landcruiser 200 Series Stock .FBX”** by
-  **claveranass**, licensed **CC-BY-4.0**. The source was decimated and
-  quantised with `gltf-transform optimize` (Meshopt compression) and saved as
-  `frontend/public/models/lc200-claveranass/scene.glb`; the original
-  `license.txt` and a `CREDITS.md` sit beside it.
-- The app credits the author and license in the map caption and Settings'
-  About section, as CC-BY requires.
-- The model groups `Body`, `Wheels`, and `Interior`, which become translucent
-  in skeleton mode. Service components are the app's own engine, drivetrain,
-  brake, and suspension meshes; pin anchors come from the shared service-type
-  coordinates.
-- A procedural body remains as a fallback while the glTF loads or if it cannot
-  be fetched. The PWA precaches `glb` assets alongside the app shell, so the
-  map works offline after the first load. There is no database change.
+- Land Cruiser: **“Toyota Landcruiser 200 Series Stock .FBX”** by
+  **claveranass**, licensed **CC-BY-4.0**, at
+  `frontend/public/models/lc200-claveranass/scene.glb`.
+- Civic: **“2000 Honda Civic”** by **5spokehubcap**, licensed **CC-BY-4.0**,
+  at `frontend/public/models/civic-2000-5spokehubcap/scene.glb`. It includes
+  the detailed engine bay and interior used in skeleton mode.
+  - The **2004 Civic** asset is intentionally not used or shipped. It is
+    CC-BY-NC-4.0, which requires author attribution and non-commercial use;
+    removing provenance is not an option.
+- Each asset was decimated and quantised with `gltf-transform optimize`
+  (Meshopt compression and, for the Civic, WebP textures); the original
+  `license.txt` and a `CREDITS.md` sit beside each. The app credits both
+  authors and licenses in the map caption and Settings' About section.
+- The Land Cruiser groups `Body`, `Wheels`, and `Interior`, which become
+  translucent in skeleton mode; the app's mechanical components supply the
+  interior. The Civic keeps its engine/interior parts solid while ghosting
+  the exterior shell and wheels. Pin anchors come from model node positions
+  for the Civic and shared service coordinates for the Land Cruiser.
+- A procedural body remains as a fallback while a glTF loads or if it cannot
+  be fetched. Vehicle models are runtime-cached on first use, so the map works
+  offline after it has been opened once; there is no database change.
 
 ## Verification
 
@@ -91,13 +112,15 @@ None.
 - Manual: rotate/zoom on a phone, confirm page scroll works before Explore and
   after Done, switch Skeleton/Solid, open offline, open an archived vehicle,
   and confirm the model credit is visible.
-- Build check: the 3D scene is a separate lazy chunk and the glTF asset is precached.
+- Build check: the 3D scene is a separate lazy chunk, both model files are emitted, and the Workbox runtime cache covers `/models/*.glb`.
 
 ## Open questions
 
-- Are the app's mechanical component meshes detailed enough to sit beside the
-  licensed exterior, or should they be modelled further?
-- Should the final version offer other model years or body styles and
-  reference content beside the model?
-- How does the scene perform on low-end phones with the decimated exterior,
-  wireframe edges, and shadows on?
+- The flat 2D map is still a generic SUV silhouette, not model-specific.
+  Should it get Civic and Land Cruiser variants?
+- Are the Land Cruiser's mechanical component meshes detailed enough to sit
+  beside the licensed exterior, or should they be modelled further?
+- How does the scene perform on low-end phones with the decimated Civic
+  exterior, wireframe edges, textures, and shadows on?
+- If a permissive license or written permission for the 2004 Civic interior
+  parts arrives, should they be added as an optional Civic variant?

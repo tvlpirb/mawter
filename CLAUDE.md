@@ -91,11 +91,13 @@ cp .env.example .env
 - **Installable PWA shell.** `frontend/public/manifest.webmanifest` and
   `frontend/public/icons/` hold the install metadata; `vite-plugin-pwa`
   generates the Workbox service worker at build time and `src/main.tsx`
-  registers it in production only. The 3D service map loads
-  `frontend/public/models/lc200-claveranass/scene.glb`, a CC-BY-4.0
-  Land Cruiser 200 Series model by claveranass (see the `CREDITS.md` and
-  `license.txt` beside it). Keep the attribution in the map caption and
-  Settings if the model or its derivatives are used. The app shell is precached while API calls
+  registers it in production only. The 3D service map chooses a model by
+  vehicle: `frontend/public/models/lc200-claveranass/scene.glb` (Land Cruiser
+  200 by claveranass) or
+  `frontend/public/models/civic-2000-5spokehubcap/scene.glb` (2000 Honda Civic
+  by 5spokehubcap), both CC-BY-4.0 with `CREDITS.md` and `license.txt` beside
+  them. Keep both attributions in the map caption and Settings if the models
+  or their derivatives are used. The app shell is precached while API calls
   stay network-only, so offline use shows the shell with a *Disconnected*
   status. Icon PNGs are generated from the SVG sources beside them
   (`rsvg-convert -w <px> -h <px> icon.svg -o <name>.png`). Verify with

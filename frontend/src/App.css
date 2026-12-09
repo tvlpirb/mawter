@@ -3588,8 +3588,29 @@ a.maintenance-entry__also:hover {
   min-width: 0;
 }
 
-.service-map__view {
-  align-self: flex-start;
+.service-map__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.service-map__model {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.service-map__model select {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-h);
+  font: inherit;
 }
 
 .vehicle-scene-shell {

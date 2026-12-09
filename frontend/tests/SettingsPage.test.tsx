@@ -89,7 +89,10 @@ describe('Settings about', () => {
     expect(
       screen.getByRole('link', { name: 'claveranass' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: '5spokehubcap' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'CC BY 4.0' }).length).toBe(2)
   })
 })
 

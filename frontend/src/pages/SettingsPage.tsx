@@ -5,6 +5,7 @@ import { listFillUps } from '../api/fill-ups'
 import { listVehicles } from '../api/vehicles'
 import { useAppAuth } from '../auth/useAppAuth'
 import { usePwaInstall } from '../pwa/install'
+import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SearchLink } from '../components/SearchLink'
 import { SegmentedControl } from '../components/SegmentedControl'
@@ -345,29 +346,20 @@ export function SettingsPage() {
           <legend>About</legend>
           <p className="muted">driveIQ {__APP_VERSION__}</p>
           <p className="muted">API surface: /api/v1</p>
-          <p className="muted">
-            3D vehicle model:{' '}
-            <a
-              href="https://sketchfab.com/3d-models/toyota-landcruiser-200-series-stock-fbx-3020fa24fc0b4f0bbf2b8d79e2a0af8c"
-              target="_blank"
-              rel="noreferrer"
-            >
-              “Toyota Landcruiser 200 Series Stock .FBX”
-            </a>{' '}
-            by{' '}
-            <a href="https://sketchfab.com/claveranass" target="_blank" rel="noreferrer">
-              claveranass
-            </a>
-            ,{' '}
-            <a
-              href="https://creativecommons.org/licenses/by/4.0/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              CC BY 4.0
-            </a>
-            . Modified (decimated/compressed).
-          </p>
+          {SERVICE_MAP_MODELS.map((model) => (
+            <p className="muted" key={model.id}>
+              3D model: <a href={model.credit.sourceUrl} target="_blank" rel="noreferrer">“{model.credit.title}”</a>{' '}
+              by{' '}
+              <a href={model.credit.authorUrl} target="_blank" rel="noreferrer">
+                {model.credit.author}
+              </a>
+              ,{' '}
+              <a href={model.credit.licenseUrl} target="_blank" rel="noreferrer">
+                {model.credit.license}
+              </a>
+              . Modified (optimised for the app).
+            </p>
+          ))}
         </fieldset>
       </div>
 

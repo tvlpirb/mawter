@@ -1,0 +1,11 @@
+Model Information:
+* title:	2000 Honda Civic
+* source:	https://sketchfab.com/3d-models/2000-honda-civic-ee33696a9a8343ac8da48075c023a840
+* author:	5spokehubcap (https://sketchfab.com/5spokehubcap)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "2000 Honda Civic" (https://sketchfab.com/3d-models/2000-honda-civic-ee33696a9a8343ac8da48075c023a840) by 5spokehubcap (https://sketchfab.com/5spokehubcap) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

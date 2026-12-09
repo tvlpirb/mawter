@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import type { FillUp } from '../api/fill-ups'
@@ -31,6 +31,13 @@ import {
   defaultDiagramPoint,
   DIAGRAM_HOTSPOTS,
 } from '../vehicle-diagram'
+import {
+  inferServiceMapModel,
+  isServiceMapModelId,
+  loadServiceMapModel,
+  saveServiceMapModel,
+  SERVICE_MAP_MODELS,
+} from '../service-map-models'
 import { supportsWebGL } from '../webgl'
 
 const VehicleScene = lazy(() => import('../components/VehicleScene'))
@@ -54,6 +61,7 @@ export function ServiceMapPage() {
   const { units } = useUnits()
   const { symbol } = useCurrency()
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
   const canUse3d = useMemo(() => supportsWebGL(), [])
   const [view, setView] = useState<'3d' | 'flat'>(
     canUse3d ? '3d' : 'flat',
@@ -65,6 +73,12 @@ export function ServiceMapPage() {
   const fillUpsQuery = useFillUps(vehicleId)
 
   const vehicle = vehicleQuery.data ?? null
+  const inferredModel = inferServiceMapModel(vehicle)
+  const requestedModel = searchParams.get('map')
+  const storedModel = vehicleId ? loadServiceMapModel(vehicleId) : null
+  const modelId = isServiceMapModelId(requestedModel)
+    ? requestedModel
+    : (storedModel ?? inferredModel)
   const records = recordsQuery.data ?? EMPTY_RECORDS
   const reminders = remindersQuery.data ?? EMPTY_REMINDERS
   const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
@@ -170,17 +184,46 @@ export function ServiceMapPage() {
       <div className="service-map">
         <div className="service-map__visual">
           {canUse3d ? (
-            <SegmentedControl
-              className="service-map__view"
-              role="group"
-              ariaLabel="Map view"
-              value={view}
-              onChange={(value) => setView(value === 'flat' ? 'flat' : '3d')}
-              options={[
-                { value: '3d', label: '3D' },
-                { value: 'flat', label: 'Flat' },
-              ]}
-            />
+            <div className="service-map__toolbar">
+              <label className="service-map__model" htmlFor="service-map-model">
+                3D model
+                <select
+                  id="service-map-model"
+                  value={modelId}
+                  onChange={(event) => {
+                    const next = event.target.value
+                    if (!isServiceMapModelId(next) || !vehicleId) {
+                      return
+                    }
+                    saveServiceMapModel(vehicleId, next)
+                    const params = new URLSearchParams(searchParams)
+                    if (next === inferredModel) {
+                      params.delete('map')
+                    } else {
+                      params.set('map', next)
+                    }
+                    setSearchParams(params, { replace: true })
+                  }}
+                >
+                  {SERVICE_MAP_MODELS.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <SegmentedControl
+                className="service-map__view"
+                role="group"
+                ariaLabel="Map view"
+                value={view}
+                onChange={(value) => setView(value === 'flat' ? 'flat' : '3d')}
+                options={[
+                  { value: '3d', label: '3D' },
+                  { value: 'flat', label: 'Flat' },
+                ]}
+              />
+            </div>
           ) : null}
           {view === '3d' ? (
             <Suspense
@@ -194,6 +237,7 @@ export function ServiceMapPage() {
                 points={points}
                 selectedId={selected.id}
                 onSelect={setSelectedId}
+                modelId={modelId}
               />
             </Suspense>
           ) : (

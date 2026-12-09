@@ -8,23 +8,33 @@ import {
   RoundedBox,
 } from '@react-three/drei'
 import {
+  Box3,
   EdgesGeometry,
   Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshStandardMaterial,
+  Object3D,
+  Vector3,
   type Material,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 import type { DiagramPoint } from '../vehicle-diagram'
+import {
+  serviceMapModelFor,
+  type AnchorNode,
+  type ServiceMapModel,
+  type ServiceMapModelId,
+} from '../service-map-models'
 
 type Props = {
   points: DiagramPoint[]
   selectedId: string | null
   onSelect: (id: string) => void
+  modelId: ServiceMapModelId
 }
 
 function cssColor(name: string, fallback: string): string {
@@ -42,8 +52,14 @@ type OrbitApi = {
   update?: () => void
 }
 
-/** Pull the camera back on narrow portrait canvases so the SUV fits. */
-function CameraFit() {
+/** Pull the camera back on narrow portrait canvases so the model fits. */
+function CameraFit({
+  targetY,
+  distanceScale,
+}: {
+  targetY: number
+  distanceScale: number
+}) {
   const camera = useThree((state) => state.camera)
   const width = useThree((state) => state.size.width)
   const height = useThree((state) => state.size.height)
@@ -53,12 +69,13 @@ function CameraFit() {
 
   useEffect(() => {
     const aspect = width / Math.max(1, height)
-    const distance = aspect < 1 ? 10.8 : aspect < 1.4 ? 7.8 : 5.3
+    const base = aspect < 1 ? 10.8 : aspect < 1.4 ? 7.8 : 5.3
+    const distance = base * distanceScale
     camera.position.set(0.72 * distance, 0.20 * distance, 0.62 * distance)
-    camera.lookAt(0, 0.85, 0)
-    controls?.target?.set(0, 0.85, 0)
+    camera.lookAt(0, targetY, 0)
+    controls?.target?.set(0, targetY, 0)
     controls?.update?.()
-  }, [camera, width, height, controls])
+  }, [camera, width, height, controls, targetY, distanceScale])
 
   return null
 }
@@ -104,13 +121,10 @@ const PIN_OFFSETS: Array<[number, number]> = [
 ]
 
 
-const MODEL_URL = '/models/lc200-claveranass/scene.glb'
-const MODEL_SCALE = 0.657
-const MODEL_Y = 0.118
 const BODY_GROUPS = new Set(['Body', 'Wheels', 'Interior'])
 
-function skeletonGroup(object: Mesh): string | null {
-  let current = object.parent
+function lc200Group(object: Object3D): string | null {
+  let current: Object3D | null = object.parent
   while (current) {
     if (BODY_GROUPS.has(current.name)) {
       return current.name
@@ -120,18 +134,43 @@ function skeletonGroup(object: Mesh): string | null {
   return null
 }
 
-function useLicensedModel(): Group | null {
-  const [scene, setScene] = useState<Group | null>(null)
+function hasGlass(object: Mesh): boolean {
+  const materialName = Array.isArray(object.material)
+    ? object.material.map((material) => material.name).join(' ')
+    : (object.material?.name ?? '')
+  return /glass/i.test(materialName) || /glass/i.test(object.name)
+}
+
+function civicTopLevel(object: Object3D): string | null {
+  let current: Object3D | null = object
+  while (current?.parent) {
+    if (current.parent.name === 'GLTF_SceneRootNode') {
+      return current.name
+    }
+    current = current.parent
+  }
+  return null
+}
+
+function useLicensedModel(config: ServiceMapModel): Group | null {
+  const [loaded, setLoaded] = useState<{ url: string; scene: Group } | null>(
+    null,
+  )
   useEffect(() => {
     let active = true
     const loader = new GLTFLoader()
     loader.setMeshoptDecoder(MeshoptDecoder)
     loader.load(
-      MODEL_URL,
+      config.url,
       (gltf) => {
-        if (active) {
-          setScene(gltf.scene)
+        if (!active) {
+          return
         }
+        gltf.scene.rotation.set(0, config.rotationY, 0)
+        gltf.scene.scale.setScalar(config.scale)
+        gltf.scene.position.set(...config.position)
+        gltf.scene.updateMatrixWorld(true)
+        setLoaded({ url: config.url, scene: gltf.scene })
       },
       undefined,
       () => {
@@ -141,8 +180,25 @@ function useLicensedModel(): Group | null {
     return () => {
       active = false
     }
-  }, [])
-  return scene
+  }, [config])
+  return loaded?.url === config.url ? loaded.scene : null
+}
+
+function findAnchor(model: Group, spec: AnchorNode): [number, number, number] | null {
+  let target: Object3D | null = null
+  model.traverse((object) => {
+    if (!target && object.name.startsWith(spec.name)) {
+      target = object
+    }
+  })
+  if (!target) {
+    return null
+  }
+  model.updateMatrixWorld(true)
+  const box = new Box3().setFromObject(target)
+  const center = box.getCenter(new Vector3())
+  const offset = spec.offset ?? [0, 0, 0]
+  return [center.x + offset[0], center.y + offset[1], center.z + offset[2]]
 }
 
 function Wheel({
@@ -515,14 +571,37 @@ function Suv({ accent, skeleton }: { accent: string; skeleton: boolean }) {
  * components inside; the procedural body is only a loading/error fallback.
  * Rendered only when WebGL is available; the flat map remains the fallback.
  */
-export default function VehicleScene({ points, selectedId, onSelect }: Props) {
+export default function VehicleScene({
+  points,
+  selectedId,
+  onSelect,
+  modelId,
+}: Props) {
   const [interactive, setInteractive] = useState(canHover)
   const [skeleton, setSkeleton] = useState(true)
   const [sceneKey, setSceneKey] = useState(0)
   const accent = cssColor('--accent', '#ff7a1a')
   const background = cssColor('--surface', '#161a1e')
   const platform = cssColor('--code-bg', '#101820')
-  const model = useLicensedModel()
+  const mapModel = serviceMapModelFor(modelId)
+  const model = useLicensedModel(mapModel)
+
+  const anchors = useMemo(() => {
+    const found = new Map<string, [number, number, number]>()
+    if (!model || !mapModel.anchorNodes) {
+      return found
+    }
+    for (const [serviceType, spec] of Object.entries(mapModel.anchorNodes)) {
+      if (!spec) {
+        continue
+      }
+      const position = findAnchor(model, spec)
+      if (position) {
+        found.set(serviceType, position)
+      }
+    }
+    return found
+  }, [model, mapModel])
 
   const ghostMaterials = useMemo(
     () => ({
@@ -581,17 +660,39 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
       if (!(object instanceof Mesh)) {
         return
       }
-      const group = skeletonGroup(object)
-      if (!group) {
+      let kind: 'shell' | 'glass' | 'wheel' | 'interior' | null = null
+      let shouldEdge = false
+      if (mapModel.shellStrategy === 'lc200') {
+        const group = lc200Group(object)
+        if (group) {
+          kind =
+            group === 'Wheels'
+              ? 'wheel'
+              : group === 'Interior'
+                ? 'interior'
+                : hasGlass(object)
+                  ? 'glass'
+                  : 'shell'
+          shouldEdge = group === 'Body'
+        }
+      } else {
+        const part = civicTopLevel(object)
+        if (part && !mapModel.solidPattern?.test(part)) {
+          kind = mapModel.wheelPattern?.test(part)
+            ? 'wheel'
+            : mapModel.glassPattern?.test(part)
+              ? 'glass'
+              : 'shell'
+          shouldEdge = Boolean(mapModel.edgePattern?.test(part))
+        }
+      }
+      if (!kind) {
         return
       }
       if (!originalMaterials.current.has(object)) {
         originalMaterials.current.set(object, object.material)
       }
-      if (
-        group === 'Body' &&
-        !edgeObjects.current.has(object)
-      ) {
+      if (shouldEdge && !edgeObjects.current.has(object)) {
         const edges = new LineSegments(
           new EdgesGeometry(object.geometry, 45),
           edgeMaterial,
@@ -602,15 +703,12 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
       }
       const edges = edgeObjects.current.get(object)
       if (skeleton) {
-        const materialName = Array.isArray(object.material)
-          ? object.material.map((material) => material.name).join(' ')
-          : (object.material?.name ?? '')
         object.material =
-          group === 'Wheels'
+          kind === 'wheel'
             ? ghostMaterials.wheel
-            : group === 'Interior'
+            : kind === 'interior'
               ? ghostMaterials.interior
-              : /Glass/i.test(materialName) || /Glass/i.test(object.name)
+              : kind === 'glass'
                 ? ghostMaterials.glass
                 : ghostMaterials.shell
         object.castShadow = false
@@ -622,7 +720,7 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
         edges.visible = skeleton
       }
     })
-  }, [model, skeleton, ghostMaterials, edgeMaterial])
+  }, [model, skeleton, ghostMaterials, edgeMaterial, mapModel])
 
   useEffect(
     () => () => {
@@ -674,14 +772,8 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
 
         {model ? (
           <>
-            <group
-              rotation={[0, Math.PI / 2, 0]}
-              scale={MODEL_SCALE}
-              position={[0, MODEL_Y, 0]}
-            >
-              <primitive object={model} />
-            </group>
-            <Mechanicals />
+            <primitive object={model} />
+            {mapModel.showMechanicals ? <Mechanicals /> : null}
           </>
         ) : (
           <group position={[0, -0.25, 0]}>
@@ -722,7 +814,7 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
           return (
             <Html
               key={point.id}
-              position={point.position}
+              position={anchors.get(point.serviceType) ?? point.position}
               center
               zIndexRange={[60, 0]}
             >
@@ -769,7 +861,10 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
           maxPolarAngle={1.46}
           target={[0, 0.85, 0]}
         />
-        <CameraFit />
+        <CameraFit
+          targetY={mapModel.cameraTargetY}
+          distanceScale={mapModel.distanceScale}
+        />
       </Canvas>
 
       <button
@@ -813,23 +908,27 @@ export default function VehicleScene({ points, selectedId, onSelect }: Props) {
       <p className="vehicle-diagram__caption">
         3D model adapted from{' '}
         <a
-          href="https://sketchfab.com/3d-models/toyota-landcruiser-200-series-stock-fbx-3020fa24fc0b4f0bbf2b8d79e2a0af8c"
+          href={mapModel.credit.sourceUrl}
           target="_blank"
           rel="noreferrer"
         >
-          “Toyota Landcruiser 200 Series Stock .FBX”
+          “{mapModel.credit.title}”
         </a>{' '}
         by{' '}
-        <a href="https://sketchfab.com/claveranass" target="_blank" rel="noreferrer">
-          claveranass
+        <a
+          href={mapModel.credit.authorUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {mapModel.credit.author}
         </a>
         , licensed{' '}
         <a
-          href="https://creativecommons.org/licenses/by/4.0/"
+          href={mapModel.credit.licenseUrl}
           target="_blank"
           rel="noreferrer"
         >
-          CC BY 4.0
+          {mapModel.credit.license}
         </a>
         ; decimated for the app. Not a workshop manual — confirm service
         locations in the owner’s manual.

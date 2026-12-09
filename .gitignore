@@ -28,4 +28,7 @@ backend/var/
 certs/
 
 # Local reference archives (not distributed)
-/lc200.zip
+/*.zip
+
+# User-provided 2004 Civic reference, not distributed
+/civic_honda_2004/

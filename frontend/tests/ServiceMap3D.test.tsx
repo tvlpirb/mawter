@@ -8,13 +8,16 @@ vi.mock('../src/components/VehicleScene', () => ({
   default: ({
     points,
     selectedId,
+    modelId,
   }: {
     points: { id: string; label: string }[]
     selectedId: string | null
+    modelId: string
   }) => (
     <div>
       <p>3D scene mock</p>
       <span data-testid="selected-point">{selectedId}</span>
+      <span data-testid="scene-model">{modelId}</span>
       <span>{points.length} points</span>
     </div>
   ),
@@ -85,6 +88,7 @@ function renderMap() {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('ServiceMapPage 3D mode', () => {
@@ -95,6 +99,12 @@ describe('ServiceMapPage 3D mode', () => {
     expect(await screen.findByText('3D scene mock')).toBeInTheDocument()
     expect(screen.getByTestId('selected-point')).toHaveTextContent('engine-oil')
     expect(screen.getByText('10 points')).toBeInTheDocument()
+    expect(screen.getByTestId('scene-model')).toHaveTextContent('lc200')
+
+    fireEvent.change(screen.getByLabelText('3D model'), {
+      target: { value: 'civic2000' },
+    })
+    expect(screen.getByTestId('scene-model')).toHaveTextContent('civic2000')
 
     fireEvent.click(screen.getByRole('button', { name: 'Flat' }))
     expect(

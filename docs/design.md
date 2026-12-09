@@ -186,15 +186,17 @@ A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
 service, and next due.
 
-A prototype **service map** on the vehicle screen shows a licensed Land
-Cruiser 200 Series glTF exterior with numbered service points, a translucent
-skeleton mode, and the app's own service components inside. Touch and mouse users can rotate and
-zoom, reset the view, and switch between a skeleton (see-through) and solid shell; a flat
-map is the fallback when WebGL is unavailable. Selecting a point or its list
-entry shows the same status, history, and next due, with links to log the
-service or manage its reminder. The model is a guide, not an OEM workshop
-diagram, and the caption tells owners to verify locations in their manual.
-See [spec 0016](specs/0016-interactive-service-map.md).
+A prototype **service map** on the vehicle screen shows a licensed glTF
+exterior with numbered service points, a translucent skeleton mode, and engine,
+drivetrain, and interior geometry inside. The map defaults from the vehicle's
+make/model — Land Cruiser 200 or Honda Civic (2000) — and can be overridden;
+the choice is remembered per vehicle. Touch and mouse users can rotate and
+zoom, reset the view, and switch between skeleton and solid shells; a flat map
+is the fallback when WebGL is unavailable. Selecting a point or its list entry
+shows the same status, history, and next due, with links to log the service or
+manage its reminder. The model is a guide, not an OEM workshop diagram, and the
+caption credits the model authors and tells owners to verify locations in their
+manual. See [spec 0016](specs/0016-interactive-service-map.md).
 
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile

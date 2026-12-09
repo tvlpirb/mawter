@@ -7,9 +7,14 @@ All notable changes to driveIQ are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Per-vehicle 3D service maps with a Land Cruiser 200 and 2000 Honda Civic model, inferred from the vehicle and remembered per vehicle.
+- The Civic's detailed engine bay and interior are revealed in skeleton mode.
+
 ### Changed
 
-- Replaced the hand-built exterior with the licensed CC-BY-4.0 LC200 200 Series glTF model, optimised for offline delivery; skeleton mode now reveals the app's mechanical components through the model's shell.
+- Replaced the hand-built exterior with licensed CC-BY-4.0 glTF models, optimised for delivery; vehicle models are cached on first use rather than all precached at install.
 
 ## [0.1.0] - 2026-12-09
 
