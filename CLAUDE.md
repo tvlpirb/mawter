@@ -66,6 +66,12 @@ cp .env.example .env
   `uv run alembic upgrade head`. The API never migrates on startup. Add
   revisions under `backend/migrations/versions/`; keep them portable (no
   SQLite-only DDL) in case the project moves to PostgreSQL.
+- **Semantic versioning.** The repository-root `VERSION` file is the source of
+  truth (SemVer 2.0.0); `/api/v1` stays the API URL major. Bump and sync all
+  manifests, the generated backend version, and the OpenAPI `info.version`
+  with `python3 scripts/version.py set X.Y.Z`, then update `CHANGELOG.md` and
+  tag the release `vX.Y.Z`. `./scripts/check.sh` verifies consistency (ADR
+  0014).
 - **Configuration through the root `.env`.** Every variable is documented in
   `.env.example`, including the Clerk issuer and publishable key. Backend
   settings live in `app/config.py` (pydantic settings); Vite reads the same

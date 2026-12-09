@@ -49,3 +49,4 @@ record over a long discussion.
 | [0011](0011-local-first-offline-sync.md) | Accepted | Local-first offline sync |
 | [0012](0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
 | [0013](0013-derived-maintenance-reminders.md) | Accepted | Maintenance reminders are derived |
+| [0014](0014-semantic-versioning.md) | Accepted | Semantic versioning and releases |

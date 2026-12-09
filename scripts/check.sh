@@ -22,6 +22,9 @@ section() {
   printf '\n==> %s\n' "$1"
 }
 
+section "Version consistency"
+python3 scripts/version.py check
+
 section "Backend lint"
 (cd backend && uv run ruff check .)
 

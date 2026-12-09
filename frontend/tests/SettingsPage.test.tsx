@@ -77,6 +77,18 @@ describe('Settings sign out', () => {
 })
 
 
+describe('Settings about', () => {
+  it('shows the application version', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(`driveIQ ${__APP_VERSION__}`)).toBeInTheDocument()
+  })
+})
+
 describe('Settings appearance', () => {
   it('applies theme, density, shape, and language choices', () => {
     render(

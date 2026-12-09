@@ -83,7 +83,7 @@ Labels used below:
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
-| Settings | Account-wide appearance (theme, density, shape, design language), units, currency, data export, install help, sign out |
+| Settings | Account-wide appearance (theme, density, shape, design language), units, currency, data export, install help, version, sign out |
 | Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
 
 Activity is one destination with type filters or tabs for fill-ups,
@@ -282,6 +282,8 @@ keyboard and screen-reader order. See
   aggregator exists.
 - `/health` stays top-level and runs `SELECT 1` per request.
 - Installable PWA shell (see [ADR 0002](decisions/0002-installable-pwa-shell.md)).
+- Semantic versioning with a shared `VERSION` file and release tags (see
+  [ADR 0014](decisions/0014-semantic-versioning.md)).
 
 ## 12. Decision map
 

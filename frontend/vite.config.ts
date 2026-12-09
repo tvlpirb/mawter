@@ -17,6 +17,10 @@ const https =
     : undefined
 
 const envDir = fileURLToPath(new URL('..', import.meta.url))
+const appVersion = readFileSync(
+  fileURLToPath(new URL('../VERSION', import.meta.url)),
+  'utf8',
+).trim()
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -39,6 +43,9 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     server: {
       ...(https ? { https } : {}),
       proxy: apiProxy,

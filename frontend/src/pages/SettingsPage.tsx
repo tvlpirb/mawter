@@ -341,7 +341,11 @@ export function SettingsPage() {
           )}
         </fieldset>
 
-        <p className="muted">Theme selection is coming later.</p>
+        <fieldset className="fieldset">
+          <legend>About</legend>
+          <p className="muted">driveIQ {__APP_VERSION__}</p>
+          <p className="muted">API surface: /api/v1</p>
+        </fieldset>
       </div>
 
       <ConfirmDialog
