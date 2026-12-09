@@ -57,6 +57,17 @@ Detailed brief: [0010 — Maintenance reminders](0010-maintenance-reminders.md).
   record's `cost` remains the authoritative total.
 - Migration adds the table; existing records are valid with no items.
 
+### Stage 4 — Multi-service records
+
+Detailed brief: [0013 — Multi-service maintenance records](0013-multi-service-maintenance.md).
+
+- One record can mark several service types done (for example an oil change
+  plus the oil filter), with one primary type for display.
+- A record membership table stores every included type; existing records are
+  backfilled with one entry.
+- Reminders, schedule rows, search, and per-service histories match any
+  included type; costs and Activity still count the record once.
+
 ## Acceptance criteria
 
 **Stage 1**
@@ -84,6 +95,12 @@ Detailed brief: [0010 — Maintenance reminders](0010-maintenance-reminders.md).
 
 - [x] A record can optionally list items whose costs sum to its total.
 - [x] Records without items continue to work unchanged.
+
+**Stage 4**
+
+- [x] A record can mark several service types done, with one primary type.
+- [x] Reminders and histories match every included type.
+- [x] Existing records remain valid with a single type.
 
 ## API contract delta
 

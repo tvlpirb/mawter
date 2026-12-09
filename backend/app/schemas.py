@@ -238,6 +238,20 @@ class CurrentUser(BaseModel):
     display_name: str | None
 
 
+def _clean_service_types(values: list[str]) -> list[str]:
+    """Trim and deduplicate service types, rejecting blanks and long values."""
+    cleaned: list[str] = []
+    for value in values:
+        text = value.strip()
+        if not text:
+            raise ValueError("service_types cannot contain blank values")
+        if len(text) > 80:
+            raise ValueError("service_types entries must be 80 characters or fewer")
+        if text not in cleaned:
+            cleaned.append(text)
+    return cleaned
+
+
 class MaintenanceRecordBase(BaseModel):
     """Fields shared by maintenance record requests and responses."""
 
@@ -285,6 +299,20 @@ class MaintenanceRecordCreate(MaintenanceRecordBase):
 
     id: UUID | None = Field(default=None)
     items: list[MaintenanceItemInput] = Field(default_factory=list)
+    service_types: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("service_types")
+    @classmethod
+    def _clean_types(cls, value: list[str]) -> list[str]:
+        return _clean_service_types(value)
+
+    @model_validator(mode="after")
+    def _include_primary_service(self) -> MaintenanceRecordCreate:
+        self.service_types = [
+            self.service_type,
+            *(value for value in self.service_types if value != self.service_type),
+        ]
+        return self
 
 
 class MaintenanceRecordUpdate(BaseModel):
@@ -299,6 +327,14 @@ class MaintenanceRecordUpdate(BaseModel):
     vendor: str | None = Field(default=None, max_length=80)
     notes: str | None = Field(default=None, max_length=2000)
     items: list[MaintenanceItemInput] | None = None
+    service_types: list[str] | None = Field(default=None, max_length=20)
+
+    @field_validator("service_types")
+    @classmethod
+    def _clean_types(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return _clean_service_types(value)
 
     @field_validator("performed_at")
     @classmethod
@@ -316,9 +352,11 @@ class MaintenanceRecordUpdate(BaseModel):
 
     @model_validator(mode="after")
     def _required_fields_cannot_be_null(self) -> MaintenanceRecordUpdate:
-        for field in ("service_type", "performed_at", "odometer_km"):
+        for field in ("service_type", "performed_at", "odometer_km", "service_types"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
+        if "service_types" in self.model_fields_set and not self.service_types:
+            raise ValueError("service_types cannot be empty")
         return self
 
 
@@ -330,6 +368,7 @@ class MaintenanceRecordRead(MaintenanceRecordBase):
     id: UUID
     vehicle_id: UUID
     items: list[MaintenanceItemRead]
+    service_types: list[str]
     created_at: datetime
     updated_at: datetime
 

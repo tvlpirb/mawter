@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.access import get_vehicle_access, require_write
 from app.auth import get_current_user
 from app.db import get_session
-from app.models import MaintenanceItem, MaintenanceRecord, User
+from app.models import MaintenanceItem, MaintenanceRecord, MaintenanceRecordService, User
 from app.schemas import (
     MaintenanceRecordCreate,
     MaintenanceRecordList,
@@ -86,6 +86,7 @@ def create_maintenance(
     data = payload.model_dump()
     record_id = data.pop("id", None)
     items = data.pop("items", [])
+    service_types = data.pop("service_types", [])
     data["cost"] = _record_cost(data.get("cost"), items)
     if record_id is not None:
         existing = session.get(MaintenanceRecord, record_id)
@@ -100,6 +101,9 @@ def create_maintenance(
         vehicle_id=vehicle_id,
         **data,
         items=[MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items],
+        services=[
+            MaintenanceRecordService(service_type=service_type) for service_type in service_types
+        ],
     )
     if record_id is not None:
         record.id = record_id
@@ -126,6 +130,8 @@ def update_maintenance(
     changes = payload.model_dump(exclude_unset=True)
     items_provided = "items" in changes
     items = changes.pop("items", None) or []
+    service_types_provided = "service_types" in changes
+    service_types = changes.pop("service_types", None)
 
     if items_provided:
         cost = changes.get("cost", record.cost)
@@ -133,6 +139,17 @@ def update_maintenance(
         if effective is not None:
             changes["cost"] = effective
         record.items = [MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items]
+
+    primary = changes.get("service_type", record.service_type)
+    if service_types_provided:
+        ordered = [primary, *(value for value in (service_types or []) if value != primary)]
+        record.services = [
+            MaintenanceRecordService(service_type=service_type) for service_type in ordered
+        ]
+    elif "service_type" in changes and all(
+        service.service_type != primary for service in record.services
+    ):
+        record.services.append(MaintenanceRecordService(service_type=primary))
 
     for field, value in changes.items():
         setattr(record, field, value)

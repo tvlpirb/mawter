@@ -197,6 +197,40 @@ class MaintenanceRecord(Base):
         order_by="MaintenanceItem.created_at",
         lazy="selectin",
     )
+    services: Mapped[list[MaintenanceRecordService]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="MaintenanceRecordService.service_type",
+        lazy="selectin",
+    )
+
+    @property
+    def service_types(self) -> list[str]:
+        """All service types done, with the primary type first."""
+        return [
+            self.service_type,
+            *(
+                service.service_type
+                for service in self.services
+                if service.service_type != self.service_type
+            ),
+        ]
+
+
+class MaintenanceRecordService(Base):
+    """A service type completed by a maintenance record.
+
+    A record's ``service_type`` stays the primary/display type; this table
+    records every type the job covered so reminders and histories can match
+    any of them.
+    """
+
+    __tablename__ = "maintenance_record_services"
+    __table_args__ = (Index("ix_maintenance_record_services_type", "service_type"),)
+
+    record_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("maintenance_records.id", ondelete="CASCADE"), primary_key=True
+    )
+    service_type: Mapped[str] = mapped_column(String(80), primary_key=True)
 
 
 class MaintenanceItem(Base):

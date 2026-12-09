@@ -45,6 +45,7 @@ import { isOnline } from '../offline/connectivity'
 import { newId } from '../offline/id'
 import { enqueueOp } from '../offline/queue'
 import { todayISO } from '../dates'
+import { orderedServiceTypes, recordServiceTypes } from '../maintenance-types'
 
 export const queryKeys = {
   vehicles: {
@@ -389,6 +390,10 @@ export function useCreateMaintenance(vehicleId: string) {
         id,
         vehicle_id: vehicleId,
         service_type: body.service_type,
+        service_types: orderedServiceTypes(
+          body.service_type,
+          body.service_types,
+        ),
         performed_at: body.performed_at,
         odometer_km: body.odometer_km,
         cost: body.cost,
@@ -443,6 +448,11 @@ export function useUpdateMaintenance(vehicleId: string) {
               ? {
                   ...entry,
                   ...input,
+                  service_type: input.service_type ?? entry.service_type,
+                  service_types: orderedServiceTypes(
+                    input.service_type ?? entry.service_type,
+                    input.service_types ?? recordServiceTypes(entry),
+                  ),
                   items: input.items
                     ? input.items.map((item, index) => ({
                         id: `${entry.id}-item-${index}`,

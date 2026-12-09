@@ -91,8 +91,11 @@ maintenance, and trips rather than three separate top-level screens.
 Maintenance lives on the vehicle screen: a service log with an add/edit form,
 (and from stage 2) derived due/overdue reminders, plus a per-service history
 screen opened from a record or the schedule. The log is searchable by service,
-vendor, notes, item, or date. See [spec 0009](specs/0009-car-maintenance.md)
-and [spec 0012](specs/0012-maintenance-search.md). It is not a top-level tab.
+vendor, notes, item, or date. One record can cover several services — an oil
+change may include the oil filter — and each included service's history and
+reminder treats it as its last service, while the job stays one entry in
+Activity and totals. See [spec 0009](specs/0009-car-maintenance.md) and
+[spec 0012](specs/0012-maintenance-search.md). It is not a top-level tab.
 
 Mobile screens are single-column. Desktop uses the same screens with a wider
 content area and denser tables/lists.
@@ -168,6 +171,7 @@ Icons are colour-coded by category — routine, engine, tires, fluids, chassis,
 electrical, admin, other — through theme tokens, while status colours remain
 reserved for due state. Service history is drawn as a timeline: icon markers
 on a vertical rule with content cards beside them, filtered by a search field.
+A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
 service, and next due.
 

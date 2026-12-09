@@ -292,3 +292,100 @@ def test_deleting_a_record_cascades_items(app: FastAPI, client: TestClient) -> N
     with app.state.session_factory() as session:
         count = session.scalar(select(func.count()).select_from(MaintenanceItem))
     assert count == 0
+
+
+def test_service_types_default_to_the_primary(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    body = _record(client, vehicle["id"])
+
+    assert body["service_types"] == ["oil_change"]
+
+
+def test_create_normalises_additional_service_types(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    body = _record(
+        client,
+        vehicle["id"],
+        service_types=[" oil_filter ", "oil_change", "oil_filter", "tires"],
+    )
+
+    assert body["service_type"] == "oil_change"
+    assert body["service_types"] == ["oil_change", "oil_filter", "tires"]
+
+
+def test_reads_include_every_service_type(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    _record(client, vehicle["id"], service_types=["oil_filter"])
+
+    items = client.get(f"/api/v1/vehicles/{vehicle['id']}/maintenance").json()["items"]
+
+    assert items[0]["service_types"] == ["oil_change", "oil_filter"]
+
+
+def test_update_replaces_and_extends_service_types(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    record = _record(client, vehicle["id"], service_types=["oil_filter"])
+    url = f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}"
+
+    replaced = client.patch(
+        url,
+        json={"service_types": ["tires", "oil_filter"]},
+    )
+    assert replaced.status_code == 200
+    assert replaced.json()["service_types"] == ["oil_change", "oil_filter", "tires"]
+
+    new_primary = client.patch(
+        url,
+        json={"service_type": "brakes", "service_types": ["oil_filter"]},
+    )
+    assert new_primary.status_code == 200
+    assert new_primary.json()["service_types"] == ["brakes", "oil_filter"]
+
+    added = client.patch(url, json={"service_type": "battery"})
+    assert added.status_code == 200
+    assert added.json()["service_types"] == ["battery", "brakes", "oil_filter"]
+
+
+@pytest.mark.parametrize(
+    "service_types",
+    [
+        ["   "],
+        ["x" * 81],
+        ["x" for _ in range(21)],
+        ["ok", ""],
+    ],
+)
+def test_create_rejects_invalid_service_types(client: TestClient, service_types: list[str]) -> None:
+    vehicle = _vehicle(client)
+    response = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance",
+        json=_payload(service_types=service_types),
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("service_types", [[], None])
+def test_update_rejects_empty_or_null_service_types(
+    client: TestClient, service_types: list[str] | None
+) -> None:
+    vehicle = _vehicle(client)
+    record = _record(client, vehicle["id"])
+    response = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"service_types": service_types},
+    )
+    assert response.status_code == 422
+
+
+def test_deleting_a_record_cascades_service_types(app: FastAPI, client: TestClient) -> None:
+    from sqlalchemy import func, select
+
+    from app.models import MaintenanceRecordService
+
+    vehicle = _vehicle(client)
+    record = _record(client, vehicle["id"], service_types=["oil_filter"])
+    client.delete(f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}")
+
+    with app.state.session_factory() as session:
+        count = session.scalar(select(func.count()).select_from(MaintenanceRecordService))
+    assert count == 0

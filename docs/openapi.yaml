@@ -863,6 +863,7 @@ components:
         - id
         - vehicle_id
         - service_type
+        - service_types
         - performed_at
         - odometer_km
         - cost
@@ -886,6 +887,13 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        service_types:
+          type: array
+          description: Every service completed by this record, primary first.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
         performed_at:
           type: string
           format: date
@@ -923,6 +931,17 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        service_types:
+          type: array
+          maxItems: 20
+          description: >-
+            Every service completed by this record. Omit for just
+            `service_type`; the primary is added when missing and duplicates
+            are removed.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
         performed_at:
           type: string
           format: date
@@ -952,6 +971,18 @@ components:
           type: string
           minLength: 1
           maxLength: 80
+        service_types:
+          type: array
+          maxItems: 20
+          minItems: 1
+          description: >-
+            Replaces the completed service set when provided. The primary
+            `service_type` is added when missing; null and empty arrays are
+            rejected.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
         performed_at:
           type: string
           format: date

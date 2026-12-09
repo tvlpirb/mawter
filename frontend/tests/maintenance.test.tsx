@@ -108,6 +108,22 @@ function renderForm() {
   )
 }
 
+function renderEdit() {
+  return render(
+    <TestQueryProvider>
+      <MemoryRouter initialEntries={['/vehicles/v1/maintenance/m1/edit']}>
+        <Routes>
+          <Route
+            path="/vehicles/:vehicleId/maintenance/:recordId/edit"
+            element={<MaintenanceFormPage mode="edit" />}
+          />
+          <Route path="/vehicles/:vehicleId" element={<div>Vehicle detail</div>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>,
+  )
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -171,6 +187,18 @@ describe('MaintenanceList', () => {
     expect(screen.getByText('Filter')).toBeInTheDocument()
     expect(screen.getByText('$80.00')).toBeInTheDocument()
     expect(screen.getByText('$40.00')).toBeInTheDocument()
+  })
+
+  it('shows and searches services recorded together', async () => {
+    stubApi([{ ...record, service_types: ['oil_change', 'oil_filter'] }])
+    renderList()
+
+    expect(await screen.findByText('+ Oil filter')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Search maintenance'), {
+      target: { value: 'oil filter' },
+    })
+    expect(screen.getByText('Oil change')).toBeInTheDocument()
   })
 
   it('filters the history by search text', async () => {
@@ -288,6 +316,61 @@ describe('MaintenanceFormPage', () => {
         { name: 'Oil', cost: 80 },
         { name: 'Filter', cost: 40 },
       ],
+    })
+  })
+
+  it('logs several services as one record', async () => {
+    const fetchMock = stubApi([])
+    renderForm()
+
+    const add = await screen.findByLabelText('Add another service')
+    fireEvent.change(add, { target: { value: 'oil_filter' } })
+    expect(
+      screen.getByRole('button', { name: 'Remove Oil filter' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save maintenance' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/maintenance'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    const postInit = post?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(postInit?.body))).toMatchObject({
+      service_type: 'oil_change',
+      service_types: ['oil_change', 'oil_filter'],
+    })
+  })
+
+  it('preloads and saves additional services when editing', async () => {
+    const fetchMock = stubApi([
+      { ...record, service_types: ['oil_change', 'oil_filter'] },
+    ])
+    renderEdit()
+
+    expect(
+      await screen.findByRole('button', { name: 'Remove Oil filter' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save maintenance' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/maintenance/m1'),
+        expect.objectContaining({ method: 'PATCH' }),
+      )
+    })
+    const patch = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'PATCH',
+    )
+    const patchInit = patch?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(patchInit?.body))).toMatchObject({
+      service_type: 'oil_change',
+      service_types: ['oil_change', 'oil_filter'],
     })
   })
 
@@ -621,6 +704,17 @@ describe('ServiceHistoryPage', () => {
       'href',
       '/vehicles/v1/maintenance/new?service_type=oil_change',
     )
+  })
+
+  it('includes a record under each service it covered', async () => {
+    stubApi([{ ...record, service_types: ['oil_change', 'oil_filter'] }])
+
+    renderServiceHistory('oil_filter')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Oil filter' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('$120.00')).toHaveLength(2)
   })
 
   it('shows the derived next due state for the service', async () => {

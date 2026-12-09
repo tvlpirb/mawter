@@ -11,7 +11,7 @@ import { ServiceIcon } from './ServiceIcon'
 import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateOnly } from '../dates'
-import { maintenanceTypeLabel } from '../maintenance-types'
+import { maintenanceTypeLabel, recordServiceTypes } from '../maintenance-types'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
@@ -72,9 +72,9 @@ export function MaintenanceList({ vehicle }: Props) {
   const filtered = needle
     ? records.filter(
         (record) =>
-          maintenanceTypeLabel(record.service_type)
-            .toLowerCase()
-            .includes(needle) ||
+          recordServiceTypes(record).some((type) =>
+            maintenanceTypeLabel(type).toLowerCase().includes(needle),
+          ) ||
           (record.vendor ?? '').toLowerCase().includes(needle) ||
           (record.notes ?? '').toLowerCase().includes(needle) ||
           record.performed_at.includes(needle) ||
@@ -247,6 +247,27 @@ export function MaintenanceList({ vehicle }: Props) {
                     ) : (
                       <span className="maintenance-entry__type">{label}</span>
                     )}
+                    {recordServiceTypes(record)
+                      .filter((type) => type !== record.service_type)
+                      .map((type) =>
+                        selecting ? (
+                          <span
+                            className="maintenance-entry__also"
+                            key={type}
+                          >
+                            + {maintenanceTypeLabel(type)}
+                          </span>
+                        ) : (
+                          <Link
+                            className="maintenance-entry__also"
+                            key={type}
+                            to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(type)}`}
+                            viewTransition
+                          >
+                            + {maintenanceTypeLabel(type)}
+                          </Link>
+                        ),
+                      )}
                     <span className="maintenance-entry__cost">
                       {record.cost === null
                         ? '—'

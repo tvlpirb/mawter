@@ -83,6 +83,20 @@ describe('currentOdometerKm', () => {
 })
 
 describe('describeReminder', () => {
+  it('matches a record that includes the service as a secondary type', () => {
+    const due = describeReminder(
+      reminder({ service_type: 'oil_filter', interval_days: 180 }),
+      [record({ service_types: ['oil_change', 'oil_filter'] })],
+      [fillUp(5000)],
+      vehicle,
+      '2026-09-01',
+    )
+
+    expect(due.fromService).toBe(true)
+    expect(due.dueDate).toBe('2026-11-28')
+    expect(due.status).toBe('upcoming')
+  })
+
   it('uses the latest service record over the baseline', () => {
     const due = describeReminder(
       reminder(),

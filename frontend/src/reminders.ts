@@ -3,6 +3,7 @@ import type { MaintenanceRecord } from './api/maintenance'
 import type { MaintenanceReminder } from './api/reminders'
 import type { Vehicle } from './api/vehicles'
 import { todayISO } from './dates'
+import { recordServiceTypes } from './maintenance-types'
 
 export const DUE_SOON_DAYS = 14
 export const DUE_SOON_KM = 500
@@ -72,7 +73,9 @@ function latestMatchingRecord(
   records: MaintenanceRecord[],
 ): MaintenanceRecord | null {
   const matches = records
-    .filter((record) => record.service_type === reminder.service_type)
+    .filter((record) =>
+      recordServiceTypes(record).includes(reminder.service_type),
+    )
     .sort((a, b) =>
       a.performed_at === b.performed_at
         ? a.odometer_km - b.odometer_km
@@ -97,7 +100,7 @@ export function describeReminder(
     const created = reminder.created_at.slice(0, 10)
     const completed = records.some(
       (record) =>
-        record.service_type === reminder.service_type &&
+        recordServiceTypes(record).includes(reminder.service_type) &&
         record.performed_at >= created,
     )
     const daysRemaining = daysBetween(today, reminder.due_on)

@@ -73,6 +73,24 @@ describe('buildMaintenanceSchedule', () => {
     expect(rows[0]?.status).toBe('due_soon')
   })
 
+  it('shows a multi-service record for each included service', () => {
+    const rows = buildMaintenanceSchedule(
+      [record({ service_types: ['oil_change', 'oil_filter'] })],
+      [reminder({ service_type: 'oil_filter', interval_days: 30 })],
+      [],
+      vehicle,
+      '2026-06-10',
+    )
+
+    expect(rows.map((row) => row.serviceType).sort()).toEqual([
+      'oil_change',
+      'oil_filter',
+    ])
+    const filter = rows.find((row) => row.serviceType === 'oil_filter')
+    expect(filter?.lastRecord?.id).toBe('m1')
+    expect(filter?.due?.fromService).toBe(true)
+  })
+
   it('marks services without a reminder as untracked', () => {
     const rows = buildMaintenanceSchedule(
       [record({ service_type: 'tires' })],

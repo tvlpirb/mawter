@@ -14,7 +14,7 @@ import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateOnly, todayISO } from '../dates'
 import { nextServiceText, type ScheduleRow } from '../maintenance-schedule'
-import { maintenanceTypeLabel } from '../maintenance-types'
+import { maintenanceTypeLabel, recordServiceTypes } from '../maintenance-types'
 import { describeReminder, type ReminderStatus } from '../reminders'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
@@ -103,7 +103,7 @@ export function ServiceHistoryPage() {
   }
 
   const records = allRecords
-    .filter((record) => record.service_type === serviceType)
+    .filter((record) => recordServiceTypes(record).includes(serviceType))
     .sort((a, b) =>
       a.performed_at === b.performed_at
         ? b.odometer_km - a.odometer_km

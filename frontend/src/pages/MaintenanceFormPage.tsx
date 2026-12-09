@@ -19,7 +19,12 @@ import { newId } from '../offline/id'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { useCurrency } from '../currency-context'
 import { todayISO } from '../dates'
-import { SERVICE_TYPE_PRESETS, isPresetServiceType } from '../maintenance-types'
+import {
+  maintenanceTypeLabel,
+  recordServiceTypes,
+  SERVICE_TYPE_PRESETS,
+  isPresetServiceType,
+} from '../maintenance-types'
 import {
   convertDisplayToKilometers,
   formatOdometer,
@@ -214,6 +219,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [items, setItems] = useState<ItemRow[]>([])
+  const [alsoTypes, setAlsoTypes] = useState<string[]>([])
 
   const createMutation = useCreateMaintenance(vehicleId ?? '')
   const updateMutation = useUpdateMaintenance(vehicleId ?? '')
@@ -266,8 +272,14 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
           cost: String(item.cost),
         })),
       )
+      setAlsoTypes(
+        recordServiceTypes(editing).filter(
+          (type) => type !== editing.service_type,
+        ),
+      )
     } else if (!isEdit) {
       setItems([])
+      setAlsoTypes([])
       const preset = requestedType ? isPresetServiceType(requestedType) : false
       setValues({
         ...EMPTY,
@@ -306,8 +318,27 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       })
     }
 
-  const updateItems = (next: ItemRow[]) => {
-    setItems(next)
+  const changeTypeMode = (event: ChangeEvent<HTMLSelectElement>) => {
+    const next = event.target.value
+    change('typeMode')(event)
+    setAlsoTypes((current) => current.filter((type) => type !== next))
+  }
+
+  const addAlso = (event: ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value
+    if (!value) {
+      return
+    }
+    setAlsoTypes((current) =>
+      current.includes(value) ? current : [...current, value],
+    )
+  }
+
+  const removeAlso = (value: string) => {
+    setAlsoTypes((current) => current.filter((type) => type !== value))
+  }
+
+  const updateItems = (next: ItemRow[]) => {    setItems(next)
     if (next.length > 0) {
       const total = round2(
         next.reduce((sum, item) => sum + (Number(item.cost) || 0), 0),
@@ -341,8 +372,13 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       name: item.name.trim(),
       cost: round2(Number(item.cost)),
     }))
+    const primaryService = typeValue(values)
     const payload = {
-      service_type: typeValue(values),
+      service_type: primaryService,
+      service_types: [
+        primaryService,
+        ...alsoTypes.filter((type) => type !== primaryService),
+      ],
       performed_at: values.date,
       odometer_km: Math.round(convertDisplayToKilometers(Number(values.odometer), units) * 10) / 10,
       cost:
@@ -475,7 +511,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
             <select
               id="maintenance-type"
               value={values.typeMode}
-              onChange={change('typeMode')}
+              onChange={changeTypeMode}
               aria-invalid={Boolean(fieldErrors.service_type)}
             >
               {SERVICE_TYPE_PRESETS.map((preset) => (
@@ -494,6 +530,47 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
                 autoComplete="off"
               />
             ) : null}
+          </Field>
+
+          <Field
+            id="maintenance-also"
+            label="Also done"
+            hint="Optional. Reminders for these services reset with this record too."
+            full
+          >
+            {alsoTypes.length > 0 ? (
+              <ul className="also-services">
+                {alsoTypes.map((type) => (
+                  <li key={type}>
+                    <span>{maintenanceTypeLabel(type)}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${maintenanceTypeLabel(type)}`}
+                      onClick={() => removeAlso(type)}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <select
+              id="maintenance-also"
+              aria-label="Add another service"
+              value=""
+              onChange={addAlso}
+            >
+              <option value="">Add another service…</option>
+              {SERVICE_TYPE_PRESETS.filter(
+                (preset) =>
+                  preset.key !== typeValue(values) &&
+                  !alsoTypes.includes(preset.key),
+              ).map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
           </Field>
 
           <Field
@@ -638,7 +715,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
             id="maintenance-reminder-days"
             label="Remind me every (days)"
             error={fieldErrors.reminder}
-            hint="Optional. Creates or updates a reminder for this service."
+            hint="Optional. Creates or updates a reminder for the primary service."
           >
             <input
               id="maintenance-reminder-days"

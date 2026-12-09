@@ -50,3 +50,32 @@ export function isPresetServiceType(value: string): boolean {
 export function maintenanceTypeLabel(value: string): string {
   return LABELS.get(value) ?? value
 }
+
+/** Order a primary service first, removing duplicates. */
+export function orderedServiceTypes(
+  primary: string,
+  types: string[] = [],
+): string[] {
+  return [primary, ...types.filter((type) => type !== primary)]
+}
+
+/** All service types a record covers, falling back for older cached rows. */
+export function recordServiceTypes(record: {
+  service_type: string
+  service_types?: string[]
+}): string[] {
+  const stored = record.service_types?.length
+    ? record.service_types
+    : undefined
+  return orderedServiceTypes(record.service_type, stored)
+}
+
+/** Display label for everything a record covered, e.g. "Oil change + Oil filter". */
+export function recordServiceLabel(record: {
+  service_type: string
+  service_types?: string[]
+}): string {
+  return recordServiceTypes(record)
+    .map((type) => maintenanceTypeLabel(type))
+    .join(' + ')
+}

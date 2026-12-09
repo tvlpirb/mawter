@@ -10,6 +10,7 @@ import {
   type ReminderDue,
   type ReminderStatus,
 } from './reminders'
+import { recordServiceTypes } from './maintenance-types'
 
 export type ScheduleStatus = ReminderStatus | 'untracked'
 
@@ -35,7 +36,9 @@ function latestRecord(
   records: MaintenanceRecord[],
 ): MaintenanceRecord | null {
   const matches = records
-    .filter((record) => record.service_type === serviceType)
+    .filter((record) =>
+      recordServiceTypes(record).includes(serviceType),
+    )
     .sort((a, b) =>
       a.performed_at === b.performed_at
         ? a.odometer_km - b.odometer_km
@@ -59,7 +62,9 @@ export function buildMaintenanceSchedule(
 ): ScheduleRow[] {
   const types = new Set<string>()
   for (const record of records) {
-    types.add(record.service_type)
+    for (const type of recordServiceTypes(record)) {
+      types.add(type)
+    }
   }
   for (const reminder of reminders) {
     types.add(reminder.service_type)

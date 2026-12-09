@@ -15,6 +15,8 @@ export type MaintenanceRecord = {
   id: string
   vehicle_id: string
   service_type: string
+  /** Every service done, primary first. Optional for older cached records. */
+  service_types?: string[]
   performed_at: string
   odometer_km: number
   cost: number | null
@@ -28,6 +30,7 @@ export type MaintenanceRecord = {
 export type MaintenanceInput = {
   id?: string
   service_type: string
+  service_types?: string[]
   performed_at: string
   odometer_km: number
   cost: number | null

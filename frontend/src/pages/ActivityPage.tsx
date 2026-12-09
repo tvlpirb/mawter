@@ -10,7 +10,7 @@ import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateShort } from '../dates'
 import { formatEconomy, loadEconomyUnit, type EconomyUnit } from '../economy'
-import { maintenanceTypeLabel } from '../maintenance-types'
+import { recordServiceLabel } from '../maintenance-types'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
@@ -93,7 +93,7 @@ export function ActivityPage() {
                         <strong>{item.vehicle.name}</strong>
                         <span className="activity-row__detail">
                           <ServiceIcon serviceType={record.service_type} inline />
-                          {maintenanceTypeLabel(record.service_type)} ·{' '}
+                          {recordServiceLabel(record)} ·{' '}
                           {formatOdometer(record.odometer_km, units)}
                         </span>
                       </span>
