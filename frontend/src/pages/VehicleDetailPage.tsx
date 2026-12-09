@@ -185,6 +185,13 @@ export function VehicleDetailPage() {
           ) : null}
           <Link
             className="button button--ghost"
+            to={`/vehicles/${vehicle.id}/diagram`}
+            viewTransition
+          >
+            Service map
+          </Link>
+          <Link
+            className="button button--ghost"
             to={`/vehicles/${vehicle.id}/stats`}
             viewTransition
           >

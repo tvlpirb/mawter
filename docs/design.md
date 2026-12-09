@@ -79,7 +79,7 @@ Labels used below:
 | Screen | Purpose |
 | --- | --- |
 | Home | Current-vehicle summary, quick actions, recent activity, connection state |
-| Vehicles | Vehicle list, detail (fill-up log, maintenance, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
+| Vehicles | Vehicle list, detail (fill-up log, maintenance, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
@@ -122,9 +122,10 @@ content area and denser tables/lists.
 - Create/edit forms use full-screen pages on mobile and side panels on
   desktop. They remain URL-addressable for deep linking and browser back.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
-  `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/maintenance/service/:serviceType`,
-  `/activity`, `/search`, `/settings`. Client-side routing uses React Router
-  (see [ADR 0007](decisions/0007-client-side-routing.md)).
+  `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
+  `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
+  `/search`, `/settings`. Client-side routing uses React Router (see
+  [ADR 0007](decisions/0007-client-side-routing.md)).
 - Search is a top-level screen, opened from a control on every tab or with
   `/` (outside a field) or `Cmd/Ctrl+K`. It searches the locally cached data,
   so it keeps working offline. See [spec 0015](specs/0015-global-search.md).
@@ -178,6 +179,15 @@ on a vertical rule with content cards beside them, filtered by a search field.
 A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
 service, and next due.
+
+A prototype **service map** on the vehicle screen shows an original low-poly
+SUV in 3D with numbered service points. Touch and mouse users can rotate and
+zoom, reset the view, and switch between a skeleton (see-through) and solid shell; a flat
+map is the fallback when WebGL is unavailable. Selecting a point or its list
+entry shows the same status, history, and next due, with links to log the
+service or manage its reminder. The model is a guide, not an OEM workshop
+diagram, and the caption tells owners to verify locations in their manual.
+See [spec 0016](specs/0016-interactive-service-map.md).
 
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile
