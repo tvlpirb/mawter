@@ -54,7 +54,8 @@ export function AppShell() {
     currentPathRef.current = location.pathname
 
     const sameTab = tabKeyFromPath(prevPath) === tabKeyFromPath(location.pathname)
-    const restore = direction === 'back' || !sameTab
+    const samePath = prevPath === location.pathname
+    const restore = direction === 'back' || !sameTab || samePath
     const element = scrollRef.current
     if (element) {
       element.scrollTop = restore
@@ -109,6 +110,36 @@ export function AppShell() {
       history.scrollRestoration = previous
     }
   }, [])
+
+  // Global search shortcuts: Cmd/Ctrl+K anywhere, or / outside a text field.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return
+      }
+      const target = event.target
+      const typing =
+        target instanceof Element &&
+        target.closest(
+          'input, textarea, select, [contenteditable="true"]',
+        ) !== null
+      const commandK =
+        event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)
+      const slash =
+        event.key === '/' &&
+        !typing &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      if (!commandK && !slash) {
+        return
+      }
+      event.preventDefault()
+      navigate('/search', { viewTransition: true })
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate])
 
   // Remember the scroll position of every screen so back and tab returns can
   // resume exactly where the user left off.

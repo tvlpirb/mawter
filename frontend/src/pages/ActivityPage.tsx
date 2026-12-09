@@ -5,6 +5,7 @@ import { errorMessage } from '../api/client'
 import { useFleetData } from '../api/queries'
 import { buildActivity } from '../activity'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { SearchLink } from '../components/SearchLink'
 import { ServiceIcon } from '../components/ServiceIcon'
 import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
@@ -37,6 +38,7 @@ export function ActivityPage() {
           <p className="eyebrow">Logbook</p>
           <h1>Activity</h1>
         </div>
+        <SearchLink />
       </header>
 
       {months.length === 0 ? (

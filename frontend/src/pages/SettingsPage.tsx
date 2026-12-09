@@ -6,6 +6,7 @@ import { listVehicles } from '../api/vehicles'
 import { useAppAuth } from '../auth/useAppAuth'
 import { usePwaInstall } from '../pwa/install'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { SearchLink } from '../components/SearchLink'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { CURRENCY_OPTIONS } from '../currency'
 import { useCurrency } from '../currency-context'
@@ -146,15 +147,18 @@ export function SettingsPage() {
           <p className="eyebrow">Preferences</p>
           <h1>Settings</h1>
         </div>
-        {signOut ? (
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={() => void signOut()}
-          >
-            Sign out
-          </button>
-        ) : null}
+        <div className="header-actions">
+          <SearchLink />
+          {signOut ? (
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => void signOut()}
+            >
+              Sign out
+            </button>
+          ) : null}
+        </div>
       </header>
 
       <div className="panel">

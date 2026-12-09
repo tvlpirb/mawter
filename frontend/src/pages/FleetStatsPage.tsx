@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client'
 import { useFleetData } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
+import { SearchLink } from '../components/SearchLink'
 import { TimeRangePicker } from '../components/TimeRangePicker'
 import { TrendChart } from '../components/TrendChart'
 import { formatMoney, formatPricePerUnit } from '../currency'
@@ -80,6 +81,7 @@ export function FleetStatsPage() {
           <p className="eyebrow">Statistics</p>
           <h1>All vehicles</h1>
         </div>
+        <SearchLink />
       </header>
 
       <TimeRangePicker value={range} onChange={setRange} />

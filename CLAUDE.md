@@ -106,8 +106,8 @@ cp .env.example .env
   reverse). `/health` stays top-level.
 - **Frontend shell.** `react-router-dom` routes `/`, `/vehicles`,
   `/vehicles/new`, `/vehicles/:vehicleId`, `/vehicles/:vehicleId/edit`,
-  `/activity`, and `/settings`. The shell is a bottom tab bar on mobile and a
-  left rail on desktop. Keep API calls under `src/api/` and format
+  `/activity`, `/search`, and `/settings`. The shell is a bottom tab bar on
+  mobile and a left rail on desktop. Keep API calls under `src/api/` and format
   measurements through `src/units.ts`.
 
 ## Design, spec, and ADR workflow

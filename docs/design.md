@@ -82,6 +82,7 @@ Labels used below:
 | Vehicles | Vehicle list, detail (fill-up log, maintenance, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
+| Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Settings | Account-wide appearance (theme, density, shape, design language), units, currency, data export, install help, sign out |
 | Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
 
@@ -122,8 +123,11 @@ content area and denser tables/lists.
   desktop. They remain URL-addressable for deep linking and browser back.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/maintenance/service/:serviceType`,
-  `/activity`, `/settings`. Client-side routing uses React Router (see
-  [ADR 0007](decisions/0007-client-side-routing.md)).
+  `/activity`, `/search`, `/settings`. Client-side routing uses React Router
+  (see [ADR 0007](decisions/0007-client-side-routing.md)).
+- Search is a top-level screen, opened from a control on every tab or with
+  `/` (outside a field) or `Cmd/Ctrl+K`. It searches the locally cached data,
+  so it keeps working offline. See [spec 0015](specs/0015-global-search.md).
 - Installed/standalone mode respects safe-area insets.
 
 Structural routing changes should be recorded in an ADR and reflected here.
@@ -179,6 +183,12 @@ Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile
 keyboard types, and expose validation inline plus through an `aria-live`
 region.
+
+On touch devices, fill-up and maintenance rows also reveal Edit/Delete (and
+History for maintenance) when swiped left. The gesture is additive: the same
+actions remain in the row menu and links, and the revealed layer stays out of
+keyboard and screen-reader order. See
+[spec 0014](specs/0014-swipe-actions.md).
 
 **Open**
 

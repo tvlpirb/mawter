@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useVehicles } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { SearchLink } from '../components/SearchLink'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { VehicleStatusBadge } from '../components/VehicleStatusBadge'
@@ -34,9 +35,12 @@ export function VehiclesPage() {
           <p className="eyebrow">Garage</p>
           <h1>Vehicles</h1>
         </div>
-        <Link className="button button--primary" to="/vehicles/new" viewTransition>
-          Add vehicle
-        </Link>
+        <div className="header-actions">
+          <SearchLink />
+          <Link className="button button--primary" to="/vehicles/new" viewTransition>
+            Add vehicle
+          </Link>
+        </div>
       </header>
 
       {notice ? (

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useDeleteMaintenance, useMaintenance } from '../api/queries'
@@ -8,6 +8,7 @@ import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
 import { ErrorState, LoadingState } from './PageState'
 import { ServiceIcon } from './ServiceIcon'
+import { SwipeRow } from './SwipeRow'
 import { formatMoney } from '../currency'
 import { useCurrency } from '../currency-context'
 import { formatDateOnly } from '../dates'
@@ -23,6 +24,7 @@ type Props = {
 export function MaintenanceList({ vehicle }: Props) {
   const { units } = useUnits()
   const { symbol } = useCurrency()
+  const navigate = useNavigate()
   const query = useMaintenance(vehicle.id)
   const records = query.data ?? []
   const deleteMutation = useDeleteMaintenance(vehicle.id)
@@ -219,12 +221,43 @@ export function MaintenanceList({ vehicle }: Props) {
         <ul className="maintenance-timeline">
           {filtered.map((record) => {
             const label = maintenanceTypeLabel(record.service_type)
+            const historyPath = `/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(record.service_type)}`
             return (
               <li className="maintenance-entry" key={record.id}>
                 <span className="maintenance-entry__marker">
                   <ServiceIcon serviceType={record.service_type} />
                 </span>
                 <div className="maintenance-entry__content">
+                  <SwipeRow
+                    contentClassName="maintenance-entry__body"
+                    actions={
+                      vehicle.archived_at || selecting
+                        ? []
+                        : [
+                            {
+                              label: 'History',
+                              tone: 'accent',
+                              onSelect: () =>
+                                navigate(historyPath, {
+                                  viewTransition: true,
+                                }),
+                            },
+                            {
+                              label: 'Edit',
+                              onSelect: () =>
+                                navigate(
+                                  `/vehicles/${vehicle.id}/maintenance/${record.id}/edit`,
+                                  { viewTransition: true },
+                                ),
+                            },
+                            {
+                              label: 'Delete',
+                              tone: 'danger',
+                              onSelect: () => setPendingDelete(record),
+                            },
+                          ]
+                    }
+                  >
                   <div className="maintenance-entry__head">
                     {selecting ? (
                       <label className="maintenance-entry__check">
@@ -311,6 +344,7 @@ export function MaintenanceList({ vehicle }: Props) {
                       </button>
                     </span>
                   ) : null}
+                  </SwipeRow>
                 </div>
               </li>
             )

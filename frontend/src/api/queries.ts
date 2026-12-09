@@ -91,9 +91,9 @@ export function useFillUps(vehicleId: string | undefined) {
   })
 }
 
-/** Active vehicles paired with their fill-ups, for fleet and activity views. */
-export function useFleetData() {
-  const vehiclesQuery = useVehicles('active')
+/** Active vehicles paired with their logs, for fleet, activity, and search. */
+export function useFleetData(status: VehicleStatus = 'active') {
+  const vehiclesQuery = useVehicles(status)
   const vehicles = vehiclesQuery.data ?? []
   const fillUpsQueries = useQueries({
     queries: vehicles.map((vehicle) => ({

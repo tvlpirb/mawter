@@ -9,6 +9,7 @@ import { ChartCarousel, ChartSlide } from '../components/ChartCarousel'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
 import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { SearchLink } from '../components/SearchLink'
 import { StatCards } from '../components/StatCards'
 import { TrendChart } from '../components/TrendChart'
 import { VehicleAvatar } from '../components/VehicleAvatar'
@@ -117,7 +118,10 @@ export function HomePage() {
     <section className="page home">
       <header className="home__header">
         <h1>drive-IQ</h1>
-        <ConnectivityBadge />
+        <span className="home__header-actions">
+          <SearchLink compact />
+          <ConnectivityBadge />
+        </span>
       </header>
 
       {vehicles.length > 1 ? (

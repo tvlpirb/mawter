@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useDeleteFillUp, useFillUps } from '../api/queries'
@@ -8,6 +8,7 @@ import type { FillUp } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
 import { SegmentedControl } from './SegmentedControl'
+import { SwipeRow } from './SwipeRow'
 import { ErrorState, LoadingState } from './PageState'
 import { formatDateShort } from '../dates'
 import { formatMoney, formatPricePerUnit } from '../currency'
@@ -45,6 +46,7 @@ type Props = {
 export function FillUpList({ vehicle }: Props) {
   const { units } = useUnits()
   const { symbol } = useCurrency()
+  const navigate = useNavigate()
 
   const [economyUnit, setEconomyUnit] = useState<EconomyUnit>(() =>
     loadEconomyUnit(units),
@@ -224,7 +226,30 @@ export function FillUpList({ vehicle }: Props) {
                 economyKmPerL !== null && economyKmPerL === bestWorst.worst
 
               return (
-                <li className="log-card" key={fillUp.id}>
+                <li className="log-card log-card--swipe" key={fillUp.id}>
+                  <SwipeRow
+                    contentClassName="log-card__body"
+                    actions={
+                      vehicle.archived_at
+                        ? []
+                        : [
+                            {
+                              label: 'Edit',
+                              tone: 'accent',
+                              onSelect: () =>
+                                navigate(
+                                  `/vehicles/${vehicle.id}/fill-ups/${fillUp.id}/edit`,
+                                  { viewTransition: true },
+                                ),
+                            },
+                            {
+                              label: 'Delete',
+                              tone: 'danger',
+                              onSelect: () => setPendingDelete(fillUp),
+                            },
+                          ]
+                    }
+                  >
                   <div className="log-card__head">
                     <span className="log-card__date">
                       {formatDateShort(fillUp.filled_at)}
@@ -350,6 +375,7 @@ export function FillUpList({ vehicle }: Props) {
                   {fillUp.station ? (
                     <div className="log-card__station">{fillUp.station}</div>
                   ) : null}
+                  </SwipeRow>
                 </li>
               )
             })}

@@ -50,3 +50,5 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0011](0011-maintenance-quick-actions.md) | In progress | Maintenance quick actions and starter templates |
 | [0012](0012-maintenance-search.md) | In progress | Maintenance search and per-service history |
 | [0013](0013-multi-service-maintenance.md) | In progress | Multi-service maintenance records |
+| [0014](0014-swipe-actions.md) | In progress | Swipe actions on log rows |
+| [0015](0015-global-search.md) | In progress | Global search |
