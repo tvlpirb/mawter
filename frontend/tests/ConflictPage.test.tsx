@@ -243,7 +243,9 @@ describe('ConflictPage', () => {
       within(dialog).getByText("Keep this device's version?"),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByText(/hidden and retained for 30 days/i),
+      within(dialog).getByText(
+        /hidden and retained on the server for 30 days/i,
+      ),
     ).toBeInTheDocument()
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Keep this device' }),

@@ -5843,6 +5843,10 @@ a.sync-status {
   white-space: pre-line;
 }
 
+.conflict-diff__side-label {
+  display: none;
+}
+
 .conflict-diff--sides {
   display: grid;
   gap: 0.75rem;
@@ -5991,8 +5995,7 @@ a.sync-status {
     border-bottom: 0;
   }
 
-  .conflict-diff__table tbody td::before {
-    content: attr(data-label);
+  .conflict-diff__side-label {
     display: block;
     margin-bottom: 0.15rem;
     color: var(--text);

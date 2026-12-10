@@ -117,24 +117,24 @@ function dialogCopy(
       ? {
           title: 'Keep the server deletion?',
           message:
-            "The record stays deleted on the server. This device's version is hidden and retained for 30 days.",
+            "The record stays deleted on the server. This device's version is hidden and retained on the server for 30 days.",
         }
       : {
           title: 'Keep the server version?',
           message:
-            "The server version is kept. This device's version is hidden and retained for 30 days.",
+            "The server version is kept. This device's version is hidden and retained on the server for 30 days.",
         }
   }
   return conflict.incoming_deleted
     ? {
         title: "Keep this device's deletion?",
         message:
-          'The record is deleted on the server. The server version is hidden and retained for 30 days.',
+          'The record is deleted on the server. The server version is hidden and retained on the server for 30 days.',
       }
     : {
         title: "Keep this device's version?",
         message:
-          "This device's version is kept. The server version is hidden and retained for 30 days.",
+          "This device's version is kept. The server version is hidden and retained on the server for 30 days.",
       }
 }
 
@@ -429,23 +429,27 @@ export function ConflictPage() {
                       ) : null}
                     </th>
                     <td
-                      data-label="Server version"
                       className={
                         field.multiline
                           ? 'conflict-diff__multiline'
                           : undefined
                       }
                     >
+                      <span className="conflict-diff__side-label">
+                        Server version
+                      </span>
                       {field.server}
                     </td>
                     <td
-                      data-label="This device"
                       className={
                         field.multiline
                           ? 'conflict-diff__multiline'
                           : undefined
                       }
                     >
+                      <span className="conflict-diff__side-label">
+                        This device
+                      </span>
                       {field.local}
                     </td>
                   </tr>
