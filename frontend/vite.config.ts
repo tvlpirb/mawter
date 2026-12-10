@@ -67,6 +67,14 @@ export default defineConfig(({ mode }) => {
         manifest: false,
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          // Attachment viewers are lazy chunks; they are cached on first use
+          // instead of bloating the install-time precache.
+          globIgnores: [
+            '**/heic-to-*.js',
+            '**/pdf-*.js',
+            '**/pdf.worker-*.mjs',
+            '**/browser-*.js',
+          ],
           runtimeCaching: [
             {
               // Vehicle models are large and only needed once a map is opened.
@@ -78,6 +86,21 @@ export default defineConfig(({ mode }) => {
                 cacheName: 'mawter-vehicle-models',
                 expiration: {
                   maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // PDF.js, its worker, and the HEIC decoder stay out of the
+              // shell precache but work offline after the first use.
+              urlPattern:
+                /\/assets\/(?:heic-to|pdf|pdf\.worker|browser)-[^/]+\.(?:js|mjs)$/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'mawter-attachment-viewers',
+                expiration: {
+                  maxEntries: 8,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: { statuses: [0, 200] },

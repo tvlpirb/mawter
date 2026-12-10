@@ -2,7 +2,26 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
+import type { Vehicle } from '../api/vehicles'
 import { useAppAuth } from '../auth/useAppAuth'
+import {
+  BackupTooLargeError,
+  exportBackup,
+  restoreBackup,
+} from '../attachments/backup'
+import { queryClient } from '../query-client'
+import {
+  ATTACHMENT_HARD_CAP_BYTES,
+  ATTACHMENT_SOFT_CAP_BYTES,
+} from '../attachments/constants'
+import {
+  formatBytes,
+  readAttachmentUsage,
+  readBrowserStorage,
+  storageLevel,
+  type AttachmentUsage,
+  type BrowserStorage,
+} from '../attachments/storage'
 import { listFillUps, listVehicles } from '../data/repository'
 import { refreshDefaultSyncStatus } from '../data/sync-engine'
 import { useSyncStatus } from '../data/sync-status'
@@ -46,6 +65,31 @@ export function SettingsPage() {
   const local = isLocalWorkspace()
   const storage = useStoragePersistence()
   const syncStatus = useSyncStatus()
+  const [attachmentUsage, setAttachmentUsage] =
+    useState<AttachmentUsage | null>(null)
+  const [browserStorage, setBrowserStorage] =
+    useState<BrowserStorage | null>(null)
+  const [backupScope, setBackupScope] = useState('all')
+  const [backupVehicles, setBackupVehicles] = useState<Vehicle[] | null>(null)
+  const [backingUp, setBackingUp] = useState(false)
+  const [backupStatus, setBackupStatus] = useState('')
+  const [backupError, setBackupError] = useState('')
+  const [restoreCandidate, setRestoreCandidate] = useState<File | null>(null)
+  const [restoring, setRestoring] = useState(false)
+  const restoreRef = useRef<HTMLInputElement>(null)
+
+  const loadStorage = async () => {
+    const [usage, browser] = await Promise.all([
+      readAttachmentUsage(),
+      readBrowserStorage(),
+    ])
+    setAttachmentUsage(usage)
+    setBrowserStorage(browser)
+  }
+
+  useEffect(() => {
+    void loadStorage()
+  }, [])
   const accountAvailable = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
 
   useEffect(() => {
@@ -147,6 +191,89 @@ export function SettingsPage() {
     }
   }
 
+  const runBackup = async () => {
+    setBackingUp(true)
+    setBackupError('')
+    setBackupStatus('')
+    try {
+      const result = await exportBackup({
+        vehicleId: backupScope === 'all' ? null : backupScope,
+        onProgress: setBackupStatus,
+      })
+      setBackupStatus(
+        `Backup ${result.destination === 'saved' ? 'saved' : 'downloaded'} (${formatBytes(result.bytes)}).`,
+      )
+    } catch (error) {
+      if (error instanceof BackupTooLargeError) {
+        setBackupError(error.message)
+        if (!backupVehicles) {
+          try {
+            setBackupVehicles(await listVehicles('all'))
+          } catch {
+            // The scope select stays hidden if vehicles cannot be loaded.
+          }
+        }
+      } else if ((error as { name?: string } | null)?.name === 'AbortError') {
+        setBackupStatus('Backup cancelled.')
+      } else {
+        setBackupError(errorMessage(error))
+      }
+    } finally {
+      setBackingUp(false)
+    }
+  }
+
+  const confirmRestore = async () => {
+    if (!restoreCandidate) {
+      return
+    }
+    setRestoring(true)
+    setBackupError('')
+    setBackupStatus('')
+    try {
+      const summary = await restoreBackup(restoreCandidate, setBackupStatus)
+      await queryClient.invalidateQueries()
+      await loadStorage()
+      const failed =
+        summary.failures.length > 0
+          ? ` ${summary.failures.length} item(s) could not be restored: ${summary.failures[0]}`
+          : ''
+      setBackupStatus(
+        `Restored ${summary.vehicles} vehicle(s), ${summary.fillUps} fill-up(s), ${summary.maintenance} maintenance record(s), ${summary.reminders} reminder(s), and ${summary.attachments} attachment(s).${failed}`,
+      )
+    } catch (error) {
+      setBackupError(errorMessage(error))
+    } finally {
+      setRestoring(false)
+      setRestoreCandidate(null)
+    }
+  }
+
+  const attachmentBytes = attachmentUsage?.bytes ?? 0
+  const attachmentCount = attachmentUsage?.count ?? 0
+  const browserLevel = storageLevel(
+    browserStorage?.usage ?? null,
+    browserStorage?.quota ?? null,
+  )
+  const usagePercent =
+    browserStorage?.usage !== null &&
+    browserStorage?.usage !== undefined &&
+    browserStorage.quota
+      ? Math.round((browserStorage.usage / browserStorage.quota) * 100)
+      : null
+  const storageWarning =
+    attachmentBytes >= ATTACHMENT_HARD_CAP_BYTES
+      ? 'Attachments have reached the 500 MB workspace limit. Delete files or export a backup.'
+      : attachmentBytes >= ATTACHMENT_SOFT_CAP_BYTES
+        ? 'Attachments are above 250 MB. Consider exporting a backup and removing old files.'
+        : browserLevel === 'block'
+          ? 'This browser is nearly out of storage. Delete files or export a backup before adding more.'
+          : browserLevel === 'warn'
+            ? 'Browser storage is above 75% of its estimate. Export a backup and clean up files.'
+            : browserStorage?.persisted === false
+              ? 'Persistent storage is not granted, so the browser may clear attachments under pressure.'
+              : ''
+
   return (
     <section className="page">
       <header className="page-header">
@@ -242,6 +369,105 @@ export function SettingsPage() {
           <Link className="button button--ghost" to="/sync" viewTransition>
             Open Sync
           </Link>
+        </fieldset>
+
+        <fieldset className="fieldset">
+          <legend>Records &amp; storage</legend>
+          <p className="muted">
+            {attachmentCount} attachment{attachmentCount === 1 ? '' : 's'} ·{' '}
+            {formatBytes(attachmentBytes)}. Stored on this device only and
+            included in a backup.
+          </p>
+          <p className="muted">
+            {browserStorage?.usage !== null &&
+            browserStorage?.usage !== undefined &&
+            browserStorage.quota
+              ? `Browser storage: ${formatBytes(browserStorage.usage)} of ${formatBytes(browserStorage.quota)}${
+                  usagePercent !== null ? ` (${usagePercent}%)` : ''
+                }.`
+              : 'Browser storage usage is not reported.'}{' '}
+            {browserStorage?.persisted === true
+              ? 'Persistent storage is on.'
+              : browserStorage?.persisted === false
+                ? 'Persistent storage is not granted.'
+                : ''}
+          </p>
+          {storageWarning ? (
+            <p className="storage-warning" role="status">
+              {storageWarning}
+            </p>
+          ) : null}
+          <p className="field__hint">
+            Large backups may need to be exported one vehicle at a time when
+            this browser cannot save directly to disk. If a direct save is not
+            allowed, the backup falls back to a normal download.
+          </p>
+          <div className="backup-controls">
+            {backupVehicles ? (
+              <label className="field">
+                <span>Backup scope</span>
+                <select
+                  value={backupScope}
+                  onChange={(event) => setBackupScope(event.target.value)}
+                >
+                  <option value="all">All vehicles</option>
+                  {backupVehicles.map((vehicle) => (
+                    <option key={vehicle.id} value={vehicle.id}>
+                      {vehicle.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <div className="header-actions">
+              <Link
+                className="button button--ghost button--sm"
+                to="/records"
+                viewTransition
+              >
+                All records
+              </Link>
+              <button
+                type="button"
+                className="button button--primary button--sm"
+                onClick={() => void runBackup()}
+                disabled={backingUp || restoring}
+              >
+                {backingUp ? 'Preparing backup…' : 'Export backup (ZIP)'}
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--sm"
+                onClick={() => restoreRef.current?.click()}
+                disabled={backingUp || restoring}
+              >
+                {restoring ? 'Restoring…' : 'Restore backup'}
+              </button>
+              <input
+                ref={restoreRef}
+                type="file"
+                accept=".zip,application/zip"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null
+                  event.target.value = ''
+                  if (file) {
+                    setRestoreCandidate(file)
+                  }
+                }}
+              />
+            </div>
+          </div>
+          {backupStatus ? (
+            <p className="muted" role="status">
+              {backupStatus}
+            </p>
+          ) : null}
+          {backupError ? (
+            <p className="field__error" role="alert">
+              {backupError}
+            </p>
+          ) : null}
         </fieldset>
 
         {local ? (
@@ -459,6 +685,16 @@ export function SettingsPage() {
         busy={busy}
         onConfirm={() => void confirmImport()}
         onCancel={() => setPendingImport(null)}
+      />
+
+      <ConfirmDialog
+        open={restoreCandidate !== null}
+        title="Restore this backup?"
+        message="Records with matching ids will be updated and attachments will be added. Nothing is deleted."
+        confirmLabel="Restore"
+        busy={restoring}
+        onConfirm={() => void confirmRestore()}
+        onCancel={() => setRestoreCandidate(null)}
       />
     </section>
   )

@@ -33,3 +33,22 @@ translucent skeleton shell materials. The original license text is kept at
 `frontend/public/models/civic-2000-5spokehubcap/license.txt`.
 
 The separate CC-BY-NC 2004 Civic model is not included in this project.
+
+## Bundled attachment libraries
+
+Local attachments load these libraries lazily in the browser. They remain
+under their own licenses and are not covered by the Mawter Source-Available
+License.
+
+- **`pdfjs-dist` 4.10.38** (PDF.js) — Apache-2.0. Renders PDF attachments to
+  canvas. License text: `frontend/public/licenses/pdfjs-Apache-2.0.txt`.
+- **`fflate` 0.8.4** — MIT. Builds and reads the ZIP backup archive. License
+  text: `frontend/public/licenses/fflate-MIT.txt`.
+- **`heic-to` 1.6.7** — LGPL-3.0. Converts HEIC/HEIF photos to JPEG/WebP
+  locally. It is distributed as a separate lazy-loaded chunk so it can be
+  replaced independently; the source is at
+  https://github.com/hoppergee/heic-to and the license text is at
+  `frontend/public/licenses/heic-to-LGPL-3.0.txt`.
+
+The LGPL component should be reviewed alongside the project's source-available
+licensing before distribution.
