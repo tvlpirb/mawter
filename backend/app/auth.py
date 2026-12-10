@@ -34,6 +34,10 @@ logger = logging.getLogger(__name__)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# Clerk session tokens live for 60 seconds. A few seconds of clock drift on the
+# API host must not invalidate an otherwise fresh token.
+JWT_CLOCK_LEEWAY_SECONDS = 30
+
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
 SessionDependency = Annotated[Session, Depends(get_session)]
 
@@ -81,9 +85,12 @@ def get_current_claims(
             algorithms=["RS256"],
             issuer=issuer,
             options={"verify_aud": False},
+            leeway=JWT_CLOCK_LEEWAY_SECONDS,
         )
     except jwt.PyJWTError as error:
-        logger.info("Rejected token: %s", error)
+        # Warning level: the default log level hides INFO, and a rejected token
+        # is the first thing to check when sign-in appears to loop.
+        logger.warning("Rejected token (expected issuer %s): %s", issuer, error)
         raise _unauthorized("Invalid or expired token") from error
     except Exception as error:  # JWKS fetch/parse failures
         logger.warning("Could not verify token: %s", error)

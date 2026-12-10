@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from uuid import UUID
 
+import jwt
 import pytest
-from fastapi import FastAPI
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 
 from app.auth import get_current_claims, get_current_user
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.models import User
+
+ISSUER = "https://clerk.test"
 
 
 def _vehicle(name: str = "Daily") -> dict[str, object]:
@@ -44,6 +50,65 @@ def test_invalid_token_is_rejected(
 
     response = client.get("/api/v1/vehicles", headers={"Authorization": "Bearer not-a-real-token"})
     assert response.status_code == 401
+
+
+class _SigningKey:
+    def __init__(self, key: object) -> None:
+        self.key = key
+
+
+class _Jwks:
+    def __init__(self, key: object) -> None:
+        self._key = key
+
+    def get_signing_key_from_jwt(self, _token: str) -> _SigningKey:
+        return _SigningKey(self._key)
+
+
+def _claims_for(claims: dict[str, object], monkeypatch: pytest.MonkeyPatch) -> dict:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    token = jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "test-key"})
+    monkeypatch.setattr(
+        "app.auth._jwks_client",
+        lambda _url: _Jwks(private_key.public_key()),
+        raising=True,
+    )
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+    return get_current_claims(credentials, Settings(clerk_issuer=ISSUER))
+
+
+def _claims(**overrides: int) -> dict[str, object]:
+    now = int(time.time())
+    payload: dict[str, object] = {
+        "sub": "user_test",
+        "iss": ISSUER,
+        "iat": now,
+        "nbf": now,
+        "exp": now + 60,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_token_clock_skew_within_leeway_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A host clock slightly behind Clerk must not reject a fresh token."""
+    now = int(time.time())
+    claims = _claims_for(_claims(iat=now + 5, nbf=now + 5, exp=now + 300), monkeypatch)
+    assert claims["sub"] == "user_test"
+
+
+def test_marginally_expired_token_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Clerk tokens live 60 seconds; a few seconds of skew must be tolerated."""
+    now = int(time.time())
+    claims = _claims_for(_claims(iat=now - 70, nbf=now - 70, exp=now - 5), monkeypatch)
+    assert claims["sub"] == "user_test"
+
+
+def test_large_clock_skew_is_still_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = int(time.time())
+    with pytest.raises(HTTPException) as error:
+        _claims_for(_claims(iat=now + 120, nbf=now + 120, exp=now + 600), monkeypatch)
+    assert error.value.status_code == 401
 
 
 def test_me_returns_the_current_user(
