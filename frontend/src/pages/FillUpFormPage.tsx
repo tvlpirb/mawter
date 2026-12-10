@@ -5,7 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
 import { useCreateFillUp, useFillUps, useUpdateFillUp, useVehicle } from '../api/queries'
@@ -153,6 +153,7 @@ function validateField(
   values: FormValues,
   baseKm: number | null,
   units: UnitSystem,
+  allowOutOfOrder = false,
 ): string {
   const today = todayISO()
   switch (field) {
@@ -183,7 +184,11 @@ function validateField(
       if (!Number.isFinite(odometer) || odometer < 0) {
         return 'Enter an odometer of 0 or greater.'
       }
+      // A quarantined entry may not fit the log yet. The server revalidates
+      // the whole sequence, so only the client-side ordering comparison is
+      // skipped here; finite and non-negative checks stay.
       if (
+        !allowOutOfOrder &&
         baseKm !== null &&
         convertDisplayToKilometers(odometer, units) <= baseKm
       ) {
@@ -240,6 +245,7 @@ function validateAll(
   values: FormValues,
   baseKm: number | null,
   units: UnitSystem,
+  allowOutOfOrder = false,
 ): Record<string, string> {
   const errors: Record<string, string> = {}
   const fields: Array<keyof FormValues> = [
@@ -252,7 +258,13 @@ function validateAll(
     'notes',
   ]
   for (const field of fields) {
-    const message = validateField(field, values, baseKm, units)
+    const message = validateField(
+      field,
+      values,
+      baseKm,
+      units,
+      allowOutOfOrder,
+    )
     if (message) {
       errors[field] = message
     }
@@ -326,6 +338,8 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const isEdit = mode === 'edit'
   const { vehicleId, fillUpId } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const fromSync = searchParams.get('from') === 'sync'
   const { units } = useUnits()
   const { symbol } = useCurrency()
 
@@ -349,6 +363,9 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const editing = isEdit
     ? (fillUps.find((entry) => entry.id === fillUpId) ?? null)
     : null
+  const quarantined = Boolean(isEdit && editing?.quarantined_at)
+  const quarantineReason =
+    editing?.quarantine_reason ?? 'Out of odometer order.'
   const loading = vehicleQuery.isPending || fillUpsQuery.isPending
   const loadError = vehicleQuery.isError
     ? errorMessage(vehicleQuery.error)
@@ -384,7 +401,16 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     setFieldErrors((current) => {
       const copy = { ...current }
       for (const key of Object.keys(copy)) {
-        if (copy[key] && !validateField(key as keyof FormValues, next, baseKm, units)) {
+        if (
+          copy[key] &&
+          !validateField(
+            key as keyof FormValues,
+            next,
+            baseKm,
+            units,
+            quarantined,
+          )
+        ) {
           delete copy[key]
         }
       }
@@ -393,7 +419,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   }
 
   const markField = (field: keyof FormValues, next: FormValues) => {
-    const error = validateField(field, next, baseKm, units)
+    const error = validateField(field, next, baseKm, units, quarantined)
     setFieldErrors((current) => {
       const copy = { ...current }
       if (error) {
@@ -459,7 +485,7 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const errors = validateAll(values, baseKm, units)
+    const errors = validateAll(values, baseKm, units, quarantined)
     setFieldErrors(errors)
     setValidFields({})
     setFormError('')
@@ -480,7 +506,14 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
       } else {
         await createMutation.mutateAsync(payload)
       }
-      navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
+      // A quarantined row keeps its server-owned flag until the push result.
+      // Return to review rather than implying the correction already cleared
+      // it; `?from=sync` also returns there even for a normal row.
+      if (fromSync || quarantined) {
+        navigate('/sync', { replace: true, viewTransition: true })
+      } else {
+        navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
+      }
     } catch (submitError) {
       if (submitError instanceof ApiError) {
         setFieldErrors(submitError.fieldErrors)
@@ -498,18 +531,20 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     return <LoadingState label="Loading fill-up…" />
   }
 
+  // Correcting from review returns to review; the normal route returns to the
+  // vehicle log.
+  const backTo = fromSync ? '/sync' : `/vehicles/${vehicleId ?? ''}`
+
   if (loadError) {
     return (
       <section className="page">
         <p className="breadcrumb">
-          <BackLink to={`/vehicles/${vehicleId ?? ''}`}>← Back</BackLink>
+          <BackLink to={backTo}>← Back</BackLink>
         </p>
         <ErrorState message={loadError} />
       </section>
     )
   }
-
-  const backTo = `/vehicles/${vehicleId ?? ''}`
   const odometerLabel = odometerUnitLabel(units)
   const volumeLabel = volumeUnitLabel(units)
 
@@ -533,6 +568,23 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
           ✓ Save
         </button>
       </header>
+
+      {quarantined ? (
+        <div className="quarantine-callout" role="status">
+          <p>
+            <strong>This fill-up is quarantined:</strong> {quarantineReason}
+          </p>
+          <p className="muted">
+            It stays out of totals and charts until it fits the log. Change the
+            date or odometer, or discard it from{' '}
+            <Link to="/sync">Sync</Link>.
+          </p>
+          <p className="muted">
+            You can save other corrections first; the server rechecks the whole
+            log.
+          </p>
+        </div>
+      ) : null}
 
       {formError ? (
         <div className="alert" role="alert">
