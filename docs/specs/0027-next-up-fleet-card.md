@@ -8,9 +8,10 @@
 
 Home is centred on one selected vehicle. To discover what needs attention
 across the garage, the user has to open Reminders or each vehicle's Maintenance
-tab. The compact schedule on Home only covers the selected vehicle, so a second
-car's overdue service is easy to miss. Maintenance is a core feature and should
-feel proactive rather than buried.
+tab. Home's selected-vehicle schedule only covers one car, so a second car's
+overdue service is easy to miss, and showing both would duplicate maintenance
+on the same screen. Maintenance is a core feature and should feel proactive
+rather than buried.
 
 ## Goals
 
@@ -48,6 +49,8 @@ feel proactive rather than buried.
   the selected or first active vehicle.
 - [x] Fleet loading or errors never break the rest of Home; the card is hidden
   or degrades quietly.
+- [x] The selected vehicle's detailed Service & reminders schedule is removed
+  from Home; the vehicle screen remains the place for that detail.
 - [x] No API contract or database migration is required.
 
 ## API contract delta

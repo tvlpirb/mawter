@@ -42,8 +42,9 @@ not the oil filter, which commonly accompanies an oil change.
 - [x] With no vehicle, the chooser offers **Add vehicle**.
 - [x] Refuel opens the fill-up form; Log service opens the maintenance form for
   the selected vehicle.
-- [x] Home shows a **Service & reminders** card with a primary **Log service**
-  button.
+- [x] Home surfaces maintenance through the fleet-wide **Next up** card
+  (spec 0027); the selected vehicle's detailed schedule stays on the vehicle
+  screen.
 - [x] The vehicle screen header and service history use a primary
   **Log service** action; the form heading uses **Log service** / **Edit
   service**.
@@ -65,10 +66,15 @@ None. All changes are presentational, navigation, and default-selection state.
 - Navigation tests for opening and cancelling a fill-up through the chooser.
 - Maintenance and template tests for the renamed actions and the extra
   preselected oil filter.
-- Manual: open Home, try both quick-add options, check the Service & reminders
-  card, then add a vehicle and confirm the starter templates include the oil
-  filter.
+- Manual: open Home, try both quick-add options, check the Next up card, then
+  add a vehicle and confirm the starter templates include the oil filter.
 - Full `./scripts/check.sh`.
+
+## Post-ship adjustment
+
+Home's selected-vehicle Service & reminders schedule was removed once the
+fleet-wide Next up card shipped, so Home has one maintenance overview rather
+than two. The vehicle screen still owns the detailed schedule.
 
 ## Open questions
 

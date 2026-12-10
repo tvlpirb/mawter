@@ -167,17 +167,11 @@ describe('HomePage maintenance', () => {
 
     renderHome()
 
-    const link = await screen.findByRole('link', {
-      name: 'View Oil change maintenance',
-    })
-    expect(link.getAttribute('href')).toContain(
+    const nextUp = await screen.findByRole('region', { name: 'Next up' })
+    const serviceLink = within(nextUp).getByRole('link', { name: 'Oil change' })
+    expect(serviceLink.getAttribute('href')).toBe(
       '/vehicles/v1?log=maintenance&service=oil_change',
     )
-    expect(
-      screen.getByRole('link', { name: 'View all' }),
-    ).toHaveAttribute('href', '/reminders?vehicle=v1')
-
-    const nextUp = screen.getByRole('region', { name: 'Next up' })
     expect(
       within(nextUp).getByRole('link', { name: 'Log service' }),
     ).toHaveAttribute(
@@ -185,13 +179,8 @@ describe('HomePage maintenance', () => {
       '/vehicles/v1/maintenance/new?service_type=oil_change',
     )
     expect(
-      screen
-        .getAllByRole('link', { name: 'Log service' })
-        .some(
-          (logLink) =>
-            logLink.getAttribute('href') === '/vehicles/v1/maintenance/new',
-        ),
-    ).toBe(true)
+      within(nextUp).getByRole('link', { name: 'All reminders' }),
+    ).toHaveAttribute('href', '/reminders')
   })
 
   it('prompts for starter reminders when the fleet has none', async () => {

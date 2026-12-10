@@ -77,7 +77,7 @@ Labels used below:
 
 | Screen | Purpose |
 | --- | --- |
-| Home | Fleet-wide Next up card with the most urgent services, selected-vehicle service/reminder overview, recent activity, connection state, and a floating add chooser for refuel or service log |
+| Home | Fleet-wide Next up card with the most urgent services, recent activity, connection state, and a floating add chooser for refuel or service log |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
@@ -100,12 +100,12 @@ Maintenance lives on the vehicle screen: a service log with an add/edit form,
 derived due/overdue reminders, plus a per-service history screen opened from a
 record or the schedule. Home opens with a fleet-wide **Next up** card that
 ranks overdue, due-soon, upcoming, and not-started services across active
-vehicles, with direct **Log service** actions. Below it, the selected vehicle
-has a **Service & reminders** card with a primary **Log service** action, and
-the floating add button offers **Refuel** or **Log service**. The vehicle
-header and service history use the same primary label. Starter maintenance
-templates preselect oil change, oil filter, tires, and inspection. The log is
-searchable by service, vendor, notes, item, or date. One record can cover several services —
+vehicles, with direct **Log service** actions; the full per-vehicle schedule
+lives on the vehicle screen so Home does not repeat it. The floating add button
+offers **Refuel** or **Log service**, and the vehicle header and service
+history use the same primary label. Starter maintenance templates preselect
+oil change, oil filter, tires, and inspection. The log is searchable by
+service, vendor, notes, item, or date. One record can cover several services —
 an oil change may include the oil filter — and each included service's history
 and reminder treats it as its last service, while the job stays one entry in
 Activity and totals. See [spec 0009](specs/0009-car-maintenance.md),

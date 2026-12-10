@@ -7,7 +7,6 @@ import type { FillUp } from '../api/fill-ups'
 import type { MaintenanceRecord } from '../api/maintenance'
 import { ChartCarousel, ChartSlide } from '../components/ChartCarousel'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
-import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { NextUpCard } from '../components/NextUpCard'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { SearchLink } from '../components/SearchLink'
@@ -312,8 +311,6 @@ export function HomePage({ active = true }: Props) {
 
       {!loading && !loadError && selectedVehicle ? (
         <>
-          <MaintenanceSchedule vehicle={selectedVehicle} variant="compact" />
-
           {fillUps.length > 0 ? (
             <>
               <StatCards
