@@ -74,6 +74,11 @@ cp .env.example .env
   with `python3 scripts/version.py set X.Y.Z`, then update `CHANGELOG.md` and
   tag the release `vX.Y.Z`. `./scripts/check.sh` verifies consistency (ADR
   0014).
+- **Licensing.** Mawter is source-available and proprietary, not open source.
+  The root `LICENSE` governs the repository, `CONTRIBUTING.md` sets the inbound
+  contribution grant, and third-party components keep their own terms in
+  `THIRD_PARTY_NOTICES.md` and the license files beside them (ADR 0023). Do
+  not add per-file SPDX headers or strip existing notices.
 - **Configuration through the root `.env`.** Every variable is documented in
   `.env.example`, including the Clerk issuer and publishable key. Backend
   settings live in `app/config.py` (pydantic settings); Vite reads the same

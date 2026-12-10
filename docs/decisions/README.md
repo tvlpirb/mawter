@@ -58,3 +58,4 @@ record over a long discussion.
 | [0020](0020-access-version-scoped-resync.md) | Accepted | Access-version scoped resync |
 | [0021](0021-conflict-quarantine-retention-and-history.md) | Accepted | Conflict and quarantine retention with resolved history |
 | [0022](0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
+| [0023](0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |

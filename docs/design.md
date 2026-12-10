@@ -366,6 +366,10 @@ keyboard and screen-reader order. See
 - Installable PWA shell (see [ADR 0002](decisions/0002-installable-pwa-shell.md)).
 - Semantic versioning with a shared `VERSION` file and release tags (see
   [ADR 0014](decisions/0014-semantic-versioning.md)).
+- Source-available proprietary licensing: the root `LICENSE` governs the
+  repository, third-party components keep their own terms, and external
+  contributions require the inbound grant in `CONTRIBUTING.md` (see
+  [ADR 0023](decisions/0023-source-available-proprietary-license.md)).
 
 ## 12. Decision map
 
@@ -393,6 +397,7 @@ keyboard and screen-reader order. See
 | [0020](decisions/0020-access-version-scoped-resync.md) | Accepted | Access-version scoped resync |
 | [0021](decisions/0021-conflict-quarantine-retention-and-history.md) | Accepted | Conflict and quarantine retention with resolved history |
 | [0022](decisions/0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
+| [0023](decisions/0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |
 
 Pending ADR candidates:
 
