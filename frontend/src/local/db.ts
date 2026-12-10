@@ -144,6 +144,11 @@ export function accountDatabaseName(userId: string | null): string {
     : `${LOCAL_DB_PREFIX}.account.anonymous`
 }
 
+/** The on-device workspace database, independent of the signed-in user. */
+export function localDatabaseName(): string {
+  return `${LOCAL_DB_PREFIX}.local`
+}
+
 /**
  * Local-only workspaces and account workspaces never share tables, so a
  * sign-out or account switch cannot expose another user's records. The
@@ -152,7 +157,7 @@ export function accountDatabaseName(userId: string | null): string {
  */
 export function currentDatabaseName(): string {
   if (loadWorkspaceMode() === 'local') {
-    return `${LOCAL_DB_PREFIX}.local`
+    return localDatabaseName()
   }
   return accountDatabaseName(getCurrentUserId())
 }
