@@ -209,7 +209,12 @@ status colours remain reserved for due state. Service history is drawn as a time
 on a vertical rule with content cards beside them, filtered by a search field.
 A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
-service, and next due.
+service, and next due. Maintenance forms choose the service from a searchable
+fuzzy preset picker, with free text becoming a custom service and a clear
+control for the search. On phones the options stay in the page flow and the
+field scrolls above the keyboard. The Also done picker stays open for several
+additions and ends with Done; inline item rows move from name to cost on Enter
+instead of submitting the form.
 
 Reminders have a status-first overview at `/reminders` with a vehicle filter;
 vehicle schedules and Home show counts and links into it. Rows explain the

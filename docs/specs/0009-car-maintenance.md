@@ -15,6 +15,8 @@ maintenance.
 ## Goals
 
 - Record maintenance per vehicle: type, date, odometer, cost, vendor, notes.
+- Choose the service from a searchable, fuzzy-filtered list of presets, with a
+  free-text custom option, instead of scanning a long native select.
 - Show a maintenance log on the vehicle screen and include entries in Activity.
 - Fold maintenance costs into vehicle and fleet statistics.
 - Remind owners what is due by time and/or distance.
@@ -82,6 +84,15 @@ Detailed brief: [0013 — Multi-service maintenance records](0013-multi-service-
       period chart.
 - [x] Records and edits work offline and sync like fill-ups.
 - [x] Only vehicle owner/editors can write; viewers can read.
+- [x] The service field searches presets fuzzily as the user types, keeps
+      keyboard selection with the arrow keys and Enter, and offers the typed
+      text as a custom service; the same control adds extra services.
+- [x] On phones the option list stays in the page flow and the field scrolls
+      to the top, so the keyboard does not hide it. A clear (×) button resets
+      the search without changing the chosen service.
+- [x] The Also done picker stays open after each choice so several services
+      can be added in one go; Done closes it. A record still has one primary
+      service.
 
 **Stage 2**
 
@@ -95,6 +106,9 @@ Detailed brief: [0013 — Multi-service maintenance records](0013-multi-service-
 
 - [x] A record can optionally list items whose costs sum to its total.
 - [x] Records without items continue to work unchanged.
+- [x] Adding an item focuses its name field; Enter moves from the name to the
+      cost, and Enter in the cost dismisses the keyboard instead of submitting
+      the form.
 
 **Stage 4**
 
@@ -124,7 +138,8 @@ Detailed brief: [0013 — Multi-service maintenance records](0013-multi-service-
 
 - Backend: CRUD, ordering, validation, access control, contract tests.
 - Frontend: form validation, list rendering, Activity and stats integration,
-  offline queue/replay.
+  offline queue/replay, fuzzy service search and keyboard selection, and item
+  Enter focus behavior.
 - Manual: log, edit, delete, go offline and sync, check reminders per stage.
 
 ## Decisions
@@ -132,7 +147,17 @@ Detailed brief: [0013 — Multi-service maintenance records](0013-multi-service-
 - Start with one record per service; add itemised breakdown later while
   keeping `cost` authoritative.
 - Reminders are time and/or distance, derived from the last service (ADR 0013).
-- Service types come from presets plus a custom free-text option.
+- Service types come from presets plus a custom free-text option. The picker
+  filters presets with fuzzy subsequence matching as the user types; Enter in
+  the picker selects and never submits the form.
+- Inline item rows own the Enter key: name → cost, then blur. Adding an item
+  focuses the new name field.
+- On phones the option list is in the page flow and the field scrolls to the
+  top when focused, so the keyboard cannot cover the list. A clear button
+  resets the search text; it does not change the chosen service.
+- The Also done picker stays open across choices so several services can be
+  added in one pass, with an explicit Done action. The primary picker closes
+  on selection because a record has exactly one primary service.
 - Maintenance costs appear in statistics and Activity from stage 1.
 
 ## Open questions

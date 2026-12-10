@@ -324,10 +324,19 @@ describe('MaintenanceFormPage', () => {
     renderForm()
 
     const add = await screen.findByLabelText('Add another service')
-    fireEvent.change(add, { target: { value: 'oil_filter' } })
+    fireEvent.focus(add)
+    fireEvent.change(add, { target: { value: 'oil filter' } })
+    fireEvent.keyDown(add, { key: 'Enter' })
+    // The picker stays open so several services can be added in one go.
+    fireEvent.change(add, { target: { value: 'air filter' } })
+    fireEvent.keyDown(add, { key: 'Enter' })
     expect(
       screen.getByRole('button', { name: 'Remove Oil filter' }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Remove Air filter' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Save maintenance' }))
 
@@ -343,7 +352,7 @@ describe('MaintenanceFormPage', () => {
     const postInit = post?.[1] as RequestInit | undefined
     expect(JSON.parse(String(postInit?.body))).toMatchObject({
       service_type: 'oil_change',
-      service_types: ['oil_change', 'oil_filter'],
+      service_types: ['oil_change', 'oil_filter', 'air_filter'],
     })
   })
 
@@ -372,6 +381,111 @@ describe('MaintenanceFormPage', () => {
       service_type: 'oil_change',
       service_types: ['oil_change', 'oil_filter'],
     })
+  })
+
+  it('searches services fuzzily and selects the match on Enter', async () => {
+    const fetchMock = stubApi([])
+    renderForm()
+
+    const service = (await screen.findByLabelText(
+      /^Service/,
+    )) as HTMLInputElement
+    fireEvent.focus(service)
+    fireEvent.change(service, { target: { value: 'brk' } })
+
+    expect(
+      screen.getByRole('option', { name: 'Brakes' }),
+    ).toBeInTheDocument()
+    fireEvent.keyDown(service, { key: 'Enter' })
+    expect(service.value).toBe('Brakes')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save maintenance' }))
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/maintenance'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    const postInit = post?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(postInit?.body))).toMatchObject({
+      service_type: 'brakes',
+    })
+  })
+
+  it('clears the service search with the X button', async () => {
+    stubApi([])
+    renderForm()
+
+    const service = (await screen.findByLabelText(
+      /^Service/,
+    )) as HTMLInputElement
+    fireEvent.focus(service)
+    fireEvent.change(service, { target: { value: 'brk' } })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear service search' }),
+    )
+
+    expect(service.value).toBe('')
+    expect(
+      screen.getByRole('option', { name: 'Oil change' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps free text as a custom service', async () => {
+    const fetchMock = stubApi([])
+    renderForm()
+
+    const service = (await screen.findByLabelText(
+      /^Service/,
+    )) as HTMLInputElement
+    fireEvent.focus(service)
+    fireEvent.change(service, { target: { value: 'Ceramic coating' } })
+
+    expect(
+      screen.getByRole('option', { name: /Use custom/ }),
+    ).toBeInTheDocument()
+    fireEvent.keyDown(service, { key: 'Enter' })
+    expect(service.value).toBe('Ceramic coating')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save maintenance' }))
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/vehicles/v1/maintenance'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    const postInit = post?.[1] as RequestInit | undefined
+    expect(JSON.parse(String(postInit?.body))).toMatchObject({
+      service_type: 'Ceramic coating',
+      service_types: ['Ceramic coating'],
+    })
+  })
+
+  it('moves through item fields on Enter instead of saving', async () => {
+    const fetchMock = stubApi([])
+    renderForm()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }))
+    const name = screen.getByLabelText('Item 1 name') as HTMLInputElement
+    const cost = screen.getByLabelText('Item 1 cost') as HTMLInputElement
+    await waitFor(() => expect(document.activeElement).toBe(name))
+
+    fireEvent.keyDown(name, { key: 'Enter' })
+    expect(document.activeElement).toBe(cost)
+
+    fireEvent.keyDown(cost, { key: 'Enter' })
+    expect(document.activeElement).not.toBe(cost)
+    expect(
+      fetchMock.mock.calls.some(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+      ),
+    ).toBe(false)
   })
 
   it('validates the odometer before submitting', async () => {
@@ -722,8 +836,10 @@ describe('MaintenanceFormPage prefill', () => {
       </TestQueryProvider>,
     )
 
-    const select = (await screen.findByLabelText(/^Service/)) as HTMLSelectElement
-    expect(select.value).toBe('tires')
+    const service = (await screen.findByLabelText(
+      /^Service/,
+    )) as HTMLInputElement
+    await waitFor(() => expect(service.value).toBe('Tires'))
   })
 })
 

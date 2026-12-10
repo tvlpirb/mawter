@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
@@ -17,6 +25,7 @@ import {
 import { BackLink } from '../components/BackLink'
 import { newId } from '../offline/id'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { ServicePicker } from '../components/ServicePicker'
 import { useCurrency } from '../currency-context'
 import { todayISO } from '../dates'
 import {
@@ -318,19 +327,32 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       })
     }
 
-  const changeTypeMode = (event: ChangeEvent<HTMLSelectElement>) => {
-    const next = event.target.value
-    change('typeMode')(event)
-    setAlsoTypes((current) => current.filter((type) => type !== next))
+  const chooseService = (key: string, custom: string) => {
+    setValues((current) => ({
+      ...current,
+      typeMode: key,
+      customType: custom,
+    }))
+    setFieldErrors((current) => {
+      if (!('service_type' in current)) {
+        return current
+      }
+      const next = { ...current }
+      delete next.service_type
+      return next
+    })
+    if (key !== 'custom') {
+      setAlsoTypes((current) => current.filter((type) => type !== key))
+    }
   }
 
-  const addAlso = (event: ChangeEvent<HTMLSelectElement>) => {
-    const value = event.target.value
-    if (!value) {
+  const addAlso = (key: string, custom: string) => {
+    const type = key === 'custom' ? custom : key
+    if (!type) {
       return
     }
     setAlsoTypes((current) =>
-      current.includes(value) ? current : [...current, value],
+      current.includes(type) ? current : [...current, type],
     )
   }
 
@@ -338,7 +360,34 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
     setAlsoTypes((current) => current.filter((type) => type !== value))
   }
 
-  const updateItems = (next: ItemRow[]) => {    setItems(next)
+  const addItem = () => {
+    const id = newId()
+    updateItems([...items, { id, name: '', cost: '' }])
+    // Put the cursor in the new row instead of the Add item button.
+    window.setTimeout(() => {
+      document.getElementById(`item-${id}-name`)?.focus()
+    }, 0)
+  }
+
+  const onItemKeyDown = (
+    event: KeyboardEvent<HTMLInputElement>,
+    itemId: string,
+    field: 'name' | 'cost',
+  ) => {
+    if (event.key !== 'Enter') {
+      return
+    }
+    // Enter moves through the item row; it must never submit the form.
+    event.preventDefault()
+    if (field === 'name') {
+      document.getElementById(`item-${itemId}-cost`)?.focus()
+    } else {
+      event.currentTarget.blur()
+    }
+  }
+
+  const updateItems = (next: ItemRow[]) => {
+    setItems(next)
     if (next.length > 0) {
       const total = round2(
         next.reduce((sum, item) => sum + (Number(item.cost) || 0), 0),
@@ -501,41 +550,30 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
             label="Service"
             required
             error={fieldErrors.service_type}
-            hint={
+            hint={[
               suggestedOdometerKm !== null && !isEdit
-                ? `Last known odometer: ${formatOdometer(suggestedOdometerKm, units)}`
-                : undefined
-            }
+                ? `Last known odometer: ${formatOdometer(suggestedOdometerKm, units)}.`
+                : '',
+              'Logging several services? Add them under Also done.',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             full
           >
-            <select
+            <ServicePicker
               id="maintenance-type"
               value={values.typeMode}
-              onChange={changeTypeMode}
-              aria-invalid={Boolean(fieldErrors.service_type)}
-            >
-              {SERVICE_TYPE_PRESETS.map((preset) => (
-                <option key={preset.key} value={preset.key}>
-                  {preset.label}
-                </option>
-              ))}
-              <option value="custom">Custom…</option>
-            </select>
-            {values.typeMode === 'custom' ? (
-              <input
-                aria-label="Custom service type"
-                placeholder="Describe the service"
-                value={values.customType}
-                onChange={change('customType')}
-                autoComplete="off"
-              />
-            ) : null}
+              customValue={values.customType}
+              options={SERVICE_TYPE_PRESETS}
+              invalid={Boolean(fieldErrors.service_type)}
+              onChange={({ key, custom }) => chooseService(key, custom)}
+            />
           </Field>
 
           <Field
             id="maintenance-also"
-            label="Also done"
-            hint="Optional. Reminders for these services reset with this record too."
+            label="Also done in this visit"
+            hint="Optional. Add as many as you need — the list stays open until Done. Reminders for these services reset with this record too."
             full
           >
             {alsoTypes.length > 0 ? (
@@ -554,23 +592,17 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
                 ))}
               </ul>
             ) : null}
-            <select
+            <ServicePicker
               id="maintenance-also"
-              aria-label="Add another service"
               value=""
-              onChange={addAlso}
-            >
-              <option value="">Add another service…</option>
-              {SERVICE_TYPE_PRESETS.filter(
-                (preset) =>
-                  preset.key !== typeValue(values) &&
-                  !alsoTypes.includes(preset.key),
-              ).map((preset) => (
-                <option key={preset.key} value={preset.key}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
+              options={SERVICE_TYPE_PRESETS}
+              exclude={[typeValue(values), ...alsoTypes]}
+              placeholder="Add another service…"
+              ariaLabel="Add another service"
+              resetAfterSelect
+              keepOpenOnSelect
+              onChange={({ key, custom }) => addAlso(key, custom)}
+            />
           </Field>
 
           <Field
@@ -639,9 +671,11 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
             {items.map((item, index) => (
               <div className="item-row" key={item.id}>
                 <input
+                  id={`item-${item.id}-name`}
                   aria-label={`Item ${index + 1} name`}
                   placeholder="Name"
                   value={item.name}
+                  onKeyDown={(event) => onItemKeyDown(event, item.id, 'name')}
                   onChange={(event) =>
                     updateItems(
                       items.map((row) =>
@@ -653,6 +687,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
                   }
                 />
                 <input
+                  id={`item-${item.id}-cost`}
                   aria-label={`Item ${index + 1} cost`}
                   type="number"
                   inputMode="decimal"
@@ -660,6 +695,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
                   step="any"
                   placeholder={`${symbol}0.00`}
                   value={item.cost}
+                  onKeyDown={(event) => onItemKeyDown(event, item.id, 'cost')}
                   onChange={(event) =>
                     updateItems(
                       items.map((row) =>
@@ -685,12 +721,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
             <button
               type="button"
               className="button button--ghost button--sm"
-              onClick={() =>
-                updateItems([
-                  ...items,
-                  { id: newId(), name: '', cost: '' },
-                ])
-              }
+              onClick={addItem}
             >
               Add item
             </button>

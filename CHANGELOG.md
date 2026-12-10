@@ -13,6 +13,10 @@ All notable changes to Mawter are recorded here. The format follows
 - Service-map pins and hotspots are tinted by urgency — red overdue, orange due
   soon or 75% of an interval used, green on track — with a status legend,
   counts, and the status in each accessible name.
+- Maintenance service selection is a searchable, fuzzy picker that offers the
+  typed text as a custom service.
+- Multiple services can be added in one pass from the maintenance form's
+  Also done picker, which stays open until Done.
 
 ### Changed
 
@@ -22,6 +26,8 @@ All notable changes to Mawter are recorded here. The format follows
   visited tabs; tab switches replace each other above Home.
 - The all-vehicles statistics screen has finer periods, a custom date window,
   a vehicle scope filter, and a monthly breakdown table and spend chart.
+- The maintenance service picker keeps its options in view above the mobile
+  keyboard and has a clear (×) search button.
 
 ### Fixed
 
@@ -29,6 +35,8 @@ All notable changes to Mawter are recorded here. The format follows
   inheriting the borderless panel treatment used below page headers.
 - The fill-up form always opens at the top after an earlier scrolled visit and
   names the vehicle it belongs to above the fields.
+- Enter in an inline maintenance item moves from the name to the cost and
+  dismisses the keyboard from the cost instead of saving the record.
 
 ## [1.0.0] - 2026-12-10
 

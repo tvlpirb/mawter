@@ -984,6 +984,114 @@
   border-color: var(--success);
 }
 
+.service-picker {
+  position: relative;
+}
+
+.service-picker__field {
+  position: relative;
+}
+
+.service-picker__field input {
+  padding-right: 2.2rem;
+}
+
+.service-picker__clear {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.service-picker__clear:hover {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.service-picker__menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 2px);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--text-h) 12%, transparent);
+}
+
+.service-picker__list {
+  max-height: 15rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.service-picker__option {
+  padding: 0.45rem 0.55rem;
+  color: var(--text-h);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.service-picker__option.is-active,
+.service-picker__option:hover {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.service-picker__done {
+  display: block;
+  width: 100%;
+  padding: 0.55rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.service-picker__done:hover {
+  background: var(--accent-bg);
+}
+
+.service-picker__empty {
+  padding: 0.5rem 0.55rem;
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 767px) {
+  /* Keep the options in the page flow on phones: the browser can scroll the
+     field into view above the keyboard instead of hiding an absolute list. */
+  .service-picker__menu {
+    position: static;
+    margin-top: 0.3rem;
+    box-shadow: none;
+  }
+
+  .service-picker__list {
+    max-height: 40vh;
+  }
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;
