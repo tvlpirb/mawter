@@ -58,7 +58,7 @@ $EDITOR "$HOME/.config/mawter/mawter.env"
 
 At minimum set:
 
-- `CLERK_ISSUER` or the production publishable key for the API.
+- `CLERK_ISSUER` from the Clerk production instance's API keys page.
 - `CLERK_WEBHOOK_SECRET` from the Clerk webhook endpoint.
 - `ADMIN_USER_IDS` with your Clerk user ID (Settings shows **Account ID**).
 - `DATABASE_URL=sqlite:////data/mawter.db`.
@@ -73,19 +73,61 @@ chmod 600 "$HOME/.config/mawter/build.env"
 $EDITOR "$HOME/.config/mawter/build.env"
 ```
 
-`VITE_API_BASE_URL=/` must stay relative. The Clerk publishable key is baked
-into the web image; if it changes, rebuild and redeploy.
+`VITE_API_BASE_URL=/` must stay relative. Set
+`VITE_CLERK_PUBLISHABLE_KEY=pk_live_...` from the production instance. The
+publishable key is baked into the web image; if it changes, rebuild and
+redeploy.
 
 ### Clerk production
 
-1. Switch the Clerk application to a production instance and add
-   `https://mawter.skrollr.com` as an allowed origin/redirect origin.
-2. Configure the webhook endpoint:
+Use a **development** Clerk instance for local work and a **production**
+instance for `mawter.skrollr.com`. Users and keys do not transfer between them.
+
+1. **Create/select the production instance.** In Clerk, deploy or switch the
+   application to its production instance. Clerk will ask for a custom domain
+   (typically `clerk.mawter.skrollr.com`) and show DNS records. Add every CNAME
+   and mail record Clerk lists at your DNS provider, then wait for Clerk to
+   verify the domain.
+2. **Configure sign-in.** Choose the providers you want (email/password,
+   Google, etc.) and complete any email verification or sender-domain setup
+   Clerk requests. Keep Clerk sign-ups available: Mawter's registration toggle
+   and invite codes are enforced by the app, but a person still needs a Clerk
+   identity before they can reach the invite screen.
+3. **Add the app origin.** Add `https://mawter.skrollr.com` as an allowed
+   origin/redirect URL. Add social/OAuth callback URLs if Clerk asks for them.
+   Do not point the production instance at `localhost`.
+4. **Copy the API values** from Clerk's API keys page:
+   - Publishable key (`pk_live_...`) → `~/.config/mawter/build.env`
+   - Issuer (for example `https://clerk.mawter.skrollr.com`) →
+     `CLERK_ISSUER` in `~/.config/mawter/mawter.env`
+   - Leave `CLERK_JWKS_URL` empty unless Clerk gives you a custom JWKS URL.
+   The backend never needs the Clerk secret key.
+5. **Create the webhook** under Clerk's webhooks configuration:
    - URL: `https://mawter.skrollr.com/webhooks/clerk`
-   - Events: `user.updated`, `user.deleted`
-   - Copy the signing secret into `CLERK_WEBHOOK_SECRET`.
-3. Put your Clerk user ID in `ADMIN_USER_IDS` in the runtime env file.
-4. After first sign-in, use `/admin` to close registration or issue invites.
+   - Events: `user.updated` and `user.deleted`
+   - Copy the signing secret (`whsec_...`) into `CLERK_WEBHOOK_SECRET`.
+   - The endpoint returns 503 until the API is restarted with the secret.
+6. **Set your admin ID.** After your first sign-in, copy the **Account ID**
+   shown in Settings, or copy the `user_...` ID from Clerk's Users page, and
+   put it in `ADMIN_USER_IDS`. Restart the API after changing the runtime env
+   file.
+7. **First admin pass.** Sign in, open `/admin`, confirm access, then either
+   close registration or generate an invite code. Keep Clerk sign-up enabled
+   for invitees; the app blocks account creation until they redeem a code.
+8. **Test the lifecycle.** Change your display name or email in Clerk; the
+   webhook should update the admin list. Delete a throwaway Clerk user; its
+   Mawter account and data should disappear, and no new account should be
+   created by an old token. Check Clerk's webhook delivery log if either test
+   fails.
+
+Optional: in Clerk's session-token settings, add an `email` claim with
+`{{user.primary_email_address}}`. This lets `ADMIN_EMAILS` work and upgrades
+placeholder account emails, but `ADMIN_USER_IDS` remains the reliable admin
+identity.
+
+The app does not include a Manage Account button. Profile changes and account
+deletion happen through Clerk's hosted Account Portal or dashboard; enable the
+Account Portal in Clerk if you want users to reach those pages.
 
 ## Nginx Proxy Manager
 
