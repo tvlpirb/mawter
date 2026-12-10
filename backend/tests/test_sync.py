@@ -11,12 +11,14 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
+from app.access import bump_user_access_versions, bump_vehicle_access_versions
 from app.models import (
     FillUp,
     SyncConflict,
     SyncCounter,
     SyncOperation,
     User,
+    Vehicle,
     VehicleMember,
 )
 
@@ -145,6 +147,13 @@ def _new_user(
     user = make_user(subject=subject, email=email)
     act_as(user)
     return user
+
+
+def _add_member(app: FastAPI, vehicle_id: str, user: User, role: str) -> None:
+    """Share a vehicle directly; there is no membership API yet."""
+    with app.state.session_factory() as session:
+        session.add(VehicleMember(vehicle_id=UUID(vehicle_id), user_id=user.id, role=role))
+        session.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -1016,6 +1025,132 @@ def test_rest_fill_up_create_still_rejects_out_of_order(client: TestClient) -> N
     assert response.status_code == 409
 
 
+def _quarantined_pair(client: TestClient) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Create an ordered entry plus a later entry that is out of order."""
+    vehicle = _create_vehicle(client)
+    first = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "create",
+                str(uuid4()),
+                vehicle_id=vehicle["id"],
+                payload=_fill_up_payload(odometer_km=1500.0, filled_at="2026-12-05T10:00:00"),
+            )
+        ],
+    )[0]["record"]
+    quarantined = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "create",
+                str(uuid4()),
+                vehicle_id=vehicle["id"],
+                payload=_fill_up_payload(odometer_km=1400.0, filled_at="2026-12-06T10:00:00"),
+            )
+        ],
+    )[0]["record"]
+    return vehicle, {**quarantined, "first_id": first["id"]}
+
+
+def test_quarantined_fill_up_keeps_its_flag_after_an_unrelated_edit(
+    client: TestClient,
+) -> None:
+    vehicle, quarantined = _quarantined_pair(client)
+
+    response = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups/{quarantined['id']}",
+        json={"notes": "Corrected note"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["notes"] == "Corrected note"
+    assert body["quarantined_at"] is not None
+    assert body["quarantine_reason"] == quarantined["quarantine_reason"]
+
+    default_list = client.get(f"/api/v1/vehicles/{vehicle['id']}/fill-ups").json()
+    assert {item["id"] for item in default_list["items"]} == {quarantined["first_id"]}
+    inclusive = client.get(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups?include_quarantined=true"
+    ).json()
+    assert {item["id"] for item in inclusive["items"]} == {
+        quarantined["first_id"],
+        quarantined["id"],
+    }
+
+
+def test_sync_update_of_a_still_out_of_order_fill_up_stays_quarantined(
+    client: TestClient,
+) -> None:
+    vehicle, quarantined = _quarantined_pair(client)
+
+    result = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "update",
+                quarantined["id"],
+                vehicle_id=vehicle["id"],
+                payload=_fill_up_payload(
+                    filled_at="2026-12-06T10:00:00",
+                    odometer_km=1400.0,
+                    notes="Still out of order",
+                ),
+                base_revision=quarantined["server_revision"],
+            )
+        ],
+    )[0]
+    assert result["status"] == "quarantined"
+    assert result["record"]["quarantined_at"] is not None
+    assert result["record"]["quarantine_reason"]
+    assert result["message"] == result["record"]["quarantine_reason"]
+
+
+def test_rest_discard_of_a_quarantined_fill_up_tombstones_it(client: TestClient) -> None:
+    vehicle, quarantined = _quarantined_pair(client)
+
+    response = client.delete(f"/api/v1/vehicles/{vehicle['id']}/fill-ups/{quarantined['id']}")
+    assert response.status_code == 204
+
+    inclusive = client.get(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups?include_quarantined=true"
+    ).json()
+    assert quarantined["id"] not in {item["id"] for item in inclusive["items"]}
+
+    pull = _pull(client)
+    tombstone = next(change for change in pull["changes"] if change["id"] == quarantined["id"])
+    assert tombstone["deleted"] is True
+    assert tombstone["payload"] is None
+
+
+def test_sync_discard_of_a_quarantined_fill_up_is_applied(client: TestClient) -> None:
+    vehicle, quarantined = _quarantined_pair(client)
+
+    result = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "delete",
+                quarantined["id"],
+                vehicle_id=vehicle["id"],
+                base_revision=quarantined["server_revision"],
+            )
+        ],
+    )[0]
+    assert result["status"] == "applied"
+    assert result["record"] is None
+    assert result["revision"] is not None
+
+    inclusive = client.get(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups?include_quarantined=true"
+    ).json()
+    assert quarantined["id"] not in {item["id"] for item in inclusive["items"]}
+
+
 # ---------------------------------------------------------------------------
 # Access
 # ---------------------------------------------------------------------------
@@ -1044,6 +1179,258 @@ def test_vehicle_delete_bumps_owner_and_member_access_versions(
         fresh_member = session.get(User, member.id)
     assert fresh_owner is not None and fresh_owner.access_version == 1
     assert fresh_member is not None and fresh_member.access_version == 1
+
+
+def test_viewer_can_read_but_cannot_write(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    owner = make_user(subject="owner", email="owner@example.com")
+    act_as(owner)
+    vehicle = _create_vehicle(client)
+    vehicle_id = vehicle["id"]
+    fill_up = client.post(f"/api/v1/vehicles/{vehicle_id}/fill-ups", json=_fill_up_payload()).json()
+    maintenance = client.post(
+        f"/api/v1/vehicles/{vehicle_id}/maintenance", json=_maintenance_payload()
+    ).json()
+    reminder = client.post(
+        f"/api/v1/vehicles/{vehicle_id}/maintenance-reminders",
+        json=_reminder_payload(),
+    ).json()
+
+    viewer = make_user(subject="viewer", email="viewer@example.com")
+    _add_member(app, vehicle_id, viewer, "viewer")
+    act_as(viewer)
+
+    assert client.get(f"/api/v1/vehicles/{vehicle_id}").status_code == 200
+    assert client.get(f"/api/v1/vehicles/{vehicle_id}/fill-ups").status_code == 200
+    pull = _pull(client)
+    assert pull["scope"] == [vehicle_id]
+
+    assert client.patch(f"/api/v1/vehicles/{vehicle_id}", json={"name": "Nope"}).status_code == 403
+    assert (
+        client.post(f"/api/v1/vehicles/{vehicle_id}/fill-ups", json=_fill_up_payload()).status_code
+        == 403
+    )
+    assert (
+        client.patch(
+            f"/api/v1/vehicles/{vehicle_id}/fill-ups/{fill_up['id']}",
+            json={"notes": "Nope"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(f"/api/v1/vehicles/{vehicle_id}/fill-ups/{fill_up['id']}").status_code == 403
+    )
+    assert (
+        client.post(
+            f"/api/v1/vehicles/{vehicle_id}/maintenance", json=_maintenance_payload()
+        ).status_code
+        == 403
+    )
+    assert (
+        client.patch(
+            f"/api/v1/vehicles/{vehicle_id}/maintenance/{maintenance['id']}",
+            json={"notes": "Nope"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(f"/api/v1/vehicles/{vehicle_id}/maintenance/{maintenance['id']}").status_code
+        == 403
+    )
+    assert (
+        client.post(
+            f"/api/v1/vehicles/{vehicle_id}/maintenance-reminders",
+            json=_reminder_payload(),
+        ).status_code
+        == 403
+    )
+    assert (
+        client.patch(
+            f"/api/v1/vehicles/{vehicle_id}/maintenance-reminders/{reminder['id']}",
+            json={"interval_days": 30},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(
+            f"/api/v1/vehicles/{vehicle_id}/maintenance-reminders/{reminder['id']}"
+        ).status_code
+        == 403
+    )
+    assert client.post(f"/api/v1/vehicles/{vehicle_id}/archive").status_code == 403
+    assert client.post(f"/api/v1/vehicles/{vehicle_id}/restore").status_code == 403
+    assert client.delete(f"/api/v1/vehicles/{vehicle_id}").status_code == 403
+
+    update = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "update",
+                fill_up["id"],
+                vehicle_id=vehicle_id,
+                payload=_fill_up_payload(notes="Nope"),
+                base_revision=fill_up["server_revision"],
+            )
+        ],
+    )[0]
+    assert update["status"] == "rejected"
+    assert update["code"] == "access_revoked"
+
+    deletion = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "delete",
+                fill_up["id"],
+                vehicle_id=vehicle_id,
+                base_revision=fill_up["server_revision"],
+            )
+        ],
+    )[0]
+    assert deletion["status"] == "rejected"
+    assert deletion["code"] == "access_revoked"
+
+    # Conflict review is a write, so viewers cannot resolve one.
+    conflict_id = uuid4()
+    with app.state.session_factory() as session:
+        session.add(
+            SyncConflict(
+                id=conflict_id,
+                user_id=viewer.id,
+                entity="fill_up",
+                entity_id=UUID(fill_up["id"]),
+                vehicle_id=UUID(vehicle_id),
+                action="update",
+                base_revision=0,
+                server_revision=fill_up["server_revision"],
+                server_deleted=False,
+                incoming_deleted=False,
+                server_payload=None,
+                incoming_payload=None,
+            )
+        )
+        session.commit()
+    resolution = client.post(
+        f"/api/v1/sync/conflicts/{conflict_id}/resolve",
+        json={"choice": "server"},
+    )
+    assert resolution.status_code == 403
+
+
+def test_editor_can_write_but_cannot_delete_the_vehicle(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    owner = make_user(subject="owner", email="owner@example.com")
+    act_as(owner)
+    vehicle = _create_vehicle(client)
+    vehicle_id = vehicle["id"]
+    fill_up = client.post(f"/api/v1/vehicles/{vehicle_id}/fill-ups", json=_fill_up_payload()).json()
+
+    editor = make_user(subject="editor", email="editor@example.com")
+    _add_member(app, vehicle_id, editor, "editor")
+    act_as(editor)
+
+    assert (
+        client.patch(f"/api/v1/vehicles/{vehicle_id}", json={"notes": "Shared"}).status_code == 200
+    )
+    assert (
+        client.patch(
+            f"/api/v1/vehicles/{vehicle_id}/fill-ups/{fill_up['id']}",
+            json={"notes": "Shared"},
+        ).status_code
+        == 200
+    )
+    assert client.post(f"/api/v1/vehicles/{vehicle_id}/archive").status_code == 200
+    assert client.post(f"/api/v1/vehicles/{vehicle_id}/restore").status_code == 200
+    assert client.delete(f"/api/v1/vehicles/{vehicle_id}").status_code == 403
+
+    current = client.get(f"/api/v1/vehicles/{vehicle_id}").json()
+    applied = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "update",
+                vehicle_id,
+                payload=_vehicle_payload(notes="Via sync"),
+                base_revision=current["server_revision"],
+            )
+        ],
+    )[0]
+    assert applied["status"] == "applied"
+
+    stale = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "update",
+                vehicle_id,
+                payload=_vehicle_payload(notes="Stale"),
+                base_revision=applied["revision"] - 1,
+            )
+        ],
+    )[0]
+    assert stale["status"] == "conflict"
+    resolution = client.post(
+        f"/api/v1/sync/conflicts/{stale['conflict']['id']}/resolve",
+        json={"choice": "server"},
+    )
+    assert resolution.status_code == 200, resolution.text
+    assert resolution.json()["record"]["notes"] == "Via sync"
+
+
+def test_membership_changes_bump_access_versions_and_reset_scope(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    owner = make_user(subject="owner", email="owner@example.com")
+    act_as(owner)
+    vehicle = _create_vehicle(client)
+    member = make_user(subject="member", email="member@example.com")
+    _add_member(app, vehicle["id"], member, "viewer")
+
+    with app.state.session_factory() as session:
+        vehicle_row = session.get(Vehicle, UUID(vehicle["id"]))
+        assert vehicle_row is not None
+        bump_vehicle_access_versions(session, vehicle_row)
+        session.commit()
+
+    with app.state.session_factory() as session:
+        fresh_owner = session.get(User, owner.id)
+        fresh_member = session.get(User, member.id)
+    assert fresh_owner is not None and fresh_owner.access_version == 1
+    assert fresh_member is not None and fresh_member.access_version == 1
+
+    act_as(member)
+    assert _pull(client, access_version=0)["reset_required"] is True
+    in_scope = _pull(client, access_version=1)
+    assert in_scope["reset_required"] is False
+    assert in_scope["scope"] == [vehicle["id"]]
+
+    # Removing the member is a scope change for that user. The vehicle helper
+    # no longer sees them, so the future sharing seam bumps them directly.
+    with app.state.session_factory() as session:
+        member_row = session.get(VehicleMember, (UUID(vehicle["id"]), member.id))
+        assert member_row is not None
+        session.delete(member_row)
+        bump_user_access_versions(session, {member.id})
+        session.commit()
+
+    reset = _pull(client, access_version=1)
+    assert reset["reset_required"] is True
+    assert reset["scope"] == []
 
 
 def test_rest_delete_requires_archive_and_is_not_repeatable(client: TestClient) -> None:
