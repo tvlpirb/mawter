@@ -79,7 +79,7 @@ Labels used below:
 | --- | --- |
 | Home | Current-vehicle summary, quick actions, recent activity, connection state |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
-| Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
+| Stats | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
 | Sync | Sync status, manual retry, open-conflict review and resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
@@ -128,6 +128,8 @@ content area and denser tables/lists.
 - Breakpoints: mobile under 768px, tablet 768–1023px, desktop 1024px and up.
 - Create/edit forms use full-screen pages on mobile and side panels on
   desktop. They remain URL-addressable for deep linking and browser back.
+  They are transient: each visit starts at the top, and the fill-up form names
+  its vehicle with a monogram, name, and make/model above the fields.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
   `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
@@ -215,6 +217,14 @@ date and distance countdown, source, progress, and odometer freshness. The
 reminder form uses explicit Date / Days / Distance / Both modes and previews
 the next due from the same derivation logic. See
 [spec 0018](specs/0018-better-reminder-ui.md).
+
+Statistics share one period picker: last 3, 6, or 12 months, this month, this
+year, last year, all time, or a custom start/end window. The fleet view adds a
+vehicle scope filter (all, some, or none), a monthly spend chart, and a monthly
+breakdown table with fill-ups, fuel, maintenance, total spend, distance, and
+economy. Months without activity stay in a bounded window so the timeline
+reads continuously. See
+[spec 0007](specs/0007-activity-and-fleet-insights.md).
 
 Sync has a dedicated `/sync` screen for status, manual retry, conflicts,
 quarantine, and storage/backup state, with entry points from the status control,

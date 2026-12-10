@@ -40,6 +40,10 @@ am I getting?" — the main reasons to log fuel at all.
 ## Acceptance criteria
 
 - [x] From a vehicle's detail page, the user can open an **Add fill-up** form.
+- [x] The form names the vehicle it belongs to with its monogram, name, and
+      make/model, so the car is unambiguous when the log has several.
+- [x] Create and edit forms always open at the top of the page, even when an
+      earlier visit to the same form was scrolled.
 - [x] The form has separate **date** and **time** fields, both required, which
       combine into one `filled_at` timestamp.
 - [x] The form has a segmented **Odometer / Distance driven** control and

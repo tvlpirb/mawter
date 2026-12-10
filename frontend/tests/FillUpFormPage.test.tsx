@@ -215,6 +215,16 @@ describe('FillUpFormPage', () => {
     ).toBe('')
   })
 
+  it('shows which vehicle the fill-up belongs to', async () => {
+    stubFetch()
+
+    renderCreate()
+
+    expect(
+      await screen.findByText(/Daily · Toyota Corolla/),
+    ).toBeInTheDocument()
+  })
+
   it('rejects missing required fields on submit', async () => {
     stubFetch()
 

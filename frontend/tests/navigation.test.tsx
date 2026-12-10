@@ -300,6 +300,33 @@ describe('persistent tab navigation', () => {
     expect(scroller.scrollTop).toBe(500)
   })
 
+  it('opens a transient form at the top after an earlier scrolled visit', async () => {
+    const router = renderApp('/')
+    await screen.findByRole('heading', { name: 'Civic' })
+
+    const scroller = document.querySelector('.shell__content') as HTMLElement
+    fireEvent.click(screen.getByRole('button', { name: 'Add fill-up' }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/vehicles/${VEHICLE.id}/fill-ups/new`,
+      ),
+    )
+
+    // Leave a saved offset for this form URL.
+    scroller.scrollTop = 400
+    fireEvent.scroll(scroller)
+    fireEvent.click(await screen.findByText('Cancel'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add fill-up' }))
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/vehicles/${VEHICLE.id}/fill-ups/new`,
+      ),
+    )
+    expect(scroller.scrollTop).toBe(0)
+  })
+
   it('returns to the tab you came from when pressing back', async () => {
     const router = renderApp('/')
 

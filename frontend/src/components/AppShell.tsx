@@ -9,6 +9,7 @@ import { SyncStatus } from './SyncStatus'
 import {
   directionFromState,
   isTabRoot,
+  isTransientPath,
   loadTabPaths,
   navigationDirection,
   rememberTabPath,
@@ -56,7 +57,11 @@ export function AppShell() {
 
     const sameTab = tabKeyFromPath(prevPath) === tabKeyFromPath(location.pathname)
     const samePath = prevPath === location.pathname
-    const restore = direction === 'back' || !sameTab || samePath
+    // Forms are transient: entering one always starts at the top, even if an
+    // earlier visit left a saved scroll offset for the same URL.
+    const restore =
+      !isTransientPath(location.pathname) &&
+      (direction === 'back' || !sameTab || samePath)
     const scrollTarget = (location.state as { scrollTo?: unknown } | null)
       ?.scrollTo
     const element = scrollRef.current

@@ -14,6 +14,7 @@ import type { Vehicle } from '../api/vehicles'
 import { useCurrency } from '../currency-context'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { SegmentedControl } from '../components/SegmentedControl'
+import { VehicleAvatar } from '../components/VehicleAvatar'
 import { BackLink } from '../components/BackLink'
 import { splitFilledAt, todayISO } from '../dates'
 import { deriveLinkedValues, type LinkedField } from '../fillup-math'
@@ -558,6 +559,17 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
         <div>
           <p className="eyebrow">Fill-up</p>
           <h1>{isEdit ? 'Edit fill-up' : 'Add fill-up'}</h1>
+          {vehicle ? (
+            <p className="fillup-vehicle">
+              <VehicleAvatar vehicle={vehicle} size="sm" />
+              <span>
+                {vehicle.name}
+                {vehicle.make || vehicle.model
+                  ? ` · ${[vehicle.make, vehicle.model].filter(Boolean).join(' ')}`
+                  : ''}
+              </span>
+            </p>
+          ) : null}
         </div>
         <button
           type="submit"

@@ -1,9 +1,10 @@
 import type { FillUp } from './api/fill-ups'
 import type { Vehicle } from './api/vehicles'
 import type { MaintenanceRecord } from './api/maintenance'
-import { formatDateShort } from './dates'
+import { formatDateShort, todayISO } from './dates'
 import { convertKmPerL, deriveEconomies, type EconomyUnit } from './economy'
 import { buildFillUpSummary, type FillUpSummary } from './fillup-log'
+import { isDateInSpan, type DateSpan } from './time-range'
 import {
   convertKilometersToDisplay,
   convertPricePerLiterToDisplay,
@@ -320,5 +321,213 @@ export function buildFleetStats(
     costPerDistance: totalDistanceKm > 0 ? totalCost / totalDistanceKm : null,
     averagePricePerLiter: totalVolumeL > 0 ? totalCost / totalVolumeL : null,
     perVehicle: [...perVehicle].sort((a, b) => b.totalCost - a.totalCost),
+  }
+}
+
+export type FleetMonth = {
+  /** Calendar month key, `YYYY-MM`. */
+  key: string
+  label: string
+  fillUpCount: number
+  fuelCost: number
+  maintenanceCost: number
+  totalCost: number
+  volumeL: number
+  distanceKm: number
+  economyKmPerL: number | null
+}
+
+export type FleetBreakdown = FleetStats & {
+  /** One row per month in the window, including months with no activity. */
+  months: FleetMonth[]
+}
+
+export type FleetBreakdownEntry = {
+  vehicle: Vehicle
+  fillUps: FillUp[]
+  maintenance?: MaintenanceRecord[]
+}
+
+type FleetMonthBucket = Omit<FleetMonth, 'label' | 'totalCost' | 'economyKmPerL'>
+
+function monthLabel(key: string): string {
+  const [year, month] = key.split('-').map(Number)
+  if (!year || !month) {
+    return key
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, 1))
+}
+
+function nextMonthKey(key: string): string {
+  const [year, month] = key.split('-').map(Number)
+  if (!year || !month) {
+    return key
+  }
+  return month === 12
+    ? `${year + 1}-01`
+    : `${year}-${String(month + 1).padStart(2, '0')}`
+}
+
+/** Every month key from `start` to `end`, inclusive. Empty when reversed. */
+export function monthKeysBetween(start: string, end: string): string[] {
+  const keys: string[] = []
+  let current = start
+  while (current <= end) {
+    keys.push(current)
+    const next = nextMonthKey(current)
+    if (next === current || keys.length > 240) {
+      break
+    }
+    current = next
+  }
+  return keys
+}
+
+/**
+ * Fleet totals and a monthly breakdown for one inclusive date window.
+ *
+ * Distance is derived from each vehicle's full fill-up log before the window
+ * is applied, so the first fill-up inside the window still carries the
+ * distance driven since its predecessor. Months without activity are included
+ * as zero rows so a bounded window reads as a continuous timeline.
+ */
+export function buildFleetBreakdown(
+  entries: FleetBreakdownEntry[],
+  span: DateSpan,
+  today: string = todayISO(),
+): FleetBreakdown {
+  const buckets = new Map<string, FleetMonthBucket>()
+  const perVehicle: FleetVehicle[] = []
+
+  const ensureMonth = (key: string): FleetMonthBucket => {
+    const existing = buckets.get(key)
+    if (existing) {
+      return existing
+    }
+    const created: FleetMonthBucket = {
+      key,
+      fillUpCount: 0,
+      fuelCost: 0,
+      maintenanceCost: 0,
+      volumeL: 0,
+      distanceKm: 0,
+    }
+    buckets.set(key, created)
+    return created
+  }
+
+  for (const entry of entries) {
+    const series = buildStats(entry.fillUps).series
+    let fuelCost = 0
+    let maintenanceCost = 0
+    let totalVolumeL = 0
+    let totalDistanceKm = 0
+
+    for (const point of series) {
+      const filledAt = point.fillUp.filled_at
+      if (!isDateInSpan(filledAt, span)) {
+        continue
+      }
+      const month = ensureMonth(filledAt.slice(0, 7))
+      month.fillUpCount += 1
+      month.fuelCost += point.cost
+      month.volumeL += point.fillUp.volume_l
+      fuelCost += point.cost
+      totalVolumeL += point.fillUp.volume_l
+      if (point.distanceKm !== null) {
+        month.distanceKm += point.distanceKm
+        totalDistanceKm += point.distanceKm
+      }
+    }
+
+    for (const record of entry.maintenance ?? []) {
+      if (record.cost === null || !isDateInSpan(record.performed_at, span)) {
+        continue
+      }
+      const month = ensureMonth(record.performed_at.slice(0, 7))
+      month.maintenanceCost += record.cost
+      maintenanceCost += record.cost
+    }
+
+    perVehicle.push({
+      vehicle: entry.vehicle,
+      fuelCost,
+      maintenanceCost,
+      totalCost: fuelCost + maintenanceCost,
+      totalVolumeL,
+      totalDistanceKm,
+    })
+  }
+
+  const activeKeys = Array.from(buckets.keys()).sort()
+  const startKey =
+    span.from !== null ? span.from.slice(0, 7) : (activeKeys[0] ?? null)
+  let endKey =
+    span.to !== null
+      ? span.to.slice(0, 7)
+      : (activeKeys[activeKeys.length - 1] ?? null)
+
+  // An open-ended window that starts in the past runs through the current
+  // month; all-time stops at the last month with activity.
+  if (startKey !== null && span.from !== null && span.to === null) {
+    const currentKey = today.slice(0, 7)
+    if (endKey === null || currentKey > endKey) {
+      endKey = currentKey
+    }
+  }
+
+  if (startKey !== null && endKey !== null && startKey <= endKey) {
+    for (const key of monthKeysBetween(startKey, endKey)) {
+      ensureMonth(key)
+    }
+  }
+
+  const months: FleetMonth[] = Array.from(buckets.values())
+    .sort((a, b) => (a.key < b.key ? -1 : 1))
+    .map((month) => {
+      const totalCost = month.fuelCost + month.maintenanceCost
+      return {
+        ...month,
+        label: monthLabel(month.key),
+        totalCost,
+        economyKmPerL:
+          month.volumeL > 0 && month.distanceKm > 0
+            ? month.distanceKm / month.volumeL
+            : null,
+      }
+    })
+
+  const fuelCost = perVehicle.reduce((sum, vehicle) => sum + vehicle.fuelCost, 0)
+  const maintenanceCost = perVehicle.reduce(
+    (sum, vehicle) => sum + vehicle.maintenanceCost,
+    0,
+  )
+  const totalCost = fuelCost + maintenanceCost
+  const totalVolumeL = perVehicle.reduce(
+    (sum, vehicle) => sum + vehicle.totalVolumeL,
+    0,
+  )
+  const totalDistanceKm = perVehicle.reduce(
+    (sum, vehicle) => sum + vehicle.totalDistanceKm,
+    0,
+  )
+
+  return {
+    vehicleCount: entries.length,
+    fillUpCount: months.reduce((sum, month) => sum + month.fillUpCount, 0),
+    fuelCost,
+    maintenanceCost,
+    totalCost,
+    totalVolumeL,
+    totalDistanceKm,
+    averageEconomyKmPerL:
+      totalVolumeL > 0 ? totalDistanceKm / totalVolumeL : null,
+    costPerDistance: totalDistanceKm > 0 ? totalCost / totalDistanceKm : null,
+    averagePricePerLiter: totalVolumeL > 0 ? fuelCost / totalVolumeL : null,
+    perVehicle: [...perVehicle].sort((a, b) => b.totalCost - a.totalCost),
+    months,
   }
 }

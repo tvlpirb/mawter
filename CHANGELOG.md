@@ -20,6 +20,15 @@ All notable changes to Mawter are recorded here. The format follows
   screen changes instead of staying visible on every screen.
 - Back from any tab root returns Home instead of walking through previously
   visited tabs; tab switches replace each other above Home.
+- The all-vehicles statistics screen has finer periods, a custom date window,
+  a vehicle scope filter, and a monthly breakdown table and spend chart.
+
+### Fixed
+
+- Create/edit forms keep their full panel border and top padding instead of
+  inheriting the borderless panel treatment used below page headers.
+- The fill-up form always opens at the top after an earlier scrolled visit and
+  names the vehicle it belongs to above the fields.
 
 ## [1.0.0] - 2026-12-10
 

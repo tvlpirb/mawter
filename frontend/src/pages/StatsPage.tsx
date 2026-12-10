@@ -21,8 +21,8 @@ import {
   buildStats,
 } from '../stats'
 import {
-  filterFillUpsByRange,
-  filterMaintenanceByRange,
+  filterByDateSpan,
+  timeRangeSpan,
   type TimeRange,
 } from '../time-range'
 import {
@@ -51,14 +51,22 @@ export function StatsPage() {
   const maintenance = maintenanceQuery.data ?? EMPTY_MAINTENANCE
 
   const [range, setRange] = useState<TimeRange>('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [period, setPeriod] = useState<'week' | 'month'>('month')
+  const span = useMemo(() => timeRangeSpan(range, from, to), [range, from, to])
   const filteredFillUps = useMemo(
-    () => filterFillUpsByRange(fillUps, range),
-    [fillUps, range],
+    () => filterByDateSpan(fillUps, (fillUp) => fillUp.filled_at, span),
+    [fillUps, span],
   )
   const filteredMaintenance = useMemo(
-    () => filterMaintenanceByRange(maintenance, range),
-    [maintenance, range],
+    () =>
+      filterByDateSpan(
+        maintenance,
+        (record) => record.performed_at,
+        span,
+      ),
+    [maintenance, span],
   )
   const stats = useMemo(
     () => buildStats(filteredFillUps, filteredMaintenance),
@@ -129,7 +137,14 @@ export function StatsPage() {
         </Link>
       </header>
 
-      <TimeRangePicker value={range} onChange={setRange} />
+      <TimeRangePicker
+        value={range}
+        onChange={setRange}
+        from={from}
+        to={to}
+        onFromChange={setFrom}
+        onToChange={setTo}
+      />
       <GranularityPicker value={period} onChange={setPeriod} />
 
       {stats.fillUpCount > 0 ? (
