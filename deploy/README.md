@@ -11,7 +11,7 @@ Nginx Proxy Manager (TLS) ── http://<host>:8088 ──► mawter-web (Caddy)
                                                       └─ /api, /health,
                                                          /webhooks     mawter-api:8000
                                                                          │
-                                                              /srv/mawter/data
+                                                              $HOME/containers/mawter/data
                                                               ├─ mawter.db
                                                               └─ attachments/
 ```
@@ -29,16 +29,22 @@ sudo loginctl enable-linger "$USER"
 The deploy user must be able to run rootless Podman and `systemctl --user`.
 The NPM instance keeps ownership of ports 80/443 and certificates.
 
-Create the host paths and source checkout:
+Create the runtime paths and source checkout under your home. No `/srv` or
+root-owned directory is required:
 
 ```bash
-sudo install -d -o "$USER" -g "$USER" /srv/mawter/{src,data,backups}
-sudo install -d -o "$USER" -g "$USER" /srv/mawter/data/attachments
-sudo install -d -m 700 -o "$USER" -g "$USER" "$HOME/.config/mawter"
+mkdir -p "$HOME/containers/mawter"/{src,data,backups}
+mkdir -p "$HOME/containers/mawter/data/attachments"
+mkdir -p "$HOME/.config/mawter"
 
-git clone git@github.com:tvlpirb/mawter.git /srv/mawter/src
-cd /srv/mawter/src
+git clone git@github.com:tvlpirb/mawter.git "$HOME/containers/mawter/src"
+cd "$HOME/containers/mawter/src"
 ```
+
+The scripts default to `$HOME/containers/mawter` for data and backups. If the
+checkout lives elsewhere, run the deploy script from that checkout; the runtime
+root stays under your home unless you override `MAWTER_ROOT`,
+`MAWTER_DATA_DIR`, or `MAWTER_BACKUP_DIR`.
 
 ## Configuration
 
@@ -118,7 +124,7 @@ but blocked from the public internet by the host firewall.
 Deploy a release tag (or commit) that contains this `deploy/` directory:
 
 ```bash
-cd /srv/mawter/src
+cd "$HOME/containers/mawter/src"
 ./deploy/mawter-deploy vX.Y.Z
 ```
 
@@ -127,7 +133,7 @@ The script:
 1. Refuses a dirty checkout and fetches the requested ref.
 2. Builds tagged `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
    images.
-3. Stops the API, backs up SQLite and attachments to `/srv/mawter/backups`,
+3. Stops the API, backs up SQLite and attachments to `$HOME/containers/mawter/backups`,
    and runs `alembic upgrade head` with the new API image.
 4. Renders the Quadlets into `~/.config/containers/systemd`, reloads systemd,
    and restarts both services. Quadlet is a generator, so the `[Install]`
@@ -142,7 +148,7 @@ configuration; combined with lingering, the stack returns after logout/reboot.
 ## Updates
 
 ```bash
-cd /srv/mawter/src
+cd "$HOME/containers/mawter/src"
 git fetch --tags
 ./deploy/mawter-deploy vX.Y.Z
 ```
@@ -164,9 +170,9 @@ pre-deploy database backup before starting the old version:
 
 ```bash
 systemctl --user stop mawter-api
-cp /srv/mawter/backups/mawter-<stamp>.db /srv/mawter/data/mawter.db
+cp "$HOME/containers/mawter/backups/mawter-<stamp>.db" "$HOME/containers/mawter/data/mawter.db"
 # Only if the attachments archive belongs to that same restore point:
-# tar -xzf /srv/mawter/backups/attachments-<stamp>.tar.gz -C /srv/mawter/data
+# tar -xzf "$HOME/containers/mawter/backups/attachments-<stamp>.tar.gz" -C "$HOME/containers/mawter/data"
 systemctl --user start mawter-api
 ```
 
@@ -189,7 +195,7 @@ systemctl --user enable --now mawter-backup.timer
 ```
 
 The script writes a SQLite `.backup` and an attachments tarball to
-`/srv/mawter/backups` and prunes local copies after 14 days. Copy that
+`$HOME/containers/mawter/backups` and prunes local copies after 14 days. Copy that
 directory off the host with restic, borg, or your existing backup tool. Test a
 restore on a scratch copy.
 

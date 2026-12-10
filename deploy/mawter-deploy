@@ -3,18 +3,20 @@
 # Build and deploy Mawter on the target host. Run from the clean source
 # checkout as the rootless Podman user:
 #
-#   ./deploy/mawter-deploy v1.0.0
+#   ./deploy/mawter-deploy <tag-or-sha>
 #
-# Override paths with MAWTER_ENV_FILE, MAWTER_BUILD_ENV_FILE, MAWTER_DATA_DIR,
-# MAWTER_BACKUP_DIR, MAWTER_QUADLET_DIR, and MAWTER_WEB_PORT.
+# Runtime data defaults under the deploy user's home. Override the layout with
+# MAWTER_ROOT, MAWTER_DATA_DIR, MAWTER_BACKUP_DIR, MAWTER_ENV_FILE,
+# MAWTER_BUILD_ENV_FILE, MAWTER_QUADLET_DIR, and MAWTER_WEB_PORT.
 set -euo pipefail
 umask 022
 
 ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MAWTER_ROOT="${MAWTER_ROOT:-$HOME/containers/mawter}"
 ENV_FILE="${MAWTER_ENV_FILE:-$HOME/.config/mawter/mawter.env}"
 BUILD_ENV_FILE="${MAWTER_BUILD_ENV_FILE:-$HOME/.config/mawter/build.env}"
-DATA_DIR="${MAWTER_DATA_DIR:-/srv/mawter/data}"
-BACKUP_DIR="${MAWTER_BACKUP_DIR:-/srv/mawter/backups}"
+DATA_DIR="${MAWTER_DATA_DIR:-$MAWTER_ROOT/data}"
+BACKUP_DIR="${MAWTER_BACKUP_DIR:-$MAWTER_ROOT/backups}"
 QUADLET_DIR="${MAWTER_QUADLET_DIR:-$HOME/.config/containers/systemd}"
 WEB_PORT="${MAWTER_WEB_PORT:-8088}"
 REF="${1:-}"
@@ -45,8 +47,6 @@ fi
 
 [[ -f "$ENV_FILE" ]] || die "missing runtime env file: $ENV_FILE"
 [[ -f "$BUILD_ENV_FILE" ]] || die "missing build env file: $BUILD_ENV_FILE"
-[[ -d "$DATA_DIR" ]] || die "missing data directory: $DATA_DIR (create it and make it writable by $(id -un))"
-[[ -d "$QUADLET_DIR" ]] || die "missing Quadlet directory: $QUADLET_DIR"
 
 env_mode="$(stat -c '%a' "$ENV_FILE")"
 if [[ "$env_mode" != "600" && "$env_mode" != "400" ]]; then

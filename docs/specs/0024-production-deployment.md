@@ -16,8 +16,9 @@ be updated without a build toolchain on the serving host.
 The target host is a separate Arch Linux machine with rootless Podman, systemd
 user lingering, and an existing Nginx Proxy Manager (NPM) instance that already
 owns TLS and public ports. There is no container registry yet. The domain is
-`mawter.skrollr.com`. A few seconds of API unavailability during a deploy is
-acceptable.
+`mawter.skrollr.com`. The deploy user's home is the only writable persistent
+area (`/srv` is unavailable), and a few seconds of API unavailability during a
+deploy is acceptable.
 
 ## Goals
 
@@ -27,8 +28,8 @@ acceptable.
   Caddy container, so the browser uses a single origin.
 - Let NPM terminate TLS for `mawter.skrollr.com` and forward to the web
   container; do not expose the API directly.
-- Keep SQLite and attachments in a persistent host directory that is included
-  in backups.
+- Keep SQLite and attachments in a persistent home-based directory that is
+  included in backups.
 - Make deploys explicit: pull/checkout a version, build tagged images, back up,
   run Alembic, restart, and health-check.
 - Support rollback to the previous image and database backup.
@@ -62,10 +63,10 @@ acceptable.
 
 - [ ] Quadlet templates create a private Podman network and API and web
   containers; only the web container publishes a host port.
-- [ ] The API mounts `/srv/mawter/data` at `/data` and reads runtime secrets
-  from a mode-600 environment file outside the repository.
-- [ ] Quadlet services are enabled under the user systemd manager and survive
-  logout/reboot with lingering.
+- [ ] The API mounts `$HOME/containers/mawter/data` at `/data` and reads
+  runtime secrets from a mode-600 environment file outside the repository.
+- [ ] Quadlet `[Install]` sections register the services for boot, and user
+  lingering keeps them running without an interactive login.
 - [ ] Caddy serves SPA fallbacks, caches hashed assets, keeps `index.html` and
   `sw.js` revalidatable, and proxies `/api/*`, `/health`, and `/webhooks/*`.
 
@@ -74,6 +75,8 @@ acceptable.
 - [ ] `deploy/mawter-deploy <git-ref>` refuses a dirty checkout, builds tagged
   API/web images, backs up SQLite, stops the API, runs migrations, renders the
   Quadlets, restarts, and waits for health.
+- [ ] Runtime paths default under `$HOME/containers/mawter` and are
+  overridable; no `/srv` access is required.
 - [ ] A failed health check leaves clear logs and backup paths without silently
   restoring data.
 - [ ] `deploy/mawter-backup` creates a consistent SQLite backup and an
@@ -98,13 +101,17 @@ unchanged.
 
 - No new migration. The deploy process runs `alembic upgrade head` with the
   existing migration chain.
-- Persistent host paths:
-  - `/srv/mawter/data/mawter.db` → `DATABASE_URL=sqlite:////data/mawter.db`
-  - `/srv/mawter/data/attachments` → `ATTACHMENT_STORAGE_DIR=/data/attachments`
-  - `/srv/mawter/backups` for local backup copies before off-site transfer.
-- The deploy checkout is `/srv/mawter/src`; runtime env is
-  `~/.config/mawter/mawter.env`; public build values are in
-  `~/.config/mawter/build.env`.
+- Persistent host paths (default root `$HOME/containers/mawter`):
+  - `$HOME/containers/mawter/data/mawter.db` →
+    `DATABASE_URL=sqlite:////data/mawter.db`
+  - `$HOME/containers/mawter/data/attachments` →
+    `ATTACHMENT_STORAGE_DIR=/data/attachments`
+  - `$HOME/containers/mawter/backups` for local copies before off-site
+    transfer.
+- The deploy checkout defaults to `$HOME/containers/mawter/src`; runtime env
+  is `~/.config/mawter/mawter.env`; public build values are in
+  `~/.config/mawter/build.env`. The checkout may live elsewhere; the runtime
+  root is independent and configurable.
 - SQLite and attachments are single-host, single-API state. Do not run
   multiple API containers against this directory.
 - Migrations are forward-only in production. Keep the pre-deploy database

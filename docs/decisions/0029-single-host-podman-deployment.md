@@ -23,7 +23,8 @@ should not block the first deployment.
 
 - **One host, rootless Podman Quadlets, user systemd.** Run the API and web
   containers as the deploy user with lingering enabled. Use Quadlet `.network`
-  and `.container` files; enable the generated services for boot.
+  and `.container` files; their `[Install]` sections register the services for
+  boot through the systemd generator.
 - **NPM terminates public TLS.** `mawter.skrollr.com` points at the host; NPM
   issues/renews certificates and proxies to the web container's published
   host port (default `8088`). The API is never published.
@@ -31,8 +32,9 @@ should not block the first deployment.
   web image, applies cache headers, and proxies `/api/*`, `/health`, and
   `/webhooks/*` to `mawter-api:8000` on a private Podman network. The browser
   sees one origin, so `VITE_API_BASE_URL=/`.
-- **Persistent data on the host.** SQLite and attachments live under
-  `/srv/mawter/data`, bind-mounted at `/data`. Runtime secrets live in
+- **Persistent data under the deploy user's home.** SQLite and attachments
+  live under `$HOME/containers/mawter/data`, bind-mounted at `/data`, because
+  the host has no writable `/srv` directory. Runtime secrets live in
   `~/.config/mawter/mawter.env` with mode 600. The repository contains
   examples only.
 - **Host builds without a registry for now.** A deploy script fetches a clean
@@ -55,7 +57,9 @@ should not block the first deployment.
 ## Consequences
 
 - Production needs only Podman, git, sqlite, curl, and systemd on the host;
-  Node and Python run inside build stages.
+  Node and Python run inside build stages. All runtime paths live under the
+  deploy user's home, so no root-owned directory or sudo is needed after the
+  prerequisites.
 - Every deploy rebuilds images on the host. This is slower than pulling images
   and uses host CPU/disk; moving to CI-pushed images later is a small change
   to image names and the deploy script.
