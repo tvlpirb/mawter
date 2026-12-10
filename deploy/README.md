@@ -121,16 +121,24 @@ but blocked from the public internet by the host firewall.
 
 ## First deploy
 
-Deploy a release tag (or commit) that contains this `deploy/` directory:
+By default the script deploys the current `origin/master` head. The checkout
+must contain this `deploy/` directory, so push the commit first:
 
 ```bash
 cd "$HOME/containers/mawter/src"
+./deploy/mawter-deploy
+```
+
+To pin a release instead:
+
+```bash
 ./deploy/mawter-deploy vX.Y.Z
 ```
 
 The script:
 
-1. Refuses a dirty checkout and fetches the requested ref.
+1. Refuses a dirty checkout, fetches origin, and checks out `origin/master`
+   or the requested tag/SHA.
 2. Builds tagged `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
    images.
 3. Stops the API, backs up SQLite and attachments to `$HOME/containers/mawter/backups`,
@@ -149,12 +157,13 @@ configuration; combined with lingering, the stack returns after logout/reboot.
 
 ```bash
 cd "$HOME/containers/mawter/src"
-git fetch --tags
-./deploy/mawter-deploy vX.Y.Z
+./deploy/mawter-deploy
 ```
 
-Use a commit SHA for a hotfix. The previous images remain available locally.
-Do not run a deploy from a dirty or hand-edited checkout.
+This deploys the latest `origin/master`. Pass a tag or commit SHA to deploy a
+specific build; that is recommended for production releases and hotfixes. The
+previous images remain available locally. Do not run a deploy from a dirty or
+hand-edited checkout.
 
 ## Rollback
 

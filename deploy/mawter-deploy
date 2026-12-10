@@ -3,7 +3,8 @@
 # Build and deploy Mawter on the target host. Run from the clean source
 # checkout as the rootless Podman user:
 #
-#   ./deploy/mawter-deploy <tag-or-sha>
+#   ./deploy/mawter-deploy              # latest origin/master
+#   ./deploy/mawter-deploy v1.1.0       # pinned tag or commit
 #
 # Runtime data defaults under the deploy user's home. Override the layout with
 # MAWTER_ROOT, MAWTER_DATA_DIR, MAWTER_BACKUP_DIR, MAWTER_ENV_FILE,
@@ -19,14 +20,14 @@ DATA_DIR="${MAWTER_DATA_DIR:-$MAWTER_ROOT/data}"
 BACKUP_DIR="${MAWTER_BACKUP_DIR:-$MAWTER_ROOT/backups}"
 QUADLET_DIR="${MAWTER_QUADLET_DIR:-$HOME/.config/containers/systemd}"
 WEB_PORT="${MAWTER_WEB_PORT:-8088}"
-REF="${1:-}"
+REF="${1:-origin/master}"
 
 die() {
   printf 'error: %s\n' "$*" >&2
   exit 1
 }
 
-[[ -n "$REF" ]] || die "usage: $0 <git-ref> (for example v1.1.0 or a commit)"
+[[ "$#" -le 1 ]] || die "usage: $0 [git-ref] (default: origin/master)"
 [[ "$(id -u)" -ne 0 ]] || die "run this as the rootless Podman deploy user, not as root"
 cd "$ROOT_DIR"
 

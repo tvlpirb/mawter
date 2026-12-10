@@ -53,7 +53,9 @@ All notable changes to Mawter are recorded here. The format follows
   Podman Quadlet templates, a host build/deploy script with migrations,
   health checks and database backups, plus backup timer units and Nginx Proxy
   Manager/Clerk setup documentation. Runtime data defaults under the deploy
-  user's home, so no `/srv` or root-owned directory is required.
+  user's home, so no `/srv` or root-owned directory is required. The deploy
+  command defaults to the latest `origin/master` and accepts a pinned tag or
+  commit.
 
 ### Changed
 

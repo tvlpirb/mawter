@@ -72,9 +72,9 @@ deploy is acceptable.
 
 **Deploy and recovery**
 
-- [ ] `deploy/mawter-deploy <git-ref>` refuses a dirty checkout, builds tagged
-  API/web images, backs up SQLite, stops the API, runs migrations, renders the
-  Quadlets, restarts, and waits for health.
+- [ ] `deploy/mawter-deploy [git-ref]` refuses a dirty checkout, defaults to
+  `origin/master`, builds tagged API/web images, backs up SQLite, stops the
+  API, runs migrations, renders the Quadlets, restarts, and waits for health.
 - [ ] Runtime paths default under `$HOME/containers/mawter` and are
   overridable; no `/srv` access is required.
 - [ ] A failed health check leaves clear logs and backup paths without silently

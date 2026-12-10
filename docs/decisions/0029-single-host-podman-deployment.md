@@ -37,12 +37,13 @@ should not block the first deployment.
   the host has no writable `/srv` directory. Runtime secrets live in
   `~/.config/mawter/mawter.env` with mode 600. The repository contains
   examples only.
-- **Host builds without a registry for now.** A deploy script fetches a clean
-  git ref, builds `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
-  with Podman, backs up SQLite, stops the API, runs `alembic upgrade head`,
-  renders the Quadlets with the new image tags, restarts, and health-checks.
-  Image names remain registry-compatible so GHCR or another registry can
-  replace host builds later.
+- **Host builds without a registry for now.** A deploy script defaults to
+  `origin/master` and also accepts a pinned tag or commit. It builds
+  `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>` with Podman,
+  backs up SQLite, stops the API, runs `alembic upgrade head`, renders the
+  Quadlets with the new image tags, restarts, and health-checks. Image names
+  remain registry-compatible so GHCR or another registry can replace host
+  builds later.
 - **Explicit migrations, brief downtime.** Do not migrate at API startup.
   A few seconds of API unavailability is acceptable; Caddy continues serving
   the PWA shell while the API restarts.

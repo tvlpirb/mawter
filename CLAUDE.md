@@ -88,7 +88,8 @@ cp .env.example .env
   for `mawter.skrollr.com`. `deploy/` owns the API/web Containerfiles, the
   Caddy web leaf, Quadlet templates, env examples, and the deploy/backup
   scripts. Until a registry exists, the host builds tagged images from a clean
-  git ref; never deploy from a dirty checkout. SQLite and attachments live
+  git ref (default `origin/master`, or a pinned tag/SHA); never deploy from a
+  dirty checkout. SQLite and attachments live
   under `$HOME/containers/mawter/data`, the API is unpublished, migrations run
   explicitly before restart, and only one API replica is valid (ADR 0029,
   spec 0024).
