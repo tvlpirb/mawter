@@ -21,5 +21,5 @@ export async function getAuthToken(): Promise<string | null> {
 
 /** Notify the auth gate that the API rejected the session. */
 export function signalUnauthorized(): void {
-  window.dispatchEvent(new Event('driveiq:unauthorized'))
+  window.dispatchEvent(new Event('mawter:unauthorized'))
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read, set, or verify driveIQ's Semantic Versioning value.
+"""Read, set, or verify Mawter's Semantic Versioning value.
 
 The repository-root VERSION file is the source of truth. `set` copies it into
 the package manifests, the generated backend version module, and the OpenAPI

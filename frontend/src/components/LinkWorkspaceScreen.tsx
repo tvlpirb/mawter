@@ -176,7 +176,7 @@ export function LinkWorkspaceScreen({
     return (
       <div className="auth-screen link-workspace">
         <div className="link-workspace__card">
-          <p className="auth-screen__brand">drive-IQ</p>
+          <p className="auth-screen__brand">Mawter</p>
           <h1>Could not prepare the link</h1>
           {error ? (
             <div className="alert" role="alert">
@@ -213,7 +213,7 @@ export function LinkWorkspaceScreen({
   return (
     <div className="auth-screen link-workspace">
       <div className="link-workspace__card">
-        <p className="auth-screen__brand">drive-IQ</p>
+        <p className="auth-screen__brand">Mawter</p>
         <h1>{phase === 'result' ? 'Link complete' : 'Link this workspace?'}</h1>
         <p className="link-workspace__lead">
           Your on-device records will be added to your account. Existing

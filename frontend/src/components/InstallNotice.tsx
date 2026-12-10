@@ -19,7 +19,7 @@ export function InstallNotice() {
     <div className="install-notice" role="status">
       <p>
         <strong>Keep your log on this iPhone.</strong> Safari can clear
-        website data after seven days without use. Add driveIQ to your Home
+        website data after seven days without use. Add Mawter to your Home
         Screen to use the durable app, or export a backup from{' '}
         <Link to="/settings">Settings</Link>.
       </p>

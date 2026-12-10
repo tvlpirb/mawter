@@ -1,4 +1,4 @@
-# driveIQ — design overview
+# Mawter — design overview
 
 - Status: Draft
 - Last updated: 2026-12-10
@@ -21,7 +21,7 @@ Labels used below:
 
 **Known**
 
-- driveIQ is a multi-user car logger.
+- Mawter is a multi-user car logger.
 - It tracks fuel fill-ups and maintenance. Trips are planned but not
   implemented yet.
 - It supports one or more vehicles per account.

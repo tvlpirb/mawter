@@ -10,7 +10,7 @@
 Every domain resource — vehicles now; fill-ups, maintenance, trips later —
 needs a stable identifier. Integer auto-increment keys are simple, but they
 are server-generated, reveal ordering and record counts, and make offline
-creation harder. driveIQ deliberately keeps the door open to an offline queue
+creation harder. Mawter deliberately keeps the door open to an offline queue
 later (ADR 0003), and the API should expose opaque identifiers regardless of
 storage.
 

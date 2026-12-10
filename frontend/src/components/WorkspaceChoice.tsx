@@ -15,7 +15,7 @@ export function WorkspaceChoice({ accountAvailable, onChoose }: Props) {
   return (
     <div className="auth-screen workspace-choice">
       <div className="workspace-choice__card">
-        <p className="auth-screen__brand">drive-IQ</p>
+        <p className="auth-screen__brand">Mawter</p>
         <h1>Where should your log live?</h1>
         <p className="workspace-choice__lead">
           You can change this later. Local data stays in this browser until you

@@ -72,11 +72,11 @@ describe('sign-out choice', () => {
   it('keeps the account local database and persisted cache', async () => {
     setCurrentUserId('keep-user')
     await mirrorVehicle(vehicle)
-    await set('driveiq.queryCache.keep-user', 'cached')
+    await set('mawter.queryCache.keep-user', 'cached')
 
     await applySignOutChoice('keep', 'keep-user')
 
-    expect(await get('driveiq.queryCache.keep-user')).toBe('cached')
+    expect(await get('mawter.queryCache.keep-user')).toBe('cached')
     const db = await openLocalDatabase(accountDatabaseName('keep-user'))
     expect(await db.count('vehicles')).toBe(1)
   })
@@ -84,11 +84,11 @@ describe('sign-out choice', () => {
   it('deletes the account local database and persisted cache', async () => {
     setCurrentUserId('delete-user')
     await mirrorVehicle(vehicle)
-    await set('driveiq.queryCache.delete-user', 'cached')
+    await set('mawter.queryCache.delete-user', 'cached')
 
     await applySignOutChoice('delete', 'delete-user')
 
-    expect(await get('driveiq.queryCache.delete-user')).toBeUndefined()
+    expect(await get('mawter.queryCache.delete-user')).toBeUndefined()
     const db = await openLocalDatabase(accountDatabaseName('delete-user'))
     expect(await db.count('vehicles')).toBe(0)
   })

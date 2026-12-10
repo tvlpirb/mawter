@@ -1,4 +1,4 @@
-# driveIQ
+# Mawter
 
 Track fuel fill-ups, maintenance, and trips for one or more vehicles.
 
@@ -129,7 +129,7 @@ npm run preview
 ```
 
 Open the preview URL and use the browser's install action — Chrome/Edge: the
-install icon in the address bar or menu → **Install driveIQ**; Safari/iOS:
+install icon in the address bar or menu → **Install Mawter**; Safari/iOS:
 **Share → Add to Home Screen**. Once installed it opens in its own window and
 the app shell works offline. API calls stay network-only, so the health
 indicator shows **Disconnected** while the backend is unreachable.

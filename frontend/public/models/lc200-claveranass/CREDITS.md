@@ -6,7 +6,7 @@ This work is based on **"Toyota Landcruiser 200 Series Stock .FBX"** by
 
 Source: https://sketchfab.com/3d-models/toyota-landcruiser-200-series-stock-fbx-3020fa24fc0b4f0bbf2b8d79e2a0af8c
 
-Changes for driveIQ: decimated and quantised with `gltf-transform optimize`,
+Changes for Mawter: decimated and quantised with `gltf-transform optimize`,
 scaled and rotated for the service map, and rendered with translucent skeleton
 materials in skeleton mode. The optimisation command was:
 

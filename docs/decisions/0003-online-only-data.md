@@ -7,7 +7,7 @@
 
 ## Context
 
-driveIQ is an installable PWA used on mobile and desktop. The app shell is
+Mawter is an installable PWA used on mobile and desktop. The app shell is
 precached, but vehicle, fill-up, maintenance, and trip data live behind the
 API.
 

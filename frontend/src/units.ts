@@ -1,5 +1,5 @@
 export type UnitSystem = 'metric' | 'imperial'
-const STORAGE_KEY = 'driveiq.units'
+const STORAGE_KEY = 'mawter.units'
 const KILOMETERS_PER_MILE = 1.609344
 
 /** Read the app-wide unit preference (metric when unset or unavailable). */

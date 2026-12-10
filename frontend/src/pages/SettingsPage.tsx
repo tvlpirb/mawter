@@ -76,9 +76,9 @@ export function SettingsPage() {
       case 'checking':
         return 'Checking whether this browser will keep your data…'
       case 'granted':
-        return 'Persistent storage is on. The browser will not clear driveIQ data just to free space.'
+        return 'Persistent storage is on. The browser will not clear Mawter data just to free space.'
       case 'not-granted':
-        return 'Not granted yet. The browser may clear this site’s data under storage pressure. driveIQ asks after you add records.'
+        return 'Not granted yet. The browser may clear this site’s data under storage pressure. Mawter asks after you add records.'
       case 'unsupported':
         return 'This browser does not report storage persistence. Export a CSV to keep a backup.'
     }
@@ -95,7 +95,7 @@ export function SettingsPage() {
           fillUps: await listFillUps(vehicle.id),
         })),
       )
-      downloadTextFile('driveiq-export.csv', serializeFullCsv(entries))
+      downloadTextFile('mawter-export.csv', serializeFullCsv(entries))
       setStatus('Exported.')
     } catch (error) {
       setStatus(errorMessage(error))
@@ -240,7 +240,7 @@ export function SettingsPage() {
             {ios && !installed ? (
               <p className="field__error" role="alert">
                 iOS can remove data from a Safari tab after seven days without
-                use. Add driveIQ to your Home Screen for durable storage.
+                use. Add Mawter to your Home Screen for durable storage.
               </p>
             ) : null}
             {storage.status === 'not-granted' ? (
@@ -393,14 +393,14 @@ export function SettingsPage() {
           ) : canInstall ? (
             <>
               <p className="muted">
-                Install driveIQ to open it full-screen, without the browser bar.
+                Install Mawter to open it full-screen, without the browser bar.
               </p>
               <button
                 type="button"
                 className="button button--primary"
                 onClick={() => void install()}
               >
-                Install driveIQ
+                Install Mawter
               </button>
             </>
           ) : (
@@ -414,7 +414,7 @@ export function SettingsPage() {
 
         <fieldset className="fieldset">
           <legend>About</legend>
-          <p className="muted">driveIQ {__APP_VERSION__}</p>
+          <p className="muted">Mawter {__APP_VERSION__}</p>
           <p className="muted">API surface: /api/v1</p>
           {SERVICE_MAP_MODELS.map((model) => (
             <p className="muted" key={model.id}>

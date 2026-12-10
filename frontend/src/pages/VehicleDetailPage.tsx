@@ -27,7 +27,7 @@ type Dialog = 'archive' | 'delete' | null
 type LogTab = 'fuel' | 'maintenance'
 
 function logTabKey(vehicleId: string | undefined): string {
-  return `driveiq.vehicleLogTab.${vehicleId ?? 'unknown'}`
+  return `mawter.vehicleLogTab.${vehicleId ?? 'unknown'}`
 }
 
 function loadLogTab(vehicleId: string | undefined): LogTab {

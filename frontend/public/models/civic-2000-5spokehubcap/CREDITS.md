@@ -6,7 +6,7 @@ This work is based on **"2000 Honda Civic"** by **5spokehubcap**
 
 Source: https://sketchfab.com/3d-models/2000-honda-civic-ee33696a9a8343ac8da48075c023a840
 
-Changes for driveIQ: decimated and quantised with `gltf-transform optimize`
+Changes for Mawter: decimated and quantised with `gltf-transform optimize`
 (Meshopt compression and WebP textures), scaled and rotated for the service
 map, and rendered with translucent skeleton shell materials.
 

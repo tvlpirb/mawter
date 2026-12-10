@@ -28,8 +28,8 @@ import {
 import { enqueueOp } from '../src/offline/queue'
 
 const USER_ID = 'user-1'
-const DEVICE_A = 'driveiq.test.device-a'
-const DEVICE_B = 'driveiq.test.device-b'
+const DEVICE_A = 'mawter.test.device-a'
+const DEVICE_B = 'mawter.test.device-b'
 const VEHICLE_ID = '11111111-1111-1111-1111-111111111111'
 const FILL_UP_A = '22222222-2222-2222-2222-222222222222'
 const FILL_UP_B = '33333333-3333-3333-3333-333333333333'

@@ -1,1 +1,1 @@
-"""drive-IQ backend application package."""
+"""Mawter backend application package."""

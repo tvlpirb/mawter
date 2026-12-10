@@ -1,6 +1,6 @@
 export type ThemeId = 'default' | 'carbon'
 
-const THEME_KEY = 'driveiq.theme'
+const THEME_KEY = 'mawter.theme'
 
 export type ThemeOption = { id: ThemeId; label: string; accent: string }
 

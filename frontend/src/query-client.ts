@@ -45,10 +45,10 @@ function makePersister(key: string) {
 
 /** Persisted cache keys are scoped per workspace so accounts never mix. */
 export function queryCacheKey(userId: string | null): string {
-  return `driveiq.queryCache.${userId ?? 'anonymous'}`
+  return `mawter.queryCache.${userId ?? 'anonymous'}`
 }
 
-export const LOCAL_QUERY_CACHE_KEY = 'driveiq.queryCache.local'
+export const LOCAL_QUERY_CACHE_KEY = 'mawter.queryCache.local'
 
 const PERSISTED_QUERY_ROOTS = new Set([
   'vehicles',

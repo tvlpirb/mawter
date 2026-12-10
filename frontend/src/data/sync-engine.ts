@@ -1040,7 +1040,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', onOnline)
       window.addEventListener('focus', onFocus)
-      window.addEventListener('driveiq:local-write', onLocalWrite)
+      window.addEventListener('mawter:local-write', onLocalWrite)
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onFocus)
@@ -1066,7 +1066,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('focus', onFocus)
-      window.removeEventListener('driveiq:local-write', onLocalWrite)
+      window.removeEventListener('mawter:local-write', onLocalWrite)
     }
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onFocus)

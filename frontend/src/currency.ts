@@ -1,6 +1,6 @@
 export type CurrencySymbol = '$' | '€' | '£' | '﷼'
 
-const STORAGE_KEY = 'driveiq.currency'
+const STORAGE_KEY = 'mawter.currency'
 
 export const CURRENCY_OPTIONS: { symbol: CurrencySymbol; label: string }[] = [
   { symbol: '﷼', label: 'QAR (﷼)' },

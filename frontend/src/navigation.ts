@@ -49,7 +49,7 @@ export function tabDef(key: TabKey): TabDef {
   return def
 }
 
-const TAB_PATH_KEY = 'driveiq.tabPath'
+const TAB_PATH_KEY = 'mawter.tabPath'
 
 /**
  * Form screens are transient: cancelling or saving should not make a tab

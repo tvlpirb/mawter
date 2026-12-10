@@ -61,7 +61,7 @@ class User(Base):
 
 
 class Vehicle(Base):
-    """A vehicle owned by the single driveIQ user.
+    """A vehicle owned by the single Mawter user.
 
     Future vehicle-owned tables must declare a foreign key to ``vehicles`` with
     ``ondelete="CASCADE"``; permanent vehicle deletion cascades (ADR 0004).

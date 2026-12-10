@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings or get_settings()
 
     app = FastAPI(
-        title="drive-IQ API",
+        title="Mawter API",
         version=__version__,
         lifespan=lifespan,
     )

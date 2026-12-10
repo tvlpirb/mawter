@@ -59,7 +59,7 @@ function iconFor(size: number, purpose: 'any' | 'maskable'): ManifestIcon {
 describe('web app manifest', () => {
   it('declares the fields browsers require for installation', () => {
     expect(manifest.id).toBe('/')
-    expect(manifest.name).toBe('driveIQ - Car Logger')
+    expect(manifest.name).toBe('Mawter - Car Logger')
     expect(manifest.short_name.length).toBeGreaterThan(0)
     expect(manifest.description.length).toBeGreaterThan(0)
     expect(manifest.lang).toBe('en')
@@ -105,7 +105,7 @@ describe('document metadata', () => {
   it('declares the standalone/mobile app metadata', () => {
     expect(html).toContain('<meta name="mobile-web-app-capable" content="yes" />')
     expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />')
-    expect(html).toContain('name="apple-mobile-web-app-title" content="driveIQ"')
+    expect(html).toContain('name="apple-mobile-web-app-title" content="Mawter"')
   })
 
   it('opts into safe-area insets on notched devices', () => {

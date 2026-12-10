@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Bring up the drive-IQ local stack: migrations, API, and web dev server.
+# Bring up the Mawter local stack: migrations, API, and web dev server.
 # Userspace only — no root or system services. Ctrl-C stops everything.
 set -euo pipefail
 

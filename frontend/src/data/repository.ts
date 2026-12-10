@@ -110,7 +110,7 @@ function assertEditable(
 function afterLocalWrite(): void {
   noteMeaningfulWrite()
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event('driveiq:local-write'))
+    window.dispatchEvent(new Event('mawter:local-write'))
   }
 }
 

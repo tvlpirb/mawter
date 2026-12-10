@@ -7,7 +7,7 @@
 
 ## Context
 
-driveIQ should behave like an installed app: usable at the pump or in a
+Mawter should behave like an installed app: usable at the pump or in a
 garage with no signal, and reconciled with the backend when a connection
 returns. It is a single-user, single-device app whose backend is SQLite.
 

@@ -4,7 +4,7 @@ Guidance for working in this repository.
 
 ## What this is
 
-driveIQ is a multi-user car logger (fuel fill-ups for one or more vehicles,
+Mawter is a multi-user car logger (fuel fill-ups for one or more vehicles,
 with statistics and Fuelio-compatible import/export). Accounts are handled by
 Clerk for account workspaces; a local workspace needs no account. Every
 `/api/v1` request is authenticated and data is scoped to the caller. The
@@ -113,7 +113,7 @@ cp .env.example .env
   hand-edit them. Keep them short and update `docs/openapi.yaml` alongside any
   API change.
 - **Local-first workspace and sync.** First launch chooses a local workspace or
-  an account and stores the choice under `driveiq.workspace`. Local mode must
+  an account and stores the choice under `mawter.workspace`. Local mode must
   not initialise Clerk or call the API; reads and writes go through
   `frontend/src/data/repository.ts`, backed by the `idb` stores in
   `frontend/src/local/`. Signed-in account mode uses the existing REST path

@@ -23,8 +23,8 @@ export function LinkWorkspaceGate({ onCancel, onLinked }: Props) {
     const onUnauthorized = () => {
       void signOut()
     }
-    window.addEventListener('driveiq:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('driveiq:unauthorized', onUnauthorized)
+    window.addEventListener('mawter:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('mawter:unauthorized', onUnauthorized)
   }, [signOut])
 
   if (!isLoaded) {
@@ -39,7 +39,7 @@ export function LinkWorkspaceGate({ onCancel, onLinked }: Props) {
     return (
       <div className="auth-screen link-workspace">
         <div className="link-workspace__signin">
-          <p className="auth-screen__brand">drive-IQ</p>
+          <p className="auth-screen__brand">Mawter</p>
           <p className="muted">
             Sign in to preview and link this on-device workspace to your
             account.

@@ -1,6 +1,6 @@
 export type DensityId = 'compact' | 'comfortable'
 
-const DENSITY_KEY = 'driveiq.density'
+const DENSITY_KEY = 'mawter.density'
 
 export type DensityOption = { id: DensityId; label: string; hint: string }
 

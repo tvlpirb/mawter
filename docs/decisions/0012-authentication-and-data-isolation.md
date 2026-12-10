@@ -7,7 +7,7 @@
 
 ## Context
 
-driveIQ is currently single-user with no authentication: anyone who can reach
+Mawter is currently single-user with no authentication: anyone who can reach
 the API can read and change every vehicle and fill-up. Supporting multiple
 users requires proving who a request is from and ensuring one account can
 never read or alter another's data, including when offline.

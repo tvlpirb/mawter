@@ -11,7 +11,7 @@
 
 ## Problem
 
-Nothing in driveIQ can be recorded until a vehicle exists, and every later
+Nothing in Mawter can be recorded until a vehicle exists, and every later
 fill-up, maintenance record, and trip belongs to one. This is the first domain
 feature and the first `/api/v1` resource. It also establishes the list,
 empty-state, form, archive, and create/edit patterns that later features will

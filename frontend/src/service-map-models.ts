@@ -150,7 +150,7 @@ export function inferServiceMapModel(vehicle: Vehicle | null): ServiceMapModelId
   return 'lc200'
 }
 
-const STORAGE_PREFIX = 'driveiq.serviceMapModel.'
+const STORAGE_PREFIX = 'mawter.serviceMapModel.'
 
 export function loadServiceMapModel(vehicleId: string): ServiceMapModelId | null {
   try {

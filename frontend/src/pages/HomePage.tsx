@@ -27,7 +27,7 @@ import { buildStatSeries, buildStats, aggregateSeries } from '../stats'
 import { formatNumber, formatOdometer, volumeUnitLabel } from '../units'
 import { useUnits } from '../units-context'
 
-const ACTIVE_VEHICLE_KEY = 'driveiq.activeVehicle'
+const ACTIVE_VEHICLE_KEY = 'mawter.activeVehicle'
 
 const EMPTY_FILL_UPS: FillUp[] = []
 const EMPTY_MAINTENANCE: MaintenanceRecord[] = []
@@ -165,7 +165,7 @@ export function HomePage({ active = true }: Props) {
   return (
     <section className="page home">
       <header className="home__header">
-        <h1>drive-IQ</h1>
+        <h1>Mawter</h1>
         <span className="home__header-actions">
           <SearchLink compact />
           <ConnectivityBadge />

@@ -143,7 +143,7 @@ describe('persistent tab navigation', () => {
 
     // Home content stays in the document, hidden rather than unmounted.
     expect(
-      screen.getByRole('heading', { name: 'drive-IQ', hidden: true }),
+      screen.getByRole('heading', { name: 'Mawter', hidden: true }),
     ).toBeInTheDocument()
   })
 

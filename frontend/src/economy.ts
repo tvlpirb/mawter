@@ -3,7 +3,7 @@ import type { UnitSystem } from './units'
 
 export type EconomyUnit = 'l_per_100km' | 'km_per_l' | 'mpg'
 
-const STORAGE_KEY = 'driveiq.economyUnit'
+const STORAGE_KEY = 'mawter.economyUnit'
 const KILOMETERS_PER_LITER_TO_MPG = 2.35214583
 
 const ECONOMY_UNITS: readonly EconomyUnit[] = ['l_per_100km', 'km_per_l', 'mpg']

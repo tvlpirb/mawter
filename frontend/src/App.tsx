@@ -73,7 +73,7 @@ function AppProviders({
 function SignInScreen() {
   return (
     <div className="auth-screen">
-      <div className="auth-screen__brand">drive-IQ</div>
+      <div className="auth-screen__brand">Mawter</div>
       <SignIn routing="hash" />
     </div>
   )
@@ -162,8 +162,8 @@ function AuthenticatedApp() {
       queryClient.clear()
       void signOut()
     }
-    window.addEventListener('driveiq:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('driveiq:unauthorized', onUnauthorized)
+    window.addEventListener('mawter:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('mawter:unauthorized', onUnauthorized)
   }, [signOut])
 
   // Start the account sync engine once Clerk has produced a user id. The
@@ -261,7 +261,7 @@ function App({ clerkKey = CLERK_PUBLISHABLE_KEY }: AppProps = {}) {
       return (
         <div className="auth-screen">
           <div className="workspace-choice__card">
-            <p className="auth-screen__brand">drive-IQ</p>
+            <p className="auth-screen__brand">Mawter</p>
             <h1>Sign-in isn’t available</h1>
             <p className="muted">
               This build has no account configuration. Your local workspace is

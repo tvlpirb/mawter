@@ -13,7 +13,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 beforeEach(() => {
   // These tests exercise the existing account/server flow. The first-launch
   // choice is covered separately in workspace-choice.test.tsx.
-  localStorage.setItem('driveiq.workspace', 'account')
+  localStorage.setItem('mawter.workspace', 'account')
 })
 
 afterEach(() => {

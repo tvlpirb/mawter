@@ -20,7 +20,10 @@ import { loadWorkspaceMode } from './workspace'
 /** Bump when an object store or index changes; add a migration below. */
 export const LOCAL_DB_VERSION = 1
 
-export const LOCAL_DB_PREFIX = 'driveiq.workspace'
+export const LOCAL_DB_PREFIX = 'mawter.workspace'
+
+/** The former database namespace, copied forward on first open. */
+const LEGACY_DB_PREFIX = 'driveiq.workspace'
 
 export type LocalStoreName =
   | 'vehicles'
@@ -37,7 +40,7 @@ export type MetaRecord = {
   value: unknown
 }
 
-export interface DriveIqDB extends DBSchema {
+export interface MawterDB extends DBSchema {
   vehicles: {
     key: string
     value: LocalVehicle
@@ -92,7 +95,7 @@ export const ALL_STORES: LocalStoreName[] = [
   'quarantine',
 ]
 
-type Upgrade = (db: IDBPDatabase<DriveIqDB>, oldVersion: number) => void
+type Upgrade = (db: IDBPDatabase<MawterDB>, oldVersion: number) => void
 
 /**
  * Explicit, ordered migrations. Version 1 creates every store the local
@@ -129,7 +132,7 @@ const MIGRATIONS: Upgrade[] = [
 ]
 
 function upgrade(
-  db: IDBPDatabase<DriveIqDB>,
+  db: IDBPDatabase<MawterDB>,
   oldVersion: number,
 ): void {
   for (const migrate of MIGRATIONS) {
@@ -162,29 +165,148 @@ export function currentDatabaseName(): string {
   return accountDatabaseName(getCurrentUserId())
 }
 
-const connections = new Map<string, Promise<IDBPDatabase<DriveIqDB>>>()
+const connections = new Map<string, Promise<IDBPDatabase<MawterDB>>>()
+
+type DatabaseFactory = IDBFactory & {
+  databases?: () => Promise<IDBDatabaseInfo[]>
+}
+
+const legacyMigrations = new Map<string, Promise<void>>()
+
+function legacyDatabaseName(name: string): string | null {
+  if (!name.startsWith(LOCAL_DB_PREFIX)) {
+    return null
+  }
+  return `${LEGACY_DB_PREFIX}${name.slice(LOCAL_DB_PREFIX.length)}`
+}
+
+async function listDatabaseNames(): Promise<Set<string> | null> {
+  if (typeof indexedDB === 'undefined') {
+    return null
+  }
+  const factory = indexedDB as DatabaseFactory
+  if (typeof factory.databases !== 'function') {
+    return null
+  }
+  try {
+    const databases = await factory.databases()
+    return new Set(
+      databases
+        .map((database) => database.name)
+        .filter((name): name is string => Boolean(name)),
+    )
+  } catch {
+    return null
+  }
+}
+
+function isLocalStore(name: string): name is LocalStoreName {
+  return (ALL_STORES as readonly string[]).includes(name)
+}
+
+/** Copy every known store from a legacy database, then remove the old one. */
+async function copyLegacyDatabase(
+  newName: string,
+  oldName: string,
+): Promise<void> {
+  let oldDb: IDBPDatabase<MawterDB> | undefined
+  let newDb: IDBPDatabase<MawterDB> | undefined
+  let copied = false
+  try {
+    oldDb = await openDB<MawterDB>(oldName)
+    const storeNames = Array.from(oldDb.objectStoreNames).filter(isLocalStore)
+    if (storeNames.length === 0) {
+      return
+    }
+    copied = true
+    newDb = await openDB<MawterDB>(newName, LOCAL_DB_VERSION, { upgrade })
+    for (const storeName of storeNames) {
+      const rows = await oldDb.getAll(storeName)
+      if (rows.length === 0) {
+        continue
+      }
+      const transaction = newDb.transaction(storeName, 'readwrite')
+      await Promise.all(
+        rows.map((row) =>
+          (
+            transaction.store as unknown as {
+              put(value: unknown): Promise<unknown>
+            }
+          ).put(row),
+        ),
+      )
+      await transaction.done
+    }
+    oldDb.close()
+    oldDb = undefined
+    newDb.close()
+    newDb = undefined
+  } finally {
+    oldDb?.close()
+    newDb?.close()
+  }
+  if (copied) {
+    try {
+      await deleteDB(oldName)
+    } catch {
+      // The copy succeeded; a locked old database can be removed later.
+    }
+  }
+}
+
+function migrateLegacyDatabase(name: string): Promise<void> {
+  const oldName = legacyDatabaseName(name)
+  if (!oldName) {
+    return Promise.resolve()
+  }
+  const existing = legacyMigrations.get(name)
+  if (existing) {
+    return existing
+  }
+  const work = (async () => {
+    const names = await listDatabaseNames()
+    if (!names || !names.has(oldName) || names.has(name)) {
+      return
+    }
+    try {
+      await copyLegacyDatabase(name, oldName)
+    } catch {
+      // Leave the legacy database intact and start clean rather than serving
+      // a partially copied store. A later launch retries.
+      try {
+        await deleteDB(name)
+      } catch {
+        // Nothing else to do.
+      }
+    }
+  })()
+  legacyMigrations.set(name, work)
+  return work
+}
 
 /** Open (or reuse) the IndexedDB database for the current workspace. */
 export function openLocalDatabase(
   name: string = currentDatabaseName(),
-): Promise<IDBPDatabase<DriveIqDB>> {
+): Promise<IDBPDatabase<MawterDB>> {
   const existing = connections.get(name)
   if (existing) {
     return existing
   }
-  const promise = openDB<DriveIqDB>(name, LOCAL_DB_VERSION, {
-    upgrade,
-    blocked() {
-      // A stale connection in another tab must not wedge writes here.
-    },
-    blocking() {
-      // Close this connection so another tab's schema upgrade can proceed.
-      void closeLocalDatabase(name)
-    },
-    terminated() {
-      connections.delete(name)
-    },
-  })
+  const promise = migrateLegacyDatabase(name).then(() =>
+    openDB<MawterDB>(name, LOCAL_DB_VERSION, {
+      upgrade,
+      blocked() {
+        // A stale connection in another tab must not wedge writes here.
+      },
+      blocking() {
+        // Close this connection so another tab's schema upgrade can proceed.
+        void closeLocalDatabase(name)
+      },
+      terminated() {
+        connections.delete(name)
+      },
+    }),
+  )
   connections.set(name, promise)
   return promise
 }
@@ -211,10 +333,18 @@ export async function deleteLocalDatabase(
   name: string = currentDatabaseName(),
 ): Promise<void> {
   await closeLocalDatabase(name)
+  const legacyName = legacyDatabaseName(name)
   try {
     await deleteDB(name)
   } catch {
     // Deleting a database that does not exist is a no-op.
+  }
+  if (legacyName) {
+    try {
+      await deleteDB(legacyName)
+    } catch {
+      // A database that was already copied forward does not exist here.
+    }
   }
 }
 
@@ -231,7 +361,7 @@ export async function clearLocalDatabase(
 }
 
 /**
- * Test helper: close and delete every driveIQ workspace database. Browser
+ * Test helper: close and delete every Mawter workspace database. Browser
  * tests use fake-indexeddb, whose `databases()` support mirrors the web API.
  */
 export async function deleteAllLocalDatabases(): Promise<void> {
@@ -261,7 +391,13 @@ export async function deleteAllLocalDatabases(): Promise<void> {
   ).databases()
   await Promise.all(
     databases
-      .filter((database) => database.name?.startsWith(LOCAL_DB_PREFIX))
+      .filter((database) => {
+        const name = database.name
+        return (
+          name?.startsWith(LOCAL_DB_PREFIX) ||
+          name?.startsWith(LEGACY_DB_PREFIX)
+        )
+      })
       .map((database) => deleteDB(database.name as string)),
   )
 }

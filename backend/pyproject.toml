@@ -1,7 +1,7 @@
 [project]
-name = "drive-iq-backend"
+name = "mawter-backend"
 version = "0.2.0"
-description = "drive-IQ backend API and persistence"
+description = "Mawter backend API and persistence"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.128,<1",

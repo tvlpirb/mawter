@@ -14,7 +14,7 @@
 
 Vehicles exist, but nothing is recorded against them. The core value of a car
 logger is the fill-up log: when, how much fuel, what it cost, and the fuel
-economy that follows. Without it, driveIQ cannot answer "what mileage and cost
+economy that follows. Without it, Mawter cannot answer "what mileage and cost
 am I getting?" — the main reasons to log fuel at all.
 
 ## Goals

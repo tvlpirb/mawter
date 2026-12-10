@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: drive-IQ API
+  title: Mawter API
   version: 0.2.0
   description: |
-    Contract for the drive-IQ backend. This document is the authoritative,
+    Contract for the Mawter backend. This document is the authoritative,
     hand-written description of the HTTP API. It covers health, accounts,
     vehicles, fill-ups, maintenance, and the incremental sync endpoints.
 servers:

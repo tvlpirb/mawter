@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => {
               urlPattern: /\/models\/.*\.glb$/,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'driveiq-vehicle-models',
+                cacheName: 'mawter-vehicle-models',
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 90,

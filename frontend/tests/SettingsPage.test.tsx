@@ -106,7 +106,7 @@ describe('Settings about', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(`driveIQ ${__APP_VERSION__}`)).toBeInTheDocument()
+    expect(screen.getByText(`Mawter ${__APP_VERSION__}`)).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'claveranass' }),
     ).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('Settings appearance', () => {
 
     fireEvent.click(screen.getByLabelText(/Night shift/))
     expect(document.documentElement.dataset.theme).toBe('carbon')
-    expect(localStorage.getItem('driveiq.theme')).toBe('carbon')
+    expect(localStorage.getItem('mawter.theme')).toBe('carbon')
 
     fireEvent.click(screen.getByLabelText(/Workshop/))
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
@@ -142,10 +142,10 @@ describe('Settings appearance', () => {
 
     fireEvent.click(screen.getByLabelText(/Comfortable/))
     expect(document.documentElement.dataset.density).toBe('comfortable')
-    expect(localStorage.getItem('driveiq.density')).toBe('comfortable')
+    expect(localStorage.getItem('mawter.density')).toBe('comfortable')
 
     fireEvent.click(screen.getByLabelText(/Compact/))
     expect(document.documentElement.dataset.density).toBe('compact')
-    expect(localStorage.getItem('driveiq.density')).toBe('compact')
+    expect(localStorage.getItem('mawter.density')).toBe('compact')
   })
 })

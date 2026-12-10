@@ -21,7 +21,7 @@ gesture or the Android 13+ predictive-back animation to web apps.
 - Keep the Home and Vehicles roots mounted and hide the inactive one with CSS.
   Their scroll, filter, and loaded data survive switching. Activity and
   Settings are still thin stubs and remount until their features land.
-- Remember each tab's deepest route in `sessionStorage` (`driveiq.tabPath`), so
+- Remember each tab's deepest route in `sessionStorage` (`mawter.tabPath`), so
   tapping a tab returns to the same level the user left it at.
 - Tab switches push a history entry so the back gesture returns to the previous
   tab; re-tapping the active tab replaces the current entry with the tab root

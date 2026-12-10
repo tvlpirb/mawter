@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to driveIQ are recorded here. The format follows
+All notable changes to Mawter are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
@@ -36,6 +36,9 @@ All notable changes to driveIQ are recorded here. The format follows
 
 ### Changed
 
+- Renamed the app from driveIQ to Mawter throughout the UI, PWA metadata, API
+  title, packages, and documentation. Existing on-device storage under the
+  former name is copied forward on first launch.
 - TanStack Query now reads through a mode-aware repository, and its persisted
   cache covers maintenance and reminders as well as vehicles and fill-ups.
 - CSV export and import work against the local store when no account is used.
