@@ -7,8 +7,9 @@ COPY frontend ./frontend
 COPY VERSION ./VERSION
 ARG VITE_API_BASE_URL=/
 ARG VITE_CLERK_PUBLISHABLE_KEY=
-RUN printf 'VITE_API_BASE_URL=%s\nVITE_CLERK_PUBLISHABLE_KEY=%s\n' \
-        "$VITE_API_BASE_URL" "$VITE_CLERK_PUBLISHABLE_KEY" > /src/.env.production
+ARG VITE_BUILD_SHA=dev
+RUN printf 'VITE_API_BASE_URL=%s\nVITE_CLERK_PUBLISHABLE_KEY=%s\nVITE_BUILD_SHA=%s\n' \
+        "$VITE_API_BASE_URL" "$VITE_CLERK_PUBLISHABLE_KEY" "$VITE_BUILD_SHA" > /src/.env.production
 RUN cd frontend && npm run build
 
 FROM caddy:2-alpine

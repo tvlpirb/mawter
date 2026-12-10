@@ -26,6 +26,9 @@ const appVersion = readFileSync(
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, '')
   const apiPort = env.API_PORT || '8000'
+  // Short commit SHA baked in by the deploy build so Settings can show which
+  // build is actually running (the version alone does not change per commit).
+  const buildSha = (env.VITE_BUILD_SHA || 'dev').trim()
   // Proxy the API through the dev server so the browser only ever talks to
   // one origin. This avoids CORS and cross-origin certificate trust problems
   // in development; production serves both from the same origin too.
@@ -45,6 +48,7 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
+      __BUILD_SHA__: JSON.stringify(buildSha),
     },
     server: {
       ...(https ? { https } : {}),
@@ -66,6 +70,12 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         manifest: false,
         workbox: {
+          // `injectRegister: false` means vite-plugin-pwa does not add its
+          // autoUpdate defaults, so set them explicitly. Without these, a new
+          // service worker installs but waits behind the old one, and the
+          // auto-update client (which reloads on `activated`) never fires.
+          skipWaiting: true,
+          clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
           // Attachment viewers are lazy chunks; they are cached on first use
           // instead of bloating the install-time precache.

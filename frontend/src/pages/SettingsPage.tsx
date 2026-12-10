@@ -694,7 +694,9 @@ export function SettingsPage() {
 
         <fieldset className="fieldset">
           <legend>About</legend>
-          <p className="muted">Mawter {__APP_VERSION__}</p>
+          <p className="muted">
+            Mawter {__APP_VERSION__} · build {__BUILD_SHA__}
+          </p>
           <p className="muted">API surface: /api/v1</p>
           {SERVICE_MAP_MODELS.map((model) => (
             <p className="muted" key={model.id}>

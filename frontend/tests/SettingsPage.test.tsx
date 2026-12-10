@@ -236,7 +236,9 @@ describe('Settings about', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(`Mawter ${__APP_VERSION__}`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`Mawter ${__APP_VERSION__} · build ${__BUILD_SHA__}`),
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'claveranass' }),
     ).toBeInTheDocument()

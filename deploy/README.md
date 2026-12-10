@@ -198,8 +198,10 @@ but blocked from the public internet by the host firewall.
 
 ## First deploy
 
-By default the script deploys the current `origin/master` head. The checkout
-must contain this `deploy/` directory, so push the commit first:
+By default the script deploys the head of the remote's default branch
+(`origin/HEAD`, normally `origin/master`) after fetching it. Version tags are
+never chosen implicitly; pass one only when you mean to pin a release. The
+checkout must contain this `deploy/` directory, so push the commit first:
 
 ```bash
 cd "$HOME/containers/mawter/src"
@@ -215,7 +217,9 @@ To pin a release instead:
 The script:
 
 1. Takes an exclusive deploy lock and refuses a dirty checkout, fetches
-   origin, and checks out `origin/master` or the requested tag/SHA.
+   origin, and checks out the head of the remote's default branch or the
+   explicitly requested tag/SHA. It prints the resolved ref and commit before
+   building.
 2. Builds tagged `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
    images while the current containers keep running.
 3. Stops the API, backs up SQLite and attachments to
@@ -244,10 +248,19 @@ cd "$HOME/containers/mawter/src"
 ./deploy/mawter-deploy
 ```
 
-This deploys the latest `origin/master`. Pass a tag or commit SHA to deploy a
-specific build; that is recommended for production releases and hotfixes. The
-previous images remain available locally. Do not run a deploy from a dirty or
-hand-edited checkout.
+This deploys the head of the remote's default branch. Pass a tag or commit SHA
+to deploy a specific build; that is recommended for production releases and
+hotfixes. The previous images remain available locally. Do not run a deploy
+from a dirty or hand-edited checkout.
+
+The web build records the deployed commit (`VITE_BUILD_SHA`) and Settings →
+About shows `Mawter <version> · build <sha>`, so you can confirm which build a
+device is actually running. The service worker uses `skipWaiting` and
+`clientsClaim`, and the client re-checks for updates when the app is focused,
+resumed, or reconnects. A new build therefore activates and reloads an open
+page instead of waiting for every tab to close; installed PWAs pick it up on
+their next resume. `sw.js`, `index.html`, and the manifest are served
+`no-cache`, while hashed assets remain immutable.
 
 ## Rollback
 

@@ -23,7 +23,41 @@ installNativeTransitionGuard()
 // Register the generated service worker in production builds only. Dev-server
 // HMR and the service worker must not share a cache.
 if (import.meta.env.PROD) {
-  registerSW({ immediate: true })
+  // Browsers only re-check sw.js on their own schedule, which can be many
+  // hours. Ask for an update when the app is resumed or focused, throttled so
+  // a long-lived tab does not poll constantly. With skipWaiting enabled in
+  // vite.config.ts, a discovered update activates and the auto-update client
+  // reloads this page; installed PWAs pick it up on their next resume.
+  const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000
+  let lastUpdateCheck = 0
+  const checkForUpdate = (registration: ServiceWorkerRegistration): void => {
+    const now = Date.now()
+    if (now - lastUpdateCheck < UPDATE_CHECK_INTERVAL_MS) {
+      return
+    }
+    lastUpdateCheck = now
+    void registration.update().catch(() => {
+      // An offline or failed check leaves the current worker in place.
+    })
+  }
+
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration) {
+        return
+      }
+      const checkWhenVisible = (): void => {
+        if (document.visibilityState === 'visible') {
+          checkForUpdate(registration)
+        }
+      }
+      document.addEventListener('visibilitychange', checkWhenVisible)
+      window.addEventListener('focus', checkWhenVisible)
+      window.addEventListener('online', checkWhenVisible)
+      window.setInterval(checkWhenVisible, UPDATE_CHECK_INTERVAL_MS)
+    },
+  })
 }
 
 applyTheme(loadTheme())
