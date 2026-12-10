@@ -8,11 +8,12 @@ driveIQ is a multi-user car logger (fuel fill-ups for one or more vehicles,
 with statistics and Fuelio-compatible import/export). Accounts are handled by
 Clerk for account workspaces; a local workspace needs no account. Every
 `/api/v1` request is authenticated and data is scoped to the caller. The
-repository has a FastAPI backend with a migrated SQLite database and a
-`GET /health` endpoint, and an installable React PWA with Home, Vehicles,
-Stats, Activity, Settings, and a first-launch workspace choice. Reads are
-cached locally and offline writes queue until the API is reachable. Maintenance
-and reminders are implemented; trips are not.
+repository has a FastAPI backend with a migrated SQLite database, incremental
+sync endpoints, and a `GET /health` endpoint, and an installable React PWA with
+Home, Vehicles, Stats, Activity, Settings, a `/sync` review screen, and a
+first-launch workspace choice. Reads are local-first; account writes queue in a
+coalescing outbox and sync with server revisions. Maintenance and reminders are
+implemented; trips are not.
 
 Two components live in one repository:
 
@@ -111,17 +112,28 @@ cp .env.example .env
   creates and updates these files and indexes rather than asking the user to
   hand-edit them. Keep them short and update `docs/openapi.yaml` alongside any
   API change.
-- **Local-first workspace.** First launch chooses a local workspace or an
-  account and stores the choice under `driveiq.workspace`. Local mode must not
-  initialise Clerk or call the API; reads and writes go through
+- **Local-first workspace and sync.** First launch chooses a local workspace or
+  an account and stores the choice under `driveiq.workspace`. Local mode must
+  not initialise Clerk or call the API; reads and writes go through
   `frontend/src/data/repository.ts`, backed by the `idb` stores in
-  `frontend/src/local/`. Account mode keeps the existing REST calls and mirrors
-  results into the local store. Persist all four entity types plus the outbox,
-  meta, conflicts, and quarantine stores so the sync phases do not need a
-  schema migration. Local mode writes are marked non-syncable. Account linking
-  from a local workspace lives in `frontend/src/data/workspace-link.ts`, reuses
-  the existing idempotent creates, merges additively, and keeps the local
-  workspace as a recovery copy (ADR 0019).
+  `frontend/src/local/`. Signed-in account mode uses the existing REST path
+  only until the first complete pull sets `sync_ready`; afterwards reads and
+  writes are local-first and the engine in
+  `frontend/src/data/sync-engine.ts` pulls and pushes. Persist all four entity
+  types plus the outbox, meta, conflicts, and quarantine stores. Local mode
+  writes are marked non-syncable. Account linking from a local workspace lives
+  in `frontend/src/data/workspace-link.ts`, reuses the existing idempotent
+  creates, merges additively, keeps the local workspace as a recovery copy, and
+  clears the account database's sync meta/conflicts/quarantine/outbox before
+  its first pull (ADR 0019, ADR 0022).
+- **Sync protocol.** Every syncable backend row has a globally unique
+  `revision` and a nullable tombstone; `GET /api/v1/sync/pull`,
+  `POST /api/v1/sync/push`, and `POST /api/v1/sync/conflicts/{id}/resolve`
+  live in `backend/app/sync.py`. Revisions are allocated with
+  `app/revisions.py` before domain validation and never reused. Deletes are
+  soft; reads and ordering filter tombstones, fill-up reads exclude quarantined
+  rows by default, and access changes bump `users.access_version` through
+  `app/access.py` (ADR 0018, ADR 0020, ADR 0021).
 - **Domain scope.** Vehicles are implemented end to end: `/api/v1/vehicles`
   on the backend and the frontend Vehicles screen (list, create, edit,
   archive, restore, permanent delete, and the app-wide units setting). Do not
@@ -130,10 +142,11 @@ cp .env.example .env
   reverse). `/health` stays top-level.
 - **Frontend shell.** `react-router-dom` routes `/`, `/vehicles`,
   `/vehicles/new`, `/vehicles/:vehicleId`, `/vehicles/:vehicleId/edit`,
-  `/vehicles/:vehicleId/diagram`, `/activity`, `/reminders`, `/search`, and
-  `/settings`.
-  The shell is a bottom tab bar on mobile and a left rail on desktop. Keep API
-  calls under `src/api/` and format measurements through `src/units.ts`.
+  `/vehicles/:vehicleId/diagram`, `/activity`, `/reminders`, `/search`,
+  `/settings`, and `/sync`.
+  The shell is a bottom tab bar on mobile and a left rail on desktop. `/sync`
+  is not a tab. Keep API calls under `src/api/` and format measurements through
+  `src/units.ts`.
 
 ## Design, spec, and ADR workflow
 

@@ -21,6 +21,18 @@ All notable changes to driveIQ are recorded here. The format follows
   upload the addable records through the existing idempotent endpoints.
   Existing account records are kept, and the on-device workspace stays as a
   recovery copy.
+- Server-side sync foundations: globally unique revisions, soft-delete
+  tombstones, per-user access versions, conflict and operation receipts,
+  fill-up quarantine fields, and `GET /api/v1/sync/pull`,
+  `POST /api/v1/sync/push`, and `POST /api/v1/sync/conflicts/{id}/resolve`
+  behind migration 0011.
+- Local-first signed-in mode after the first complete pull: a single-flight
+  sync engine pulls pages atomically, pushes a coalescing outbox of full
+  record snapshots, applies per-operation outcomes, rebases in-flight edits,
+  and resyncs its scope when access changes.
+- A unified sync status control and a `/sync` review screen with status,
+  pending and failed operations (discard/retry), conflict counts, quarantine
+  counts, and storage/backup state.
 
 ### Changed
 
@@ -29,6 +41,10 @@ All notable changes to driveIQ are recorded here. The format follows
 - CSV export and import work against the local store when no account is used.
 - Settings’ “Sign in to sync” now opens the link preview instead of switching
   to a separate empty account workspace.
+- Signed-in reads and writes use IndexedDB after the first complete pull; the
+  REST path remains the bootstrap and legacy/test seam. Deletes become
+  tombstones, and quarantined fill-ups are excluded from default reads, totals,
+  charts, logs, and CSV.
 
 ## [0.2.0] - 2026-12-10
 

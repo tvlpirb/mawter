@@ -55,3 +55,6 @@ record over a long discussion.
 | [0017](0017-indexeddb-local-store-ios-persistence.md) | Accepted | IndexedDB local store with iOS install persistence |
 | [0018](0018-server-issued-change-feed.md) | Accepted | Server-issued change feed for sync |
 | [0019](0019-account-linking-local-workspace.md) | Accepted | Account linking from a local workspace |
+| [0020](0020-access-version-scoped-resync.md) | Accepted | Access-version scoped resync |
+| [0021](0021-conflict-quarantine-retention-and-history.md) | Accepted | Conflict and quarantine retention with resolved history |
+| [0022](0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |

@@ -23,7 +23,7 @@ and move data between devices rather than a prerequisite for using the app.
 This extends [spec 0004](0004-offline-sync.md), whose cache-and-queue phase is
 already in place.
 
-**Current state (2026-12-10, phases 1–2 implemented):**
+**Current state (2026-12-10, phases 1–2 and phase 3 milestone 1 implemented):**
 
 - First launch offers **Use on this device** or **Sign in to sync**; the choice
   is stored and is not asked again. Without a Clerk key the account option is
@@ -35,29 +35,46 @@ already in place.
 - Local writes update IndexedDB and append to the outbox in order. The outbox
   is marked non-syncable until account linking, so it is never replayed in
   local mode; a successful link clears it.
-- A local workspace can now be linked from Settings. The app signs in, reads
-  the account and local records, shows a merge preview, and uploads the addable
+- A local workspace can be linked from Settings. The app signs in, reads the
+  account and local records, shows a merge preview, and uploads the addable
   records through the existing idempotent create endpoints. Existing account
   records are kept, same-UUID server records win for now, and records that
   cannot be uploaded stay in the on-device recovery copy after an explicit
-  acknowledgement.
-- Linking reuses the per-resource endpoints; there is no separate link or batch
-  endpoint. The account-scoped IndexedDB mirror is seeded from server truth
-  after a successful link, and the local workspace database is not deleted.
-- TanStack Query remains the UI read layer. In local mode its query functions
-  read IndexedDB; the persisted query cache now dehydrates all four entity
-  types, not only vehicles and fill-ups.
-- Signed-in mode keeps the existing REST reads and writes and mirrors
-  successful reads/responses into IndexedDB. Offline account writes already
-  update the mirror and outbox and replay through the REST queue; moving
-  online signed-in writes fully into the outbox begins with the sync phases.
-- Settings reports the workspace type, persistent-storage status, sign-in
-  availability, and the local-only iOS install warning. CSV export reads
-  IndexedDB in local mode.
-- Sign-out in account mode asks whether to keep or delete the account's local
-  workspace before handing off to Clerk.
-- There are still no server revisions, cursor, change-feed, batch push/pull,
-  tombstones, conflicts, quarantine, or `/sync` review UI; those are phase 3.
+  acknowledgement. Linking clears the account database's sync metadata,
+  conflicts, quarantine, and outbox before its first pull.
+- The backend now owns incremental sync: every syncable row has a globally
+  unique `revision` and a nullable tombstone, users have an `access_version`,
+  and migration 0011 adds conflict/operation storage, fill-up quarantine
+  fields, and the single-row revision counter. Existing REST deletes became
+  soft deletes while keeping their status codes; repeated deletes remain 404.
+- `/api/v1/sync/pull` returns changes after an opaque cursor, the accessible
+  vehicle scope, open conflicts with both payloads, resolved summaries inside
+  the 30-day window, and `reset_required` on an access-version mismatch.
+  `/api/v1/sync/push` applies up to 50 full-snapshot operations with a stable
+  operation id, one savepoint each, and reports `applied`, `duplicate`,
+  `conflict`, `quarantined`, or `rejected`. `/api/v1/sync/conflicts/{id}/resolve`
+  keeps either side with an idempotency and stale-server guard.
+- A fill-up that breaks the merged odometer order is applied and quarantined;
+  default fill-up reads (and totals, charts, logs, and CSV) exclude it, while
+  the edit form and `/sync` use the inclusive read. Quarantined rows still
+  participate in ordering and can be corrected through the normal PATCH.
+- Signed-in account mode is local-first after the first complete pull. Until
+  `sync_ready` is set it keeps the existing REST path (also the page-test
+  seam); afterwards reads come from the account IndexedDB and writes update
+  the local store plus a coalescing outbox. A single-flight sync engine runs on
+  startup, reconnect, focus, after a debounced local write, and while work is
+  pending, with backoff, a 401 stop, and an epoch guard for sign-out/database
+  deletion.
+- Outbox operations record entity, action, base revision, attempts, and status;
+  consecutive edits coalesce (including create+delete → delete). Pull pages and
+  their cursor apply atomically, never overwrite an entity with unsynced local
+  work, delete tombstones locally, mirror the conflict queue, and rebase a
+  newer in-flight edit from the push result.
+- One status store drives the shell control and Settings, with local-only,
+  syncing, pending, synced, conflicted, and failed states plus counts. `/sync`
+  shows status, pending/failed operations with discard/retry, and conflict and
+  quarantine counts; the conflict diff, resolved-history list, quarantine
+  Correct/Discard actions, and review banners remain for milestones 2–3.
 
 ## Goals
 
@@ -106,20 +123,20 @@ already in place.
 - [x] Signing in can attach the current local workspace to an account; a merge
       preview shows what will be uploaded, existing local records are uploaded
       once, and they are not duplicated.
-- [ ] When signed in and online, local writes push in order and remote changes
+- [x] When signed in and online, local writes push in order and remote changes
       pull using a server cursor; a second sync does not re-download unchanged
       records.
 - [ ] Two devices can add separate fill-ups while offline; after sync both
       entries appear and each distance is derived from the ordered log, not
       from the stale server odometer.
-- [ ] Deletions and archives propagate in both directions.
+- [x] Deletions and archives propagate in both directions.
 - [ ] Edits to the same record on two devices are surfaced with both versions
       and are not resolved until the user chooses.
 - [ ] Deleting on one device while another edits the same record produces a
       manual delete-versus-edit review, not a silent loss.
 - [ ] A fill-up whose odometer breaks the merged sequence is quarantined and
       excluded from totals and charts; the user can resolve or discard it.
-- [ ] Sync status distinguishes local-only, pending, synced, conflicted, and
+- [x] Sync status distinguishes local-only, pending, synced, conflicted, and
       failed states, with automatic retry on reconnect and a manual retry
       action.
 - [ ] A dedicated `/sync` screen is reachable from the status control, Settings,
@@ -130,7 +147,7 @@ already in place.
       discarded with confirmation; it stays out of totals until resolved.
 - [ ] The losing version of a resolved conflict is hidden and retained for
       30 days, then purged.
-- [ ] A sharing or access change triggers a full scoped resync and removes local
+- [x] A sharing or access change triggers a full scoped resync and removes local
       records that are no longer accessible.
 - [x] Signing out asks whether to keep the local workspace or delete it; the
       choice is applied and explained.
@@ -151,6 +168,11 @@ already in place.
    copy. See [ADR 0019](../decisions/0019-account-linking-local-workspace.md).*
 3. **Multi-device sync:** add server change tracking, tombstones, push/pull,
    manual conflict review, and quarantine for out-of-order fill-ups.
+   *Milestone 1 (safe sync foundation) implemented 2026-12-10: revisions,
+   tombstones, pull/push/resolve, conflict storage, quarantine, access
+   versions, the local-first account switch, and `/sync` status/pending/failed
+   plus counts. Milestones 2 (conflict diff and resolved history) and 3
+   (quarantine review and access edge cases) remain.*
 
 Each phase should be shippable and useful on its own.
 
@@ -164,30 +186,39 @@ Each phase should be shippable and useful on its own.
   denied, show the result, and warn when the app is running in a Safari tab.
   Non-installed iOS data is treated as ephemeral. No SQLite WASM/OPFS in this
   phase.
-- **Sync protocol:** server-assigned revisions and cursor, tombstones, and a
-  batch push/pull API. Tombstones are retained indefinitely for the first sync
-  version. See [ADR 0018](../decisions/0018-server-issued-change-feed.md).
+- **Sync protocol:** server-assigned globally monotonic revisions and an
+  incremental cursor, tombstones, and a batch push/pull API. The push batch is
+  capped at 50 operations, applies one savepoint per operation, and stores
+  operation receipts for 30 days. Tombstones are retained indefinitely for the
+  first sync version. See [ADR 0018](../decisions/0018-server-issued-change-feed.md).
 - **Conflict and quarantine state:** server-owned so every device sees the same
   review queue, mirrored in the local store. Same-record edits and
   delete-versus-edit use manual review; out-of-order fill-ups are quarantined.
-  See [ADR 0016](../decisions/0016-manual-sync-conflict-resolution.md).
+  Open conflicts are unique per record; a newer stale operation updates the
+  existing conflict. See
+  [ADR 0016](../decisions/0016-manual-sync-conflict-resolution.md) and
+  [ADR 0021](../decisions/0021-conflict-quarantine-retention-and-history.md).
 - **Review UI:** a dedicated `/sync` route shows status, conflicts, quarantine,
-  and storage/backup state. Conflicts use a responsive side-by-side field diff
-  with changed fields highlighted. Quarantined fill-ups can be edited in the
-  normal fill-up form or discarded. The losing conflict version is retained for
-  30 days, then purged.
+  and storage/backup state. Milestone 1 ships the status, pending/failed
+  operations, and queue counts. Conflicts use a responsive side-by-side field
+  diff with changed fields highlighted, and quarantined fill-ups can be edited
+  in the normal fill-up form or discarded (milestones 2–3). The losing conflict
+  version is retained for 30 days, then purged.
 - **Access changes:** the server returns an access version and the accessible
   vehicle scope. When either changes, the client resets its cursor, performs a
-  full scoped resync, and prunes local records outside the scope.
+  full scoped resync, prunes local records outside the scope, and marks
+  affected queued writes failed with `access_revoked`. See
+  [ADR 0020](../decisions/0020-access-version-scoped-resync.md).
 - **First launch:** the local-or-sign-in choice is remembered. Signing in later
-  shows a merge preview; records are deduplicated by UUID, and a same-UUID
-  difference becomes a manual conflict.
+  shows a merge preview; records are deduplicated by UUID. During linking a
+  same-UUID server record is kept as-is; later edits made on two devices go
+  through sync conflict review.
 - **Backup:** CSV export remains available in local mode; sync is the automatic
   backup for account users.
-- **Phase 1 boundary:** local-only mode is entirely IndexedDB-backed. Signed-in
-  mode keeps the existing REST calls and mirrors results into IndexedDB;
-  routing online signed-in writes through the outbox belongs with the sync
-  phases so existing error handling and server validation stay intact.
+- **Account bootstrap:** signed-in mode keeps the existing REST path until the
+  first complete pull sets `sync_ready`; after that reads and writes are
+  local-first, with REST retained as the bootstrap/legacy/test seam. See
+  [ADR 0022](../decisions/0022-local-first-account-mode-sync-ready-bootstrap.md).
 
 ## API contract delta
 
@@ -195,29 +226,34 @@ Phase 2 added no endpoint: account linking reuses the existing per-resource
 `POST` endpoints, which are idempotent by client UUID. Their current status
 codes and validation rules are unchanged.
 
-Phase 3 will update `docs/openapi.yaml` with these additive endpoints; existing
-per-resource endpoints stay for online CRUD and compatibility.
+Phase 3 adds these endpoints (implemented in milestone 1, detailed in
+`docs/openapi.yaml`; JSON and query names are snake_case):
 
-- `GET /api/v1/sync/pull?cursor=<opaque>&accessVersion=<opaque>` returns
-  records changed after the caller's cursor, deletions/tombstones, conflict
-  summaries, quarantine state, the accessible vehicle scope, the current access
-  version, and the next cursor. If access changed, it returns
-  `resetRequired: true` so the client can restart from cursor zero.
-- `POST /api/v1/sync/push` accepts a batch of outbox operations with a stable
-  operation id and base revision. It returns per-operation results:
-  `applied`, `duplicate`, `conflict`, or `quarantined`, plus the next cursor.
-  A batch with conflicts still returns 200; auth and validation errors keep
-  their existing status codes.
-- `POST /api/v1/sync/conflicts/{id}/resolve` records the chosen version and
-  returns the updated record/cursor.
+- `GET /api/v1/sync/pull?cursor=<opaque>&access_version=<int>&limit=<n>`
+  returns records changed after the caller's cursor, tombstones, open
+  conflicts with both payloads, resolved conflict summaries inside the
+  30-day window, the accessible vehicle scope, the current access version,
+  and `next_cursor`/`has_more`. If access changed or the cursor is invalid it
+  returns `reset_required: true`, no changes, and the current scope.
+- `POST /api/v1/sync/push` accepts up to 50 operations with a stable
+  `operation_id`, entity, action, entity id, optional vehicle id, base
+  revision, and a full canonical snapshot. It returns per-operation
+  `applied`, `duplicate`, `conflict`, `quarantined`, or `rejected` results;
+  conflicts still return 200. Batching/auth failures keep their existing
+  status codes (401/413/422).
+- `POST /api/v1/sync/conflicts/{conflict_id}/resolve` records the chosen
+  version (`server` or `local`) and returns the kept record. Replaying the
+  same choice is idempotent; a different choice or a changed server revision
+  returns 409.
+- Entity reads gain `server_revision` (the base for later updates). Fill-up
+  reads gain `quarantined_at` and `quarantine_reason`, and the fill-up list
+  accepts `include_quarantined` (default false).
 - Editing or deleting a quarantined fill-up uses the existing fill-up
   endpoints; the server revalidates the vehicle sequence and clears or keeps
-  the quarantine flag.
-- Conflict payloads carry both the server version and the incoming version.
-  New records with distinct ids always apply. If the merged sequence puts a
-  fill-up out of odometer order, it is stored, marked, and excluded from totals
-  until resolved. Resolved losing versions are retained for 30 days, then
-  purged.
+  the quarantine flag. REST creates still reject an out-of-order reading with
+  409; only sync push applies and quarantines it.
+- Resolved losing versions are retained for 30 days and then purged; `/sync`
+  will show the resolved history for that window in milestone 2.
 
 Local-only mode makes no API calls.
 
@@ -287,15 +323,13 @@ Local-only mode makes no API calls.
 
 ## Open questions
 
-- How should queued writes for a vehicle whose access was revoked while offline
-  be reported? They cannot sync; the user needs a clear resolution path.
-- Should the `/sync` screen show a short resolved-history list during the
-  30-day retention window, or keep it backend-only?
 - What is the exact copy and empty-state wording for local-only, fully synced,
-  and offline modes?
+  and offline modes? The milestone-1 `/sync` and status wording is provisional.
 - Linking treats duplicate-looking records with different UUIDs as separate
   records. How should the product detect and review those later, without
   guessing that two similar fill-ups or vehicles are the same?
 - Same-UUID records that already exist on the account are kept as-is during
-  linking. Phase 3's manual conflict review still needs to compare fields and
-  offer a choice when the local and server versions differ.
+  linking. Sync now raises conflicts for later edits, but linking itself still
+  does not compare fields; review whether that belongs in the merge preview.
+- How should the resolved-history list paginate once the 30-day window holds
+  many records? Milestone 1 only stores the summaries.

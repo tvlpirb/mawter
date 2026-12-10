@@ -213,11 +213,12 @@ the next due from the same derivation logic. See
 [spec 0018](specs/0018-better-reminder-ui.md).
 
 Sync has a dedicated `/sync` screen for status, manual retry, conflicts,
-quarantine, and storage/backup state, with entry points from the status control,
-Settings, and banners on Home and the vehicle screen. Same-record conflicts use
-a responsive field diff: two columns on desktop, stacked on mobile, with
-changed fields highlighted and one version chosen. Quarantined fill-ups are
-reviewed in place and corrected through the normal edit form or discarded.
+quarantine, and storage/backup state, with entry points from the status control
+and Settings. Milestone 1 ships the status, pending/failed operations with
+discard/retry, and conflict and quarantine counts. Same-record conflicts use a
+responsive field diff: two columns on desktop, stacked on mobile, with changed
+fields highlighted and one version chosen; quarantined fill-ups are reviewed in
+place and corrected through the normal edit form or discarded (milestones 2–3).
 Resolved losing versions stay hidden for 30 days. See
 [spec 0019](specs/0019-local-first-optional-sync.md).
 
@@ -286,9 +287,12 @@ keyboard and screen-reader order. See
 - Data is local-first: an IndexedDB entity store is the working source of truth
   in local mode, with an outbox and sync metadata. TanStack Query remains the
   UI read layer and its persisted cache covers every entity type. Signed-in
-  mode keeps the existing REST reads/writes and mirrors them into the store
-  until the sync phases. See [ADR 0015](decisions/0015-local-first-multi-device-sync.md)
-  and [ADR 0017](decisions/0017-indexeddb-local-store-ios-persistence.md).
+  account mode keeps the existing REST reads/writes only until the first
+  complete pull sets `sync_ready`, then reads and writes the account IndexedDB
+  and syncs in the background. See
+  [ADR 0015](decisions/0015-local-first-multi-device-sync.md),
+  [ADR 0017](decisions/0017-indexeddb-local-store-ios-persistence.md), and
+  [ADR 0022](decisions/0022-local-first-account-mode-sync-ready-bootstrap.md).
 - Linking reads both sides, shows a merge preview, and uploads the addable
   subset through the existing idempotent create endpoints. Records that cannot
   be uploaded (for example an out-of-order fill-up or an account reminder for
@@ -303,11 +307,15 @@ keyboard and screen-reader order. See
   [ADR 0018](decisions/0018-server-issued-change-feed.md).
 - Same-record edits and delete-versus-edit surface a manual conflict review;
   out-of-order fill-ups are quarantined and excluded from totals until
-  resolved. Resolved losing versions are retained for 30 days, then purged. See
-  [ADR 0016](decisions/0016-manual-sync-conflict-resolution.md).
+  resolved. Both queues are server-owned so every device sees the same review
+  state. Resolved losing versions are retained for 30 days, then purged. See
+  [ADR 0016](decisions/0016-manual-sync-conflict-resolution.md) and
+  [ADR 0021](decisions/0021-conflict-quarantine-retention-and-history.md).
 - Sharing or membership changes increment an access version. The client resets
   its cursor, performs a full scoped resync, and prunes records outside the
-  returned vehicle scope.
+  returned vehicle scope; queued writes for vehicles it can no longer reach are
+  marked failed with `access_revoked`. See
+  [ADR 0020](decisions/0020-access-version-scoped-resync.md).
 - On iOS, the installed home-screen app is the durable local mode. The app
   requests persistent storage and warns when storage is ephemeral; export and
   sync remain the recovery paths.
@@ -318,8 +326,8 @@ keyboard and screen-reader order. See
 
 **Open**
 
-- How sharing/access changes reset a device's sync cursor.
-- The final conflict-review and quarantine-review UI.
+- The conflict diff and quarantine review UI (sync milestones 2–3), including
+  the final copy and empty states.
 
 ## 10. Content and tone
 
@@ -377,6 +385,9 @@ keyboard and screen-reader order. See
 | [0017](decisions/0017-indexeddb-local-store-ios-persistence.md) | Accepted | IndexedDB local store with iOS install persistence |
 | [0018](decisions/0018-server-issued-change-feed.md) | Accepted | Server-issued change feed for sync |
 | [0019](decisions/0019-account-linking-local-workspace.md) | Accepted | Account linking from a local workspace |
+| [0020](decisions/0020-access-version-scoped-resync.md) | Accepted | Access-version scoped resync |
+| [0021](decisions/0021-conflict-quarantine-retention-and-history.md) | Accepted | Conflict and quarantine retention with resolved history |
+| [0022](decisions/0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
 
 Pending ADR candidates:
 
