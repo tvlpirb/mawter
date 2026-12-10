@@ -7,6 +7,8 @@ All notable changes to driveIQ are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Added
 
 - Per-vehicle 3D service maps with a Land Cruiser 200 and 2000 Honda Civic model, inferred from the vehicle and remembered per vehicle.
@@ -17,6 +19,10 @@ All notable changes to driveIQ are recorded here. The format follows
 
 ### Changed
 
+- Repainted the interface as a flat workshop ledger: warm paper and ink, serif headings, monospace figures, square controls, and hairline rules.
+- Added a Compact / Comfortable density preference and restored the native-feeling page, dialog, swipe, and chart motion, including sliding segmented-control, bottom-tab, and vehicle indicators.
+- Removed the shape and design-language experiments in favour of two themes, Workshop and Night shift.
+- Home’s recent-log link now opens the mileage entries directly instead of the top of the vehicle page.
 - Replaced the hand-built exterior with licensed CC-BY-4.0 glTF models, optimised for delivery; vehicle models are cached on first use rather than all precached at install.
 - Replaced the generic flat car with side-view drawings and hotspot layouts for each supported model.
 
