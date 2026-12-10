@@ -17,12 +17,18 @@ All notable changes to driveIQ are recorded here. The format follows
 - Persistent-storage status, a storage request after engagement, and a
   local-only iOS install warning in Settings.
 - A sign-out prompt that keeps or deletes the account’s local workspace.
+- Account linking from a local workspace: sign in, review a merge preview, and
+  upload the addable records through the existing idempotent endpoints.
+  Existing account records are kept, and the on-device workspace stays as a
+  recovery copy.
 
 ### Changed
 
 - TanStack Query now reads through a mode-aware repository, and its persisted
   cache covers maintenance and reminders as well as vehicles and fill-ups.
 - CSV export and import work against the local store when no account is used.
+- Settings’ “Sign in to sync” now opens the link preview instead of switching
+  to a separate empty account workspace.
 
 ## [0.2.0] - 2026-12-10
 

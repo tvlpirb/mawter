@@ -23,7 +23,7 @@ and move data between devices rather than a prerequisite for using the app.
 This extends [spec 0004](0004-offline-sync.md), whose cache-and-queue phase is
 already in place.
 
-**Current state (2026-12-10, phase 1 implemented):**
+**Current state (2026-12-10, phases 1–2 implemented):**
 
 - First launch offers **Use on this device** or **Sign in to sync**; the choice
   is stored and is not asked again. Without a Clerk key the account option is
@@ -33,8 +33,17 @@ already in place.
   reminders are stored in IndexedDB through the `idb` wrapper, with versioned
   schema migrations, an outbox, sync metadata, conflict, and quarantine stores.
 - Local writes update IndexedDB and append to the outbox in order. The outbox
-  is marked non-syncable until account linking exists, so it is never replayed
-  in local mode.
+  is marked non-syncable until account linking, so it is never replayed in
+  local mode; a successful link clears it.
+- A local workspace can now be linked from Settings. The app signs in, reads
+  the account and local records, shows a merge preview, and uploads the addable
+  records through the existing idempotent create endpoints. Existing account
+  records are kept, same-UUID server records win for now, and records that
+  cannot be uploaded stay in the on-device recovery copy after an explicit
+  acknowledgement.
+- Linking reuses the per-resource endpoints; there is no separate link or batch
+  endpoint. The account-scoped IndexedDB mirror is seeded from server truth
+  after a successful link, and the local workspace database is not deleted.
 - TanStack Query remains the UI read layer. In local mode its query functions
   read IndexedDB; the persisted query cache now dehydrates all four entity
   types, not only vehicles and fill-ups.
@@ -48,7 +57,7 @@ already in place.
 - Sign-out in account mode asks whether to keep or delete the account's local
   workspace before handing off to Clerk.
 - There are still no server revisions, cursor, change-feed, batch push/pull,
-  tombstones, or `/sync` review UI; those are phases 2 and 3.
+  tombstones, conflicts, quarantine, or `/sync` review UI; those are phase 3.
 
 ## Goals
 
@@ -94,7 +103,7 @@ already in place.
       purge window.
 - [x] Export remains available as a manual backup and is reachable from the
       local-only workspace.
-- [ ] Signing in can attach the current local workspace to an account; a merge
+- [x] Signing in can attach the current local workspace to an account; a merge
       preview shows what will be uploaded, existing local records are uploaded
       once, and they are not duplicated.
 - [ ] When signed in and online, local writes push in order and remote changes
@@ -137,6 +146,9 @@ already in place.
    *Implemented 2026-12-10.*
 2. **Account linking:** let a local workspace be claimed by an account and
    upload its records idempotently.
+   *Implemented 2026-12-10 by reusing the existing idempotent create endpoints;
+   the account merge is additive and the local workspace is kept as a recovery
+   copy. See [ADR 0019](../decisions/0019-account-linking-local-workspace.md).*
 3. **Multi-device sync:** add server change tracking, tombstones, push/pull,
    manual conflict review, and quarantine for out-of-order fill-ups.
 
@@ -179,9 +191,12 @@ Each phase should be shippable and useful on its own.
 
 ## API contract delta
 
-The implementation will update `docs/openapi.yaml` with these additive
-endpoints; existing per-resource endpoints stay for online CRUD and
-compatibility.
+Phase 2 added no endpoint: account linking reuses the existing per-resource
+`POST` endpoints, which are idempotent by client UUID. Their current status
+codes and validation rules are unchanged.
+
+Phase 3 will update `docs/openapi.yaml` with these additive endpoints; existing
+per-resource endpoints stay for online CRUD and compatibility.
 
 - `GET /api/v1/sync/pull?cursor=<opaque>&accessVersion=<opaque>` returns
   records changed after the caller's cursor, deletions/tombstones, conflict
@@ -208,10 +223,9 @@ Local-only mode makes no API calls.
 
 ## Data and migration notes
 
-- Frontend: replace the query cache as the working source of truth with the
-  IndexedDB stores from ADR 0017 plus local schema migrations. The current
-  persisted cache only includes vehicles and fill-ups and must not be the only
-  local copy.
+- Frontend: the IndexedDB stores from ADR 0017 plus local schema migrations are
+  the working copy. The persisted query cache is a secondary cache covering all
+  four entity types, not the only local copy.
 - Backend: add revision, server cursor, and tombstone support plus
   conflict/quarantine storage and indexes per ADR 0018. Use portable Alembic
   revisions; no SQLite-only DDL. Hard deletes become tombstones while sync is
@@ -219,9 +233,13 @@ Local-only mode makes no API calls.
 - Add an access version per user (incremented by ownership/membership changes)
   and an accessible-vehicle scope to the pull response. Keep resolved conflict
   payloads for 30 days, then purge them with a scheduled or sync-time cleanup.
-- Account linking must assign ownership to already-created UUIDs without
-  changing their ids or duplicating rows. The merge preview is required when
-  the account already has records.
+- Account linking assigns ownership to already-created UUIDs without changing
+  their ids or duplicating rows: it creates missing records with their client
+  UUIDs, treats same-UUID server rows as existing, and keeps the local
+  workspace as a recovery copy. Existing account records with other ids are
+  left untouched; records that cannot be uploaded stay on the device and
+  require an acknowledgement before the workspace switches. No backend schema
+  change is needed for this phase.
 - Sign-out applies the user's keep-or-delete choice; local-only data is not
   purged merely because no account is attached.
 - iOS install and persistence status must be observable, not hidden in browser
@@ -275,3 +293,9 @@ Local-only mode makes no API calls.
   30-day retention window, or keep it backend-only?
 - What is the exact copy and empty-state wording for local-only, fully synced,
   and offline modes?
+- Linking treats duplicate-looking records with different UUIDs as separate
+  records. How should the product detect and review those later, without
+  guessing that two similar fill-ups or vehicles are the same?
+- Same-UUID records that already exist on the account are kept as-is during
+  linking. Phase 3's manual conflict review still needs to compare fields and
+  offer a choice when the local and server versions differ.

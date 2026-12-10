@@ -54,3 +54,4 @@ record over a long discussion.
 | [0016](0016-manual-sync-conflict-resolution.md) | Accepted | Manual resolution for sync conflicts |
 | [0017](0017-indexeddb-local-store-ios-persistence.md) | Accepted | IndexedDB local store with iOS install persistence |
 | [0018](0018-server-issued-change-feed.md) | Accepted | Server-issued change feed for sync |
+| [0019](0019-account-linking-local-workspace.md) | Accepted | Account linking from a local workspace |

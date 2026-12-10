@@ -87,6 +87,7 @@ Labels used below:
 | Settings | Account-wide theme, density, units, currency, data export, workspace and storage status, install help, version, sign out |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
+| Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
 
 Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
@@ -279,14 +280,21 @@ keyboard and screen-reader order. See
   *Synced*.
 - First launch offers **Use on this device** or **Sign in to sync**, and the
   choice is remembered. A local workspace opens without Clerk or API calls;
-  signing in later from Settings starts a separate account workspace because
-  account linking is not implemented yet.
+  Settings can sign in to preview and link it to an account. Linking is
+  additive: existing account records are kept, same-UUID server records win for
+  now, and the on-device copy stays as a backup.
 - Data is local-first: an IndexedDB entity store is the working source of truth
   in local mode, with an outbox and sync metadata. TanStack Query remains the
   UI read layer and its persisted cache covers every entity type. Signed-in
   mode keeps the existing REST reads/writes and mirrors them into the store
   until the sync phases. See [ADR 0015](decisions/0015-local-first-multi-device-sync.md)
   and [ADR 0017](decisions/0017-indexeddb-local-store-ios-persistence.md).
+- Linking reads both sides, shows a merge preview, and uploads the addable
+  subset through the existing idempotent create endpoints. Records that cannot
+  be uploaded (for example an out-of-order fill-up or an account reminder for
+  the same service) stay in the local recovery copy and require an
+  acknowledgement before the app switches to the account workspace. See
+  [ADR 0019](decisions/0019-account-linking-local-workspace.md).
 - Settings shows the workspace type, persistent-storage status, sign-in
   availability, and a local-only iOS install warning. CSV export reads the
   local store, so it stays available as a manual backup.
@@ -368,6 +376,7 @@ keyboard and screen-reader order. See
 | [0016](decisions/0016-manual-sync-conflict-resolution.md) | Accepted | Manual resolution for sync conflicts |
 | [0017](decisions/0017-indexeddb-local-store-ios-persistence.md) | Accepted | IndexedDB local store with iOS install persistence |
 | [0018](decisions/0018-server-issued-change-feed.md) | Accepted | Server-issued change feed for sync |
+| [0019](decisions/0019-account-linking-local-workspace.md) | Accepted | Account linking from a local workspace |
 
 Pending ADR candidates:
 

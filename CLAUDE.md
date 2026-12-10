@@ -118,7 +118,10 @@ cp .env.example .env
   `frontend/src/local/`. Account mode keeps the existing REST calls and mirrors
   results into the local store. Persist all four entity types plus the outbox,
   meta, conflicts, and quarantine stores so the sync phases do not need a
-  schema migration. Local mode writes are marked non-syncable.
+  schema migration. Local mode writes are marked non-syncable. Account linking
+  from a local workspace lives in `frontend/src/data/workspace-link.ts`, reuses
+  the existing idempotent creates, merges additively, and keeps the local
+  workspace as a recovery copy (ADR 0019).
 - **Domain scope.** Vehicles are implemented end to end: `/api/v1/vehicles`
   on the backend and the frontend Vehicles screen (list, create, edit,
   archive, restore, permanent delete, and the app-wide units setting). Do not
