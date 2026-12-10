@@ -1,9 +1,9 @@
 # 0009. Persistent tab navigation
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-07
 - Supersedes: —
-- Superseded by: —
+- Superseded by: [0024 — Home-anchored back navigation](0024-home-anchored-back-navigation.md)
 
 ## Context
 

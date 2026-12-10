@@ -100,15 +100,34 @@ export function AppShell() {
     rememberTabPath(location.pathname)
   }, [location.pathname])
 
-  // A back gesture that crosses into another tab should first return to the
-  // tab's root; only a back from a root may leave the tab.
+  // Back from any tab root returns Home instead of walking back through the
+  // tabs the user visited. Tab switches already replace each other above
+  // Home; this also covers histories built before that rule and deep detours
+  // that left an older root underneath.
   useEffect(() => {
     const prevPath = prevPathRef.current
     const newPath = location.pathname
     const prevKey = tabKeyFromPath(prevPath)
     const newKey = tabKeyFromPath(newPath)
 
-    // Only intercept back when the deep screen was reached by tapping its
+    if (
+      navigationType === 'POP' &&
+      isTabRoot(prevPath) &&
+      isTabRoot(newPath) &&
+      newPath !== '/' &&
+      prevKey !== null &&
+      newKey !== null &&
+      prevKey !== newKey
+    ) {
+      prevPathRef.current = '/'
+      prevStateRef.current = null
+      navigate('/', { replace: true })
+      return
+    }
+
+    // A back gesture that crosses into another tab from a deep screen should
+    // first return to the tab's root; only a back from a root may leave the
+    // tab. Only intercept when the deep screen was reached by tapping its
     // tab. Opened from a link elsewhere (e.g. a Home chart), back should
     // follow history to where the user actually came from.
     const cameFromTabTap =
@@ -198,7 +217,10 @@ export function AppShell() {
       ...tab,
       active,
       target,
-      replace: active,
+      // Home stays as the base history entry: leaving it pushes, while any
+      // other tab switch replaces the current screen so roots do not pile up
+      // and back from a root always lands on Home.
+      replace: active || !atHome,
       // Mark a tab tap that lands on a remembered deep screen so back can
       // first return to that tab's root.
       state: !active && target !== tab.root ? { tabEntry: true } : undefined,

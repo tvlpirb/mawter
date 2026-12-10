@@ -141,7 +141,10 @@ content area and denser tables/lists.
   back, and native iOS swipes where available. The app does not add a custom
   swipe-back gesture; visible Back controls remain the fallback. Author View
   Transitions are skipped when the platform already animated the swipe. Back
-  at the root with no in-app history exits the installed app. See
+  from any tab root returns Home, not the previously visited tab root; tab
+  switches replace each other above Home so the history does not stack roots
+  (see [ADR 0024](decisions/0024-home-anchored-back-navigation.md)). Back at
+  Home with no in-app history exits the installed app. See
   [spec 0017](specs/0017-native-back-swipe.md).
 - Installed/standalone mode respects safe-area insets.
 
@@ -390,7 +393,7 @@ keyboard and screen-reader order. See
 | [0006](decisions/0006-canonical-metric-storage.md) | Accepted | Canonical metric measurement storage |
 | [0007](decisions/0007-client-side-routing.md) | Accepted | Client-side routing with React Router |
 | [0008](decisions/0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
-| [0009](decisions/0009-persistent-tab-navigation.md) | Accepted | Persistent tab navigation |
+| [0009](decisions/0009-persistent-tab-navigation.md) | Superseded | Persistent tab navigation |
 | [0010](decisions/0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
 | [0011](decisions/0011-local-first-offline-sync.md) | Superseded | Local-first offline sync |
 | [0012](decisions/0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
@@ -405,6 +408,7 @@ keyboard and screen-reader order. See
 | [0021](decisions/0021-conflict-quarantine-retention-and-history.md) | Accepted | Conflict and quarantine retention with resolved history |
 | [0022](decisions/0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
 | [0023](decisions/0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |
+| [0024](decisions/0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |
 
 Pending ADR candidates:
 

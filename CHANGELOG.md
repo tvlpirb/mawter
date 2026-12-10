@@ -18,6 +18,8 @@ All notable changes to Mawter are recorded here. The format follows
 
 - The shell's “Synced” confirmation now clears after a few seconds or when the
   screen changes instead of staying visible on every screen.
+- Back from any tab root returns Home instead of walking through previously
+  visited tabs; tab switches replace each other above Home.
 
 ## [1.0.0] - 2026-12-10
 

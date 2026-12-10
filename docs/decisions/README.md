@@ -44,7 +44,7 @@ record over a long discussion.
 | [0006](0006-canonical-metric-storage.md) | Accepted | Canonical metric measurement storage |
 | [0007](0007-client-side-routing.md) | Accepted | Client-side routing with React Router |
 | [0008](0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
-| [0009](0009-persistent-tab-navigation.md) | Accepted | Persistent tab navigation |
+| [0009](0009-persistent-tab-navigation.md) | Superseded | Persistent tab navigation |
 | [0010](0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
 | [0011](0011-local-first-offline-sync.md) | Superseded | Local-first offline sync |
 | [0012](0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
@@ -59,3 +59,4 @@ record over a long discussion.
 | [0021](0021-conflict-quarantine-retention-and-history.md) | Accepted | Conflict and quarantine retention with resolved history |
 | [0022](0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
 | [0023](0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |
+| [0024](0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |

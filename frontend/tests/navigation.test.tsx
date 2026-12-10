@@ -310,6 +310,33 @@ describe('persistent tab navigation', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
   })
 
+  it('returns Home from any tab root instead of the previous tab', async () => {
+    const router = renderApp('/')
+
+    fireEvent.click(tabLink('Vehicles'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
+    fireEvent.click(tabLink('Stats'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
+    fireEvent.click(tabLink('Settings'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('sends a root-to-root back to Home even without the replace rule', async () => {
+    const router = renderApp('/')
+
+    // Build a history where every root was pushed, as older sessions did.
+    await router.navigate('/vehicles')
+    await router.navigate('/stats')
+    await router.navigate('/settings')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+
+    await router.navigate(-1)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
   it('returns to Home from a stats screen opened from Home', async () => {
     const router = renderApp('/')
 
