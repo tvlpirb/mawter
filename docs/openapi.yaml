@@ -15,6 +15,7 @@ tags:
   - name: health
   - name: account
   - name: admin
+  - name: webhooks
   - name: vehicles
   - name: fill-ups
   - name: maintenance
@@ -44,6 +45,68 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthUnhealthy"
+  /webhooks/clerk:
+    post:
+      operationId: clerkWebhook
+      summary: Apply a verified Clerk account lifecycle event
+      description: |
+        Clerk calls this endpoint after a user profile changes or the user is
+        deleted. The request is authenticated by the Svix HMAC signature, not
+        by a bearer token. Only `user.updated` and `user.deleted` are handled;
+        other event types are acknowledged without changes.
+      security: []
+      tags:
+        - webhooks
+      parameters:
+        - name: svix-id
+          in: header
+          required: true
+          description: Webhook message id from Clerk.
+          schema:
+            type: string
+        - name: svix-timestamp
+          in: header
+          required: true
+          description: Unix timestamp used to reject stale deliveries.
+          schema:
+            type: string
+        - name: svix-signature
+          in: header
+          required: true
+          description: One or more `v1,<base64 signature>` values.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClerkWebhookEvent"
+      responses:
+        "200":
+          description: The event was verified and applied or safely ignored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookAck"
+        "400":
+          description: The body is not a valid Clerk event.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Signature headers are missing, invalid, or stale.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: The webhook signing secret is not configured.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/me:
     get:
       operationId: getCurrentUser
@@ -851,6 +914,30 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    WebhookAck:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+    ClerkWebhookEvent:
+      type: object
+      additionalProperties: true
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          description: Clerk event type, for example `user.updated`.
+        data:
+          type: object
+          additionalProperties: true
+          description: The Clerk user object.
     CurrentUser:
       type: object
       additionalProperties: false

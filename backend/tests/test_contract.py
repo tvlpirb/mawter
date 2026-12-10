@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
+import time
 import uuid
 from pathlib import Path
 
@@ -366,6 +371,39 @@ def test_sync_payloads_match_contract(client: TestClient) -> None:
             "200",
         ),
     )
+
+
+def test_webhook_payload_matches_contract(app, client: TestClient) -> None:
+    contract = _load_contract()
+    secret = "whsec_" + base64.b64encode(b"contract-webhook-key").decode()
+    app.state.settings.clerk_webhook_secret = secret
+    body = json.dumps({"type": "user.updated", "data": {"id": "unknown-contract-user"}}).encode()
+    timestamp = str(int(time.time()))
+    signature = base64.b64encode(
+        hmac.new(
+            base64.b64decode(secret.removeprefix("whsec_")),
+            f"msg_contract.{timestamp}.".encode() + body,
+            hashlib.sha256,
+        ).digest()
+    ).decode()
+
+    response = client.post(
+        "/webhooks/clerk",
+        content=body,
+        headers={
+            "content-type": "application/json",
+            "svix-id": "msg_contract",
+            "svix-timestamp": timestamp,
+            "svix-signature": f"v1,{signature}",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    jsonschema.validate(
+        response.json(),
+        _schema_for(contract, "/webhooks/clerk", "post", "200"),
+    )
+    assert contract["paths"]["/webhooks/clerk"]["post"]["security"] == []
 
 
 def test_account_and_admin_payloads_match_contract(app, client: TestClient) -> None:

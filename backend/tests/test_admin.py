@@ -118,6 +118,35 @@ def test_verified_email_claim_replaces_a_placeholder_and_grants_admin(
         assert user.email == "talhah@example.com"
 
 
+def test_stale_token_email_does_not_overwrite_a_real_address(
+    app: FastAPI,
+) -> None:
+    with app.state.session_factory() as session:
+        session.add(
+            User(
+                provider_subject="user_managed",
+                email="current@example.com",
+                display_name=None,
+            )
+        )
+        session.commit()
+
+    app.dependency_overrides[get_settings] = lambda: app.state.settings
+    app.dependency_overrides.pop(get_current_user, None)
+    app.dependency_overrides[get_current_claims] = lambda: {
+        "sub": "user_managed",
+        "email": "stale@example.com",
+    }
+
+    response = TestClient(app).get("/api/v1/me")
+
+    assert response.status_code == 200
+    with app.state.session_factory() as session:
+        user = session.scalar(select(User).where(User.provider_subject == "user_managed"))
+        assert user is not None
+        assert user.email == "current@example.com"
+
+
 def test_admin_endpoints_reject_non_admins(
     app: FastAPI,
     client: TestClient,

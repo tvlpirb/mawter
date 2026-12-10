@@ -116,6 +116,21 @@ class InviteCode(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class DeletedAccount(Base):
+    """A provider subject whose Mawter account was deleted.
+
+    The tombstone blocks an unexpired token from re-provisioning the account
+    after Clerk reports the identity as deleted (ADR 0028).
+    """
+
+    __tablename__ = "deleted_accounts"
+
+    provider_subject: Mapped[str] = mapped_column(String(255), primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
 class Vehicle(Base):
     """A vehicle owned by the single Mawter user.
 

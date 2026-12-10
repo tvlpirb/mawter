@@ -95,8 +95,8 @@ cp .env.example .env
 - **Administration.** `ADMIN_USER_IDS` (verified Clerk subjects, recommended)
   and `ADMIN_EMAILS` (case-insensitive, requires an email claim in the token)
   gate `/api/v1/admin/*` and surface `is_admin` on `/api/v1/me`; no admin flag
-  is stored. Verified email claims are persisted for existing accounts when
-  present. `GET /api/v1/admin/users` lists every
+  is stored. Token email claims only upgrade placeholder addresses; Clerk
+  webhooks own later profile changes. `GET /api/v1/admin/users` lists every
   account with sync activity, vehicle and attachment counts, usage, and quota;
   `PATCH /api/v1/admin/users/{user_id}` edits `attachment_quota_bytes`
   (default 50 MiB). The `/admin` PWA screen is not a tab and is linked from
@@ -108,6 +108,13 @@ cp .env.example .env
   first request carries a valid `X-Mawter-Invite-Code`; existing accounts and
   the local workspace bypass the gate. The frontend account access gate must
   succeed before the sync engine starts (ADR 0026, spec 0022).
+- **Account lifecycle webhooks.** `POST /webhooks/clerk` is top-level and
+  public but requires Clerk's Svix signature (`CLERK_WEBHOOK_SECRET`, five
+  minute tolerance). `user.updated` syncs verified email and display name;
+  `user.deleted` writes a `deleted_accounts` tombstone and hard-deletes the
+  user, relying on foreign-key cascades. `get_current_user` returns 401 for a
+  tombstoned subject so an unexpired token cannot recreate the account. Never
+  trust profile fields supplied by the browser (ADR 0028, spec 0023).
 - **Health semantics.** `GET /health` runs `SELECT 1` per request and returns
   200 `{"status":"ok","database":"connected"}` or 503
   `{"status":"unhealthy","database":"disconnected"}`.

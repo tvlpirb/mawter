@@ -44,6 +44,10 @@ All notable changes to Mawter are recorded here. The format follows
   and the local workspace are unaffected.
 - Registration settings and invite codes behind migration 0013; `GET
   /api/v1/me` accepts `X-Mawter-Invite-Code` for first-account provisioning.
+- Verified Clerk lifecycle webhooks at `/webhooks/clerk`: profile changes sync
+  the display name and verified primary email, and deleting a Clerk account
+  removes the Mawter account and its data. A tombstone prevents an unexpired
+  token from recreating the deleted subject.
 
 ### Changed
 

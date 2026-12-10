@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import User, Vehicle
+from app.models import DeletedAccount, User, Vehicle
 from app.registration import (
     INVITE_HEADER,
     InviteCodeRejected,
@@ -104,13 +104,16 @@ def _claimed_email(claims: dict[str, Any]) -> str | None:
 
 
 def _sync_claimed_email(session: Session, user: User, claims: dict[str, Any]) -> None:
-    """Store the verified email claim when it differs from the local row.
+    """Replace a placeholder email with a verified token claim.
 
-    Accounts created before the claim was configured keep their placeholder
-    email until this runs; a unique-email collision leaves the old value.
+    Only placeholder rows are upgraded. Once an account has a real address,
+    Clerk webhooks are the source of truth, so an older token cannot overwrite
+    a newer profile change. A unique-email collision leaves the old value.
     """
     email = _claimed_email(claims)
     if email is None or email == user.email:
+        return
+    if not user.email.lower().endswith("@users.invalid"):
         return
     user.email = email
     try:
@@ -135,6 +138,10 @@ def get_current_user(
     if user is not None:
         _sync_claimed_email(session, user, claims)
         return user
+
+    # A token can outlive the Clerk account. Never recreate a deleted subject.
+    if session.get(DeletedAccount, subject) is not None:
+        raise _unauthorized("This account has been deleted.")
 
     invite = None
     if not registration_enabled(session):

@@ -119,7 +119,8 @@ implemented. Server content transfer and quota enforcement remain.
   deduplication does not reduce a user's charge.
 - `ADMIN_EMAILS` is a comma-separated allowlist; no admin flag is persisted.
   ADR 0027 adds `ADMIN_USER_IDS`, the reliable verified-subject allowlist, and
-  persists verified email claims when the provider includes them.
+  upgrades placeholder addresses from verified email claims. ADR 0028 makes
+  Clerk webhooks the source of truth for later profile changes.
 
 ## Verification
 

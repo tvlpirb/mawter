@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # The frontend's publishable key (`pk_test_…`/`pk_live_…`). Its base64
     # payload contains the instance host, which is the token issuer.
     vite_clerk_publishable_key: str = ""
+    # Clerk webhook signing secret (`whsec_…`). The API stays usable without
+    # it, but profile updates and account deletions are not delivered (ADR
+    # 0028).
+    clerk_webhook_secret: str = ""
     # Comma-separated account emails allowed to use /api/v1/admin. This only
     # works when the provider's token includes an email claim (ADR 0027).
     admin_emails: Annotated[list[str], NoDecode] = []

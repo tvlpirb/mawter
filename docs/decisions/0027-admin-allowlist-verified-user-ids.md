@@ -29,10 +29,13 @@ not trust a client-supplied email for authorization.
 - Determine admin status from either the verified subject or the account
   email. `GET /api/v1/me`, `/api/v1/admin/*`, and the admin user list use the
   same check.
-- When a verified token includes an email claim that differs from the stored
-  row, persist it for display and email-based allowlisting. A unique-email
-  collision keeps the existing row unchanged. This lets operators switch to
-  email matching by customising the Clerk session token later.
+- When a verified token includes an email claim that differs from a
+  placeholder `@users.invalid` row, persist it for display and email-based
+  allowlisting. A unique-email collision keeps the existing row unchanged.
+  This lets operators switch to email matching by customising the Clerk
+  session token later. [ADR 0028](0028-clerk-webhooks-account-lifecycle.md)
+  later makes webhooks the source of truth once a real address exists, so
+  token claims do not overwrite newer profile changes.
 - Show the Clerk account ID in Settings so an operator can find the value
   needed for `ADMIN_USER_IDS`.
 - Never accept an email from an unverified request header, query parameter, or

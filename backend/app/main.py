@@ -16,6 +16,7 @@ from app.maintenance import router as maintenance_router
 from app.maintenance_reminders import router as maintenance_reminders_router
 from app.sync import router as sync_router
 from app.vehicles import router as vehicles_router
+from app.webhooks import router as webhooks_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(maintenance_reminders_router)
     app.include_router(sync_router)
     app.include_router(admin_router)
+    app.include_router(webhooks_router)
     return app
 
 

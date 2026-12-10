@@ -341,6 +341,13 @@ keyboard and screen-reader order. See
   Existing accounts always sign in, and the local workspace never needs an
   account. See [ADR 0026](decisions/0026-admin-controlled-registration-and-invites.md)
   and [spec 0022](specs/0022-registration-controls-and-invites.md).
+- Clerk profile changes are applied through signed webhooks: a verified
+  primary email and the display name update the local account, so the admin
+  list stays current. Deleting the Clerk account deletes the Mawter account
+  and its data; a tombstone stops an unexpired token from recreating it. The
+  browser's IndexedDB copy on that person's devices is not reached remotely.
+  See [ADR 0028](decisions/0028-clerk-webhooks-account-lifecycle.md) and
+  [spec 0023](specs/0023-account-lifecycle-webhooks.md).
 - Data is local-first: an IndexedDB entity store is the working source of truth
   in local mode, with an outbox and sync metadata. TanStack Query remains the
   UI read layer and its persisted cache covers every entity type. Signed-in
@@ -453,6 +460,8 @@ keyboard and screen-reader order. See
 | [0024](decisions/0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |
 | [0025](decisions/0025-server-attachment-storage-and-admin-quotas.md) | Accepted | Server attachment storage and admin quotas |
 | [0026](decisions/0026-admin-controlled-registration-and-invites.md) | Accepted | Admin-controlled registration and invite codes |
+| [0027](decisions/0027-admin-allowlist-verified-user-ids.md) | Accepted | Admin allowlist uses verified user IDs |
+| [0028](decisions/0028-clerk-webhooks-account-lifecycle.md) | Accepted | Clerk webhooks for account lifecycle |
 
 Pending ADR candidates:
 

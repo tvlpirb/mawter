@@ -235,6 +235,12 @@ class FillUpList(BaseModel):
     items: list[FillUpRead]
 
 
+class WebhookAck(BaseModel):
+    """Acknowledgement for a verified provider webhook."""
+
+    status: str = "ok"
+
+
 class CurrentUser(BaseModel):
     """The signed-in account returned by ``GET /api/v1/me``."""
 
