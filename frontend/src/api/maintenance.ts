@@ -25,6 +25,8 @@ export type MaintenanceRecord = {
   items: MaintenanceItem[]
   created_at: string
   updated_at: string
+  /** Server-assigned sync revision; absent on old cached records. */
+  server_revision?: number
 }
 
 export type MaintenanceInput = {

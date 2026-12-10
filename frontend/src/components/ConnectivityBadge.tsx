@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { syncNow } from '../data/sync-engine'
 import { checkHealth, type HealthStatus } from '../health'
 import { isLocalWorkspace } from '../local/workspace'
 import { runSync } from '../offline/sync'
@@ -61,13 +62,18 @@ export function ConnectivityBadge() {
     syncingRef.current = true
     setState('syncing')
     try {
-      await runSync()
+      // The sync engine owns account databases; the legacy REST replay is the
+      // bootstrap/test fallback when no authenticated engine is running.
+      const result = await syncNow('manual')
+      if (!result.handled) {
+        await runSync()
+      }
       await queryClient.invalidateQueries()
-      const result = await checkHealth()
+      const health = await checkHealth()
       if (!activeRef.current) {
         return
       }
-      if (result === 'connected') {
+      if (health === 'connected') {
         setState('synced')
         timerRef.current = setTimeout(() => {
           if (activeRef.current) {

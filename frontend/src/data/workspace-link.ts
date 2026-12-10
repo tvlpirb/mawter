@@ -21,6 +21,7 @@ import type {
   OutboxRecord,
 } from '../local/types'
 import { recordServiceTypes } from '../maintenance-types'
+import { resetSyncReadyCache } from '../local/sync-meta'
 import { clearPersistedQueryCache, queryClient } from '../query-client'
 
 /**
@@ -1203,15 +1204,40 @@ async function recordLinkMetadata(userId: string): Promise<void> {
 }
 
 /**
- * Seed the account database from server truth, note the link in the local
- * workspace metadata, and drop pre-link query caches. Does not change the
- * workspace mode or delete the local workspace.
+ * Drop account sync state left by a previous sign-in. The seeded records stay;
+ * the first account pull starts from cursor zero and rebuilds conflicts.
+ */
+async function clearAccountSyncState(userId: string): Promise<void> {
+  try {
+    const db = await openLocalDatabase(accountDatabaseName(userId))
+    const transaction = db.transaction(
+      ['meta', 'conflicts', 'quarantine', 'outbox'],
+      'readwrite',
+    )
+    await Promise.all([
+      transaction.objectStore('meta').clear(),
+      transaction.objectStore('conflicts').clear(),
+      transaction.objectStore('quarantine').clear(),
+      transaction.objectStore('outbox').clear(),
+    ])
+    await transaction.done
+  } catch {
+    // Best-effort; a stale cursor would still be caught by the access version.
+  }
+  resetSyncReadyCache(accountDatabaseName(userId))
+}
+
+/**
+ * Seed the account database from server truth, clear bootstrap sync state, note
+ * the link in the local workspace metadata, and drop pre-link query caches.
+ * Does not change the workspace mode or delete the local workspace.
  */
 export async function finishWorkspaceLink(
   userId: string,
   records: ServerRecords,
 ): Promise<void> {
   await seedAccountDatabase(userId, records)
+  await clearAccountSyncState(userId)
   await recordLinkMetadata(userId)
   queryClient.clear()
   await clearPersistedQueryCache(userId)

@@ -330,7 +330,9 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   const { symbol } = useCurrency()
 
   const vehicleQuery = useVehicle(vehicleId)
-  const fillUpsQuery = useFillUps(vehicleId)
+  // The form needs quarantined entries too: it derives the previous odometer
+  // and must be able to open an entry that is awaiting review.
+  const fillUpsQuery = useFillUps(vehicleId, { includeQuarantined: true })
   const vehicle = vehicleQuery.data ?? null
   const fillUps = fillUpsQuery.data ?? []
 

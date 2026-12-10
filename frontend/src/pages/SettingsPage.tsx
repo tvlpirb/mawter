@@ -1,8 +1,11 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useAppAuth } from '../auth/useAppAuth'
 import { listFillUps, listVehicles } from '../data/repository'
+import { refreshDefaultSyncStatus } from '../data/sync-engine'
+import { useSyncStatus } from '../data/sync-status'
 import {
   isLocalWorkspace,
   requestWorkspaceLink,
@@ -42,7 +45,14 @@ export function SettingsPage() {
   const { installed, canInstall, ios, install } = usePwaInstall()
   const local = isLocalWorkspace()
   const storage = useStoragePersistence()
+  const syncStatus = useSyncStatus()
   const accountAvailable = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
+
+  useEffect(() => {
+    if (!local) {
+      void refreshDefaultSyncStatus()
+    }
+  }, [local])
 
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -185,10 +195,40 @@ export function SettingsPage() {
             </>
           ) : (
             <p className="muted">
-              Account workspace. Reads and writes go through the driveIQ API
-              while you are signed in.
+              Account workspace. After the first sync, reads and writes use the
+              on-device copy and sync in the background.
             </p>
           )}
+        </fieldset>
+
+        <fieldset className="fieldset">
+          <legend>Sync</legend>
+          {local ? (
+            <p className="muted">
+              Local only. This device is the working copy and nothing is sent
+              to a server.
+            </p>
+          ) : (
+            <p className="muted" role="status">
+              {syncStatus.state === 'synced'
+                ? 'Up to date.'
+                : syncStatus.state === 'syncing'
+                  ? 'Syncing…'
+                  : syncStatus.state === 'conflicted'
+                    ? `${syncStatus.conflicts} conflict${syncStatus.conflicts === 1 ? '' : 's'} waiting for review.`
+                    : syncStatus.state === 'failed'
+                      ? `${syncStatus.failed} change${syncStatus.failed === 1 ? '' : 's'} could not be sent.`
+                      : syncStatus.pending > 0
+                        ? `${syncStatus.pending} change${syncStatus.pending === 1 ? '' : 's'} pending.`
+                        : 'Waiting for the first sync.'}
+              {syncStatus.quarantined > 0
+                ? ` ${syncStatus.quarantined} fill-up${syncStatus.quarantined === 1 ? '' : 's'} quarantined.`
+                : ''}
+            </p>
+          )}
+          <Link className="button button--ghost" to="/sync" viewTransition>
+            Open Sync
+          </Link>
         </fieldset>
 
         {local ? (

@@ -1,0 +1,340 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { formatDateShort } from '../dates'
+import {
+  discardOutboxOperation,
+  readAllQuarantinedFillUps,
+  readLocalConflicts,
+  readOutboxRecords,
+  retryFailedOperations,
+} from '../data/repository'
+import { syncNow, refreshDefaultSyncStatus } from '../data/sync-engine'
+import { useSyncStatus } from '../data/sync-status'
+import type {
+  LocalFillUp,
+  LocalVehicle,
+  OutboxRecord,
+  SyncConflict,
+} from '../local/types'
+import { isLocalWorkspace } from '../local/workspace'
+import { BackLink } from '../components/BackLink'
+import { ErrorState, LoadingState } from '../components/PageState'
+import { listVehicles } from '../data/repository'
+import { useOnline } from '../offline/connectivity'
+import { useStoragePersistence } from '../pwa/storage'
+import { formatOdometer } from '../units'
+import { useUnits } from '../units-context'
+
+const ENTITY_LABELS: Record<SyncConflict['entity'], string> = {
+  vehicle: 'Vehicle',
+  fill_up: 'Fill-up',
+  maintenance: 'Maintenance',
+  reminder: 'Reminder',
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  create: 'Add',
+  update: 'Edit',
+  delete: 'Delete',
+  archive: 'Archive',
+  restore: 'Restore',
+}
+
+function operationLabel(record: OutboxRecord): string {
+  return `${ACTION_LABELS[record.action] ?? record.action} ${
+    ENTITY_LABELS[record.entity] ?? record.entity
+  }`
+}
+
+function conflictLabel(conflict: SyncConflict): string {
+  return `${ACTION_LABELS[conflict.action] ?? conflict.action} ${
+    ENTITY_LABELS[conflict.entity] ?? conflict.entity
+  }`
+}
+
+export function SyncPage() {
+  const local = isLocalWorkspace()
+  const online = useOnline()
+  const status = useSyncStatus()
+  const storage = useStoragePersistence()
+  const { units } = useUnits()
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [outbox, setOutbox] = useState<OutboxRecord[]>([])
+  const [conflicts, setConflicts] = useState<SyncConflict[]>([])
+  const [quarantined, setQuarantined] = useState<LocalFillUp[]>([])
+  const [vehicles, setVehicles] = useState<LocalVehicle[]>([])
+
+  const load = async () => {
+    try {
+      const [ops, conflictRows, quarantinedRows, vehicleRows] =
+        await Promise.all([
+          readOutboxRecords(),
+          readLocalConflicts(),
+          readAllQuarantinedFillUps(),
+          listVehicles('all') as Promise<LocalVehicle[]>,
+        ])
+      setOutbox(ops)
+      setConflicts(conflictRows)
+      setQuarantined(quarantinedRows)
+      setVehicles(vehicleRows)
+      setError('')
+      await refreshDefaultSyncStatus()
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Could not read sync state.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // oxlint-disable react/set-state-in-effect
+  useEffect(() => {
+    void load()
+    // Poll while the page is open so counts follow background syncs.
+    const timer = setInterval(() => void load(), 5_000)
+    return () => clearInterval(timer)
+  }, [])
+  // oxlint-enable react/set-state-in-effect
+
+  const sync = async () => {
+    setBusy(true)
+    try {
+      await syncNow('manual')
+      await load()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const discard = async (id: string) => {
+    await discardOutboxOperation(id)
+    await load()
+  }
+
+  const retry = async () => {
+    setBusy(true)
+    try {
+      await retryFailedOperations()
+      await syncNow('manual')
+      await load()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const vehicleName = (vehicleId: string | null): string =>
+    vehicles.find((vehicle) => vehicle.id === vehicleId)?.name ??
+    (vehicleId ? 'Vehicle' : 'Unknown vehicle')
+
+  const pending = outbox.filter(
+    (record) => record.status === 'pending' || record.status === 'sending',
+  )
+  const failed = outbox.filter((record) => record.status === 'failed')
+  const openConflicts = conflicts.filter((conflict) => conflict.status === 'open')
+
+  if (loading) {
+    return <LoadingState label="Reading sync state…" />
+  }
+
+  return (
+    <section className="page sync-page">
+      <p className="breadcrumb">
+        <BackLink to="/settings">← Back</BackLink>
+      </p>
+
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Sync</p>
+          <h1>Sync &amp; review</h1>
+        </div>
+        {local ? null : (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => void sync()}
+            disabled={busy || !online || status.syncing}
+          >
+            {status.syncing || busy ? 'Syncing…' : 'Sync now'}
+          </button>
+        )}
+      </header>
+
+      {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+
+      {local ? (
+        <div className="panel">
+          <p className="muted">
+            This workspace is stored only on this device. Sign in from Settings
+            to preview and link it to an account; the on-device copy stays here
+            as a backup.
+          </p>
+        </div>
+      ) : null}
+
+      <div className="panel">
+        <fieldset className="fieldset">
+          <legend>Status</legend>
+          <p className="muted" role="status">
+            {status.state === 'synced'
+              ? 'Up to date.'
+              : status.state === 'syncing'
+                ? 'Syncing with the server…'
+                : status.state === 'conflicted'
+                  ? `${status.conflicts} record${status.conflicts === 1 ? '' : 's'} need review.`
+                  : status.state === 'failed'
+                    ? `${status.failed} change${status.failed === 1 ? '' : 's'} could not be sent.`
+                    : status.pending > 0
+                      ? `${status.pending} change${status.pending === 1 ? '' : 's'} waiting to sync.`
+                      : 'Waiting for the first sync.'}
+            {!online ? ' You are offline; changes stay on this device.' : ''}
+          </p>
+          {status.lastSyncedAt ? (
+            <p className="muted">
+              Last synced {new Date(status.lastSyncedAt).toLocaleString()}.
+            </p>
+          ) : null}
+          {status.lastError ? (
+            <p className="field__error" role="alert">
+              {status.lastError}
+            </p>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="fieldset">
+          <legend>Pending changes</legend>
+          {pending.length === 0 ? (
+            <p className="muted">Nothing waiting to sync.</p>
+          ) : (
+            <ul className="sync-page__list">
+              {pending.map((record) => (
+                <li key={record.id} className="sync-page__row">
+                  <span>{operationLabel(record)}</span>
+                  <button
+                    type="button"
+                    className="button button--ghost button--sm"
+                    onClick={() => void discard(record.id)}
+                  >
+                    Discard
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
+
+        <fieldset className="fieldset">
+          <legend>Failed changes</legend>
+          {failed.length === 0 ? (
+            <p className="muted">No failed changes.</p>
+          ) : (
+            <>
+              <ul className="sync-page__list">
+                {failed.map((record) => (
+                  <li key={record.id} className="sync-page__row">
+                    <span>
+                      {operationLabel(record)}
+                      {record.last_error ? ` — ${record.last_error}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      className="button button--ghost button--sm"
+                      onClick={() => void discard(record.id)}
+                    >
+                      Discard
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => void retry()}
+                disabled={busy || !online}
+              >
+                Retry failed changes
+              </button>
+            </>
+          )}
+        </fieldset>
+      </div>
+
+      <div className="panel">
+        <fieldset className="fieldset">
+          <legend>Conflicts ({openConflicts.length})</legend>
+          {openConflicts.length === 0 ? (
+            <p className="muted">
+              No record was edited on two devices. Resolved history is kept for
+              30 days.
+            </p>
+          ) : (
+            <ul className="sync-page__list">
+              {openConflicts.map((conflict) => (
+                <li key={conflict.id} className="sync-page__row">
+                  <span>{conflictLabel(conflict)}</span>
+                  <span className="muted">
+                    {vehicleName(conflict.vehicle_id)} ·{' '}
+                    {formatDateShort(conflict.created_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {openConflicts.length > 0 ? (
+            <p className="muted">
+              Both versions are kept on the server and on this device. The
+              side-by-side review screen arrives in the next sync update.
+            </p>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="fieldset">
+          <legend>Quarantined fill-ups ({quarantined.length})</legend>
+          {quarantined.length === 0 ? (
+            <p className="muted">No fill-ups are waiting for review.</p>
+          ) : (
+            <ul className="sync-page__list">
+              {quarantined.map((fillUp) => (
+                <li key={fillUp.id} className="sync-page__row">
+                  <span>
+                    {vehicleName(fillUp.vehicle_id)} ·{' '}
+                    {formatDateShort(fillUp.filled_at)} ·{' '}
+                    {formatOdometer(fillUp.odometer_km, units)}
+                  </span>
+                  <span className="muted">
+                    {fillUp.quarantine_reason ?? 'Out of odometer order'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted">
+            Quarantined fill-ups are excluded from totals and charts until they
+            are corrected or discarded.
+          </p>
+        </fieldset>
+      </div>
+
+      <div className="panel">
+        <fieldset className="fieldset">
+          <legend>Storage &amp; backup</legend>
+          <p className="muted" role="status">
+            {storage.status === 'granted'
+              ? 'Persistent storage is on.'
+              : storage.status === 'not-granted'
+                ? 'Persistent storage is not granted; the browser may clear this data under pressure.'
+                : storage.status === 'unsupported'
+                  ? 'This browser does not report storage persistence.'
+                  : 'Checking storage persistence…'}
+          </p>
+          <p className="muted">
+            Export a CSV from <Link to="/settings">Settings</Link> for a manual
+            backup.
+          </p>
+        </fieldset>
+      </div>
+    </section>
+  )
+}

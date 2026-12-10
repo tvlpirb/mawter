@@ -18,6 +18,10 @@ import { SignOutDialog } from './components/SignOutDialog'
 import { WorkspaceChoice } from './components/WorkspaceChoice'
 import { hasLocalData } from './data/repository'
 import {
+  resetSyncEngine,
+  startDefaultSyncEngine,
+} from './data/sync-engine'
+import {
   WORKSPACE_LINK_EVENT,
   cancelWorkspaceLink,
   isWorkspaceLinkPending,
@@ -86,6 +90,9 @@ function LocalWorkspaceApp() {
   setAuthTokenGetter(null)
 
   useEffect(() => {
+    // Local mode never awaits the sync service; make sure a previous account
+    // engine is stopped before this database is used.
+    resetSyncEngine()
     let cancelled = false
     const primePersistence = async () => {
       const hasData = await hasLocalData()
@@ -110,6 +117,10 @@ function LocalWorkspaceApp() {
 function AnonymousApp() {
   setCurrentUserId(null)
   setAuthTokenGetter(null)
+  useEffect(() => {
+    // Without an authenticated account the engine is a hard no-op.
+    resetSyncEngine()
+  }, [])
   return (
     <AppProviders persistOptions={anonymousPersistOptions}>
       <RouterProvider router={router} />
@@ -147,12 +158,24 @@ function AuthenticatedApp() {
 
   useEffect(() => {
     const onUnauthorized = () => {
+      resetSyncEngine()
       queryClient.clear()
       void signOut()
     }
     window.addEventListener('driveiq:unauthorized', onUnauthorized)
     return () => window.removeEventListener('driveiq:unauthorized', onUnauthorized)
   }, [signOut])
+
+  // Start the account sync engine once Clerk has produced a user id. The
+  // engine hydrates the local database and flips reads/writes to local-first
+  // after the first complete pull.
+  useEffect(() => {
+    if (!userId) {
+      return
+    }
+    const engine = startDefaultSyncEngine(userId)
+    return () => engine.stop()
+  }, [userId])
 
   const chooseSignOut = async (choice: SignOutChoice) => {
     setSignOutBusy(true)

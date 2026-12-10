@@ -11,6 +11,8 @@ export type MaintenanceReminder = {
   baseline_odometer_km: number | null
   created_at: string
   updated_at: string
+  /** Server-assigned sync revision; absent on old cached records. */
+  server_revision?: number
 }
 
 export type ReminderInput = {

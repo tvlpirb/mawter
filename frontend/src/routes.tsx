@@ -13,6 +13,7 @@ import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StatsPage } from './pages/StatsPage'
+import { SyncPage } from './pages/SyncPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { VehicleDetailPage } from './pages/VehicleDetailPage'
 import { VehicleFormPage } from './pages/VehicleFormPage'
@@ -66,6 +67,7 @@ export const appRoutes = (
     <Route path="reminders" element={<RemindersPage />} />
     <Route path="search" element={<SearchPage />} />
     <Route path="settings" element={<SettingsPage />} />
+    <Route path="sync" element={<SyncPage />} />
     <Route path="stats" element={<FleetStatsPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </Route>

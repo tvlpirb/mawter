@@ -226,6 +226,14 @@ function outboxCreate(vehicleId: string): OutboxRecord {
     },
     created_at: now,
     syncable: false,
+    entity: 'vehicle',
+    entity_id: vehicleId,
+    vehicle_id: vehicleId,
+    action: 'create',
+    base_revision: null,
+    attempts: 0,
+    last_error: null,
+    status: 'pending',
   }
 }
 

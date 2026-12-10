@@ -12,6 +12,11 @@ export type FillUp = {
   notes: string | null
   created_at: string
   updated_at: string
+  /** Server-assigned sync revision; absent on old cached records. */
+  server_revision?: number
+  /** Set when the merged log put this entry out of order. */
+  quarantined_at?: string | null
+  quarantine_reason?: string | null
 }
 
 export type FillUpInput = {
@@ -27,9 +32,13 @@ export type FillUpInput = {
 
 export type FillUpUpdate = Partial<FillUpInput>
 
-export async function listFillUps(vehicleId: string): Promise<FillUp[]> {
+export async function listFillUps(
+  vehicleId: string,
+  includeQuarantined = false,
+): Promise<FillUp[]> {
+  const suffix = includeQuarantined ? '?include_quarantined=true' : ''
   const body = await apiRequest<{ items: FillUp[] }>(
-    `/api/v1/vehicles/${encodeURIComponent(vehicleId)}/fill-ups`,
+    `/api/v1/vehicles/${encodeURIComponent(vehicleId)}/fill-ups${suffix}`,
   )
   return body.items
 }

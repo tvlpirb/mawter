@@ -12,11 +12,17 @@ import type {
 import type { Vehicle, VehicleInput, VehicleUpdate } from '../api/vehicles'
 
 /**
- * Local records keep the API entity shape and add the fields later sync
- * phases need. They are written from the first schema version so phase 2/3
- * do not have to migrate every record.
+ * Local records keep the API entity shape and add the fields sync needs. They
+ * are written from the first schema version so later phases do not have to
+ * migrate every record.
  */
-export type SyncState = 'local' | 'pending' | 'synced' | 'conflict' | 'quarantined'
+export type SyncState =
+  | 'local'
+  | 'pending'
+  | 'synced'
+  | 'conflict'
+  | 'quarantined'
+  | 'failed'
 
 export type SyncMetadata = {
   /** Server-assigned revision (phase 3). */
@@ -92,10 +98,16 @@ export type OfflineOp =
       reminderId: string
     }
 
+export type OutboxStatus = 'pending' | 'sending' | 'failed'
+
+export type SyncEntity = 'vehicle' | 'fill_up' | 'maintenance' | 'reminder'
+
+export type SyncAction = 'create' | 'update' | 'delete' | 'archive' | 'restore'
+
 export type OutboxRecord = {
   /** Auto-incremented by IndexedDB; insertion order is replay order. */
   seq?: number
-  /** Stable operation id, also used for idempotent replay later. */
+  /** Stable operation id, also used for idempotent replay. */
   id: string
   op: OfflineOp
   created_at: string
@@ -104,17 +116,35 @@ export type OutboxRecord = {
    * They are never replayed against the API until that link exists.
    */
   syncable: boolean
-}
-
-export type SyncConflict = {
-  id: string
-  entity: 'vehicle' | 'fill_up' | 'maintenance' | 'reminder'
+  /** Entity family and identity, used for coalescing and rebasing. */
+  entity: SyncEntity
   entity_id: string
   vehicle_id: string | null
-  server_version: unknown
-  local_version: unknown
+  action: SyncAction
+  /** The revision the edit was based on; null for creates. */
+  base_revision: number | null
+  attempts: number
+  last_error: string | null
+  status: OutboxStatus
+}
+
+/** The server-owned conflict shape, mirrored locally for review. */
+export type SyncConflict = {
+  id: string
+  entity: SyncEntity
+  entity_id: string
+  vehicle_id: string | null
+  action: string
+  base_revision: number | null
+  server_revision: number | null
+  server_deleted: boolean
+  incoming_deleted: boolean
+  server_payload: unknown | null
+  incoming_payload: unknown | null
+  status: 'open' | 'resolved'
+  resolution: 'server' | 'local' | null
+  resolved_at: string | null
   created_at: string
-  resolved_at?: string | null
 }
 
 export type QuarantinedRecord = {

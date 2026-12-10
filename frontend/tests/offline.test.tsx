@@ -180,7 +180,9 @@ describe('offline mutations', () => {
       updated_at: '2026-01-01T00:00:00Z',
     }
     qc.setQueryData(queryKeys.vehicles.detail(vehicle.id), vehicle)
-    qc.setQueryData(queryKeys.fillUps.list(vehicle.id), [])
+    // The fill-up form reads quarantined entries too, so it seeds the
+    // inclusive key.
+    qc.setQueryData(queryKeys.fillUps.list(vehicle.id, true), [])
 
     window.dispatchEvent(new Event('offline'))
     const fetchMock = vi.fn()

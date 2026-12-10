@@ -5676,3 +5676,72 @@ a:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Sync status control and review screen */
+a.sync-status {
+  text-decoration: none;
+}
+
+.sync-status--pending {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.sync-status--conflicted,
+.sync-status--failed {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+.sync-status--synced {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.sync-status .spinner {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.35em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: connectivity-spin 700ms linear infinite;
+}
+
+.sync-page__list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.sync-page__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sync-page__row:last-child {
+  border-bottom: none;
+}
+
+.sync-page__row .muted {
+  text-align: right;
+}
+
+@media (max-width: 480px) {
+  .sync-page__row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sync-page__row .muted {
+    text-align: left;
+  }
+}

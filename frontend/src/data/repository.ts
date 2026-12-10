@@ -22,18 +22,21 @@ import type {
 } from '../api/vehicles'
 import { todayISO } from '../dates'
 import { openLocalDatabase } from '../local/db'
+import { isSyncReady } from '../local/sync-meta'
 import type {
   LocalFillUp,
   LocalMaintenanceRecord,
   LocalReminder,
   LocalVehicle,
+  OutboxRecord,
+  SyncConflict,
   SyncState,
 } from '../local/types'
 import { isLocalWorkspace } from '../local/workspace'
 import { orderedServiceTypes, recordServiceTypes } from '../maintenance-types'
 import { newId } from '../offline/id'
 import { isOnline } from '../offline/connectivity'
-import { enqueueOp } from '../offline/queue'
+import { enqueueOp, listOutbox, removeOp, setOutboxStatus } from '../offline/queue'
 import { noteMeaningfulWrite } from '../pwa/storage'
 
 /**
@@ -75,9 +78,33 @@ function localState(): SyncState {
   return isLocalWorkspace() ? 'local' : 'pending'
 }
 
-/** Use the REST API only for account workspaces that are online. */
-function apiEnabled(): boolean {
-  return !isLocalWorkspace() && isOnline()
+/** True when reads and writes should use the local working copy. */
+async function localFirst(): Promise<boolean> {
+  return isLocalWorkspace() || (await isSyncReady())
+}
+
+/**
+ * Use the REST API only for account workspaces that are online and have not
+ * finished their first complete pull. That bootstrap path is also the page
+ * test seam; once `sync_ready` is set everything goes through IndexedDB.
+ */
+async function apiEnabled(): Promise<boolean> {
+  if (isLocalWorkspace() || !isOnline()) {
+    return false
+  }
+  return !(await isSyncReady())
+}
+
+function assertEditable(
+  entity: { sync_state?: SyncState },
+  what: string,
+): void {
+  if (entity.sync_state === 'conflict') {
+    throw new ApiError(
+      409,
+      `This ${what} has an unresolved sync conflict. Review it in Sync before editing.`,
+    )
+  }
 }
 
 function afterLocalWrite(): void {
@@ -120,18 +147,29 @@ export async function readLocalVehicle(
   return db.get('vehicles', vehicleId)
 }
 
+export type ListFillUpsOptions = {
+  /** Include entries awaiting out-of-order review (edit form and /sync). */
+  includeQuarantined?: boolean
+}
+
 export async function readLocalFillUps(
   vehicleId: string,
+  options: ListFillUpsOptions = {},
 ): Promise<LocalFillUp[]> {
   const db = await openLocalDatabase()
   const fillUps = await db.getAllFromIndex('fill_ups', 'by_vehicle', vehicleId)
-  return fillUps.sort((a, b) =>
-    a.filled_at === b.filled_at
-      ? a.odometer_km - b.odometer_km
-      : a.filled_at < b.filled_at
-        ? -1
-        : 1,
-  )
+  return fillUps
+    .filter(
+      (fillUp) =>
+        options.includeQuarantined || !fillUp.quarantined_at,
+    )
+    .sort((a, b) =>
+      a.filled_at === b.filled_at
+        ? a.odometer_km - b.odometer_km
+        : a.filled_at < b.filled_at
+          ? -1
+          : 1,
+    )
 }
 
 export async function readLocalMaintenance(
@@ -167,7 +205,7 @@ export async function readLocalReminders(
 export async function listVehicles(
   status: VehicleStatus = 'active',
 ): Promise<Vehicle[]> {
-  if (isLocalWorkspace()) {
+  if (await localFirst()) {
     return readLocalVehicles(status)
   }
   try {
@@ -184,7 +222,7 @@ export async function listVehicles(
 }
 
 export async function getVehicle(vehicleId: string): Promise<Vehicle> {
-  if (isLocalWorkspace()) {
+  if (await localFirst()) {
     const local = await readLocalVehicle(vehicleId)
     if (!local) {
       throw localNotFound('vehicle')
@@ -204,16 +242,22 @@ export async function getVehicle(vehicleId: string): Promise<Vehicle> {
   }
 }
 
-export async function listFillUps(vehicleId: string): Promise<FillUp[]> {
-  if (isLocalWorkspace()) {
-    return readLocalFillUps(vehicleId)
+export async function listFillUps(
+  vehicleId: string,
+  options: ListFillUpsOptions = {},
+): Promise<FillUp[]> {
+  if (await localFirst()) {
+    return readLocalFillUps(vehicleId, options)
   }
   try {
-    const items = await fillUpApi.listFillUps(vehicleId)
+    const items = await fillUpApi.listFillUps(
+      vehicleId,
+      options.includeQuarantined ?? false,
+    )
     await mirrorFillUps(items)
     return items
   } catch (error) {
-    const local = await readLocalFillUps(vehicleId).catch(() => [])
+    const local = await readLocalFillUps(vehicleId, options).catch(() => [])
     if (local.length > 0) {
       return local
     }
@@ -224,7 +268,7 @@ export async function listFillUps(vehicleId: string): Promise<FillUp[]> {
 export async function listMaintenance(
   vehicleId: string,
 ): Promise<MaintenanceRecord[]> {
-  if (isLocalWorkspace()) {
+  if (await localFirst()) {
     return readLocalMaintenance(vehicleId)
   }
   try {
@@ -243,7 +287,7 @@ export async function listMaintenance(
 export async function listReminders(
   vehicleId: string,
 ): Promise<MaintenanceReminder[]> {
-  if (isLocalWorkspace()) {
+  if (await localFirst()) {
     return readLocalReminders(vehicleId)
   }
   try {
@@ -419,7 +463,7 @@ async function putLocalVehicle(vehicle: LocalVehicle): Promise<void> {
 export async function createVehicle(input: VehicleInput): Promise<Vehicle> {
   const id = input.id ?? newId()
   const body: VehicleInput & { id: string } = { ...input, id }
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const created = await vehicleApi.createVehicle(body)
     await mirrorVehicle(created)
     return created
@@ -436,7 +480,7 @@ export async function updateVehicle(
   vehicleId: string,
   input: VehicleUpdate,
 ): Promise<Vehicle> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const updated = await vehicleApi.updateVehicle(vehicleId, input)
     await mirrorVehicle(updated)
     return updated
@@ -446,6 +490,7 @@ export async function updateVehicle(
   if (!current) {
     throw localNotFound('vehicle')
   }
+  assertEditable(current, 'vehicle')
   const patch = definedOnly(stripId(input))
   const updated: LocalVehicle = {
     ...current,
@@ -454,18 +499,21 @@ export async function updateVehicle(
     sync_state: localState(),
   }
   await putLocalVehicle(updated)
-  await enqueueOp({
-    id: newId(),
-    kind: 'update-vehicle',
-    vehicleId,
-    body: patch,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'update-vehicle',
+      vehicleId,
+      body: patch,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
   return updated
 }
 
 export async function archiveVehicle(vehicleId: string): Promise<Vehicle> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const updated = await vehicleApi.archiveVehicle(vehicleId)
     await mirrorVehicle(updated)
     return updated
@@ -474,6 +522,7 @@ export async function archiveVehicle(vehicleId: string): Promise<Vehicle> {
   if (!current) {
     throw localNotFound('vehicle')
   }
+  assertEditable(current, 'vehicle')
   const updated: LocalVehicle = {
     ...current,
     archived_at: nowISO(),
@@ -481,13 +530,16 @@ export async function archiveVehicle(vehicleId: string): Promise<Vehicle> {
     sync_state: localState(),
   }
   await putLocalVehicle(updated)
-  await enqueueOp({ id: newId(), kind: 'archive-vehicle', vehicleId })
+  await enqueueOp(
+    { id: newId(), kind: 'archive-vehicle', vehicleId },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
   return updated
 }
 
 export async function restoreVehicle(vehicleId: string): Promise<Vehicle> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const updated = await vehicleApi.restoreVehicle(vehicleId)
     await mirrorVehicle(updated)
     return updated
@@ -496,6 +548,7 @@ export async function restoreVehicle(vehicleId: string): Promise<Vehicle> {
   if (!current) {
     throw localNotFound('vehicle')
   }
+  assertEditable(current, 'vehicle')
   const updated: LocalVehicle = {
     ...current,
     archived_at: null,
@@ -503,7 +556,10 @@ export async function restoreVehicle(vehicleId: string): Promise<Vehicle> {
     sync_state: localState(),
   }
   await putLocalVehicle(updated)
-  await enqueueOp({ id: newId(), kind: 'restore-vehicle', vehicleId })
+  await enqueueOp(
+    { id: newId(), kind: 'restore-vehicle', vehicleId },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
   return updated
 }
@@ -537,13 +593,21 @@ export async function removeLocalVehicle(vehicleId: string): Promise<void> {
 }
 
 export async function deleteVehicle(vehicleId: string): Promise<void> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     await vehicleApi.deleteVehicle(vehicleId)
     await removeLocalVehicle(vehicleId)
     return
   }
+  const current = await readLocalVehicle(vehicleId)
+  if (!current) {
+    throw localNotFound('vehicle')
+  }
+  assertEditable(current, 'vehicle')
   await removeLocalVehicle(vehicleId)
-  await enqueueOp({ id: newId(), kind: 'delete-vehicle', vehicleId })
+  await enqueueOp(
+    { id: newId(), kind: 'delete-vehicle', vehicleId },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
 }
 
@@ -578,7 +642,7 @@ export async function createFillUp(
 ): Promise<FillUp> {
   const id = input.id ?? newId()
   const body: FillUpInput & { id: string } = { ...input, id }
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const created = await fillUpApi.createFillUp(vehicleId, body)
     await mirrorFillUp(created)
     return created
@@ -596,7 +660,7 @@ export async function updateFillUp(
   fillUpId: string,
   input: FillUpUpdate,
 ): Promise<FillUp> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const updated = await fillUpApi.updateFillUp(vehicleId, fillUpId, input)
     await mirrorFillUp(updated)
     return updated
@@ -606,6 +670,7 @@ export async function updateFillUp(
   if (!current || current.vehicle_id !== vehicleId) {
     throw localNotFound('fill-up')
   }
+  assertEditable(current, 'fill-up')
   const patch = definedOnly(stripId(input))
   const updated: LocalFillUp = {
     ...current,
@@ -614,13 +679,16 @@ export async function updateFillUp(
     sync_state: localState(),
   }
   await db.put('fill_ups', updated)
-  await enqueueOp({
-    id: newId(),
-    kind: 'update-fill-up',
-    vehicleId,
-    fillUpId,
-    body: patch,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'update-fill-up',
+      vehicleId,
+      fillUpId,
+      body: patch,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
   return updated
 }
@@ -634,18 +702,27 @@ export async function deleteFillUp(
   vehicleId: string,
   fillUpId: string,
 ): Promise<void> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     await fillUpApi.deleteFillUp(vehicleId, fillUpId)
     await removeLocalFillUp(fillUpId)
     return
   }
+  const db = await openLocalDatabase()
+  const current = await db.get('fill_ups', fillUpId)
+  if (!current || current.vehicle_id !== vehicleId) {
+    throw localNotFound('fill-up')
+  }
+  assertEditable(current, 'fill-up')
   await removeLocalFillUp(fillUpId)
-  await enqueueOp({
-    id: newId(),
-    kind: 'delete-fill-up',
-    vehicleId,
-    fillUpId,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'delete-fill-up',
+      vehicleId,
+      fillUpId,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
 }
 
@@ -692,7 +769,7 @@ export async function createMaintenance(
 ): Promise<MaintenanceRecord> {
   const id = input.id ?? newId()
   const body: MaintenanceInput & { id: string } = { ...input, id }
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const created = await maintenanceApi.createMaintenance(vehicleId, body)
     await mirrorMaintenance(created)
     return created
@@ -715,7 +792,7 @@ export async function updateMaintenance(
   recordId: string,
   input: MaintenanceUpdate,
 ): Promise<MaintenanceRecord> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const updated = await maintenanceApi.updateMaintenance(
       vehicleId,
       recordId,
@@ -729,6 +806,7 @@ export async function updateMaintenance(
   if (!current || current.vehicle_id !== vehicleId) {
     throw localNotFound('maintenance record')
   }
+  assertEditable(current, 'maintenance record')
   const patch = definedOnly(stripId(input))
   const serviceType = patch.service_type ?? current.service_type
   const serviceTypes =
@@ -751,13 +829,16 @@ export async function updateMaintenance(
     sync_state: localState(),
   }
   await db.put('maintenance', updated)
-  await enqueueOp({
-    id: newId(),
-    kind: 'update-maintenance',
-    vehicleId,
-    recordId,
-    body: patch,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'update-maintenance',
+      vehicleId,
+      recordId,
+      body: patch,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
   return updated
 }
@@ -771,18 +852,27 @@ export async function deleteMaintenance(
   vehicleId: string,
   recordId: string,
 ): Promise<void> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     await maintenanceApi.deleteMaintenance(vehicleId, recordId)
     await removeLocalMaintenance(recordId)
     return
   }
+  const db = await openLocalDatabase()
+  const current = await db.get('maintenance', recordId)
+  if (!current || current.vehicle_id !== vehicleId) {
+    throw localNotFound('maintenance record')
+  }
+  assertEditable(current, 'maintenance record')
   await removeLocalMaintenance(recordId)
-  await enqueueOp({
-    id: newId(),
-    kind: 'delete-maintenance',
-    vehicleId,
-    recordId,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'delete-maintenance',
+      vehicleId,
+      recordId,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
 }
 
@@ -816,7 +906,7 @@ export async function createReminder(
 ): Promise<MaintenanceReminder> {
   const id = input.id ?? newId()
   const body: ReminderInput & { id: string } = { ...input, id }
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const created = await reminderApi.createReminder(vehicleId, body)
     await mirrorReminder(created)
     return created
@@ -834,7 +924,7 @@ export async function updateReminder(
   reminderId: string,
   input: ReminderUpdate,
 ): Promise<MaintenanceReminder> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     const updated = await reminderApi.updateReminder(
       vehicleId,
       reminderId,
@@ -848,6 +938,7 @@ export async function updateReminder(
   if (!current || current.vehicle_id !== vehicleId) {
     throw localNotFound('reminder')
   }
+  assertEditable(current, 'reminder')
   const patch = definedOnly(stripId(input))
   const updated: LocalReminder = {
     ...current,
@@ -857,13 +948,16 @@ export async function updateReminder(
     sync_state: localState(),
   }
   await db.put('reminders', updated)
-  await enqueueOp({
-    id: newId(),
-    kind: 'update-reminder',
-    vehicleId,
-    reminderId,
-    body: patch,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'update-reminder',
+      vehicleId,
+      reminderId,
+      body: patch,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
   return updated
 }
@@ -877,17 +971,85 @@ export async function deleteReminder(
   vehicleId: string,
   reminderId: string,
 ): Promise<void> {
-  if (apiEnabled()) {
+  if (await apiEnabled()) {
     await reminderApi.deleteReminder(vehicleId, reminderId)
     await removeLocalReminder(reminderId)
     return
   }
+  const db = await openLocalDatabase()
+  const current = await db.get('reminders', reminderId)
+  if (!current || current.vehicle_id !== vehicleId) {
+    throw localNotFound('reminder')
+  }
+  assertEditable(current, 'reminder')
   await removeLocalReminder(reminderId)
-  await enqueueOp({
-    id: newId(),
-    kind: 'delete-reminder',
-    vehicleId,
-    reminderId,
-  })
+  await enqueueOp(
+    {
+      id: newId(),
+      kind: 'delete-reminder',
+      vehicleId,
+      reminderId,
+    },
+    { baseRevision: current.server_revision ?? null },
+  )
   afterLocalWrite()
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sync review data                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** Every mirrored conflict, newest first (the /sync review queue). */
+export async function readLocalConflicts(): Promise<SyncConflict[]> {
+  try {
+    const db = await openLocalDatabase()
+    const conflicts = await db.getAll('conflicts')
+    return conflicts.sort((a, b) =>
+      a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0,
+    )
+  } catch {
+    return []
+  }
+}
+
+/** Fill-ups awaiting out-of-order review across every vehicle. */
+export async function readAllQuarantinedFillUps(): Promise<LocalFillUp[]> {
+  try {
+    const db = await openLocalDatabase()
+    const fillUps = await db.getAll('fill_ups')
+    return fillUps
+      .filter((fillUp) => Boolean(fillUp.quarantined_at))
+      .sort((a, b) =>
+        a.filled_at === b.filled_at
+          ? a.odometer_km - b.odometer_km
+          : a.filled_at < b.filled_at
+            ? -1
+            : 1,
+      )
+  } catch {
+    return []
+  }
+}
+
+export async function readOutboxRecords(): Promise<OutboxRecord[]> {
+  return listOutbox()
+}
+
+/** Discard a queued write the user no longer wants to send. */
+export async function discardOutboxOperation(id: string): Promise<void> {
+  await removeOp(id)
+}
+
+/** Put a failed operation back in the pending queue. */
+export async function retryOutboxOperation(id: string): Promise<void> {
+  await setOutboxStatus(id, 'pending', { attempts: 0, last_error: null })
+}
+
+export async function retryFailedOperations(): Promise<void> {
+  const records = await listOutbox()
+  await Promise.all(
+    records
+      .filter((record) => record.status === 'failed')
+      .map((record) => retryOutboxOperation(record.id)),
+  )
 }

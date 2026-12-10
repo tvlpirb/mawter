@@ -21,7 +21,13 @@ export const queryKeys = {
   },
   fillUps: {
     all: ['fill-ups'] as const,
-    list: (vehicleId: string) => ['fill-ups', 'list', vehicleId] as const,
+    list: (vehicleId: string, includeQuarantined = false) =>
+      [
+        'fill-ups',
+        'list',
+        vehicleId,
+        includeQuarantined ? 'all' : 'active',
+      ] as const,
   },
   maintenance: {
     all: ['maintenance'] as const,
@@ -48,10 +54,15 @@ export function useVehicle(id: string | undefined) {
   })
 }
 
-export function useFillUps(vehicleId: string | undefined) {
+export function useFillUps(
+  vehicleId: string | undefined,
+  options: { includeQuarantined?: boolean } = {},
+) {
+  const includeQuarantined = options.includeQuarantined ?? false
   return useQuery({
-    queryKey: queryKeys.fillUps.list(vehicleId ?? ''),
-    queryFn: () => repo.listFillUps(vehicleId ?? ''),
+    queryKey: queryKeys.fillUps.list(vehicleId ?? '', includeQuarantined),
+    queryFn: () =>
+      repo.listFillUps(vehicleId ?? '', { includeQuarantined }),
     enabled: Boolean(vehicleId),
   })
 }

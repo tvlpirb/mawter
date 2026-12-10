@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { queryKeys } from '../api/queries'
+import { getCurrentUserId } from '../auth/session'
 import {
   getVehicle,
   listFillUps,
@@ -16,13 +17,15 @@ import { useOnline } from './connectivity'
  * Warms the read layer with every active vehicle and its logs so the app is
  * fully usable offline after a brief online moment. Runs on startup and again
  * whenever the device comes back online. Local workspaces already read from
- * IndexedDB, so they skip this entirely and never call the API.
+ * IndexedDB, so they skip this entirely and never call the API. Signed-in
+ * accounts also skip it: the sync engine's bootstrap pull owns the first read,
+ * and the prefetch would race it.
  */
 export function DataPrefetch() {
   const online = useOnline()
 
   useEffect(() => {
-    if (!online || isLocalWorkspace()) {
+    if (!online || isLocalWorkspace() || getCurrentUserId()) {
       return
     }
     let cancelled = false

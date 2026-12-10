@@ -1,3 +1,4 @@
+import { resetSyncEngine } from '../data/sync-engine'
 import { accountDatabaseName, deleteLocalDatabase } from '../local/db'
 import { clearPersistedQueryCache, queryClient } from '../query-client'
 
@@ -21,6 +22,9 @@ export async function applySignOutChoice(
   choice: SignOutChoice,
   userId: string | null,
 ): Promise<void> {
+  // Stop any in-flight sync before the account database may be deleted, so a
+  // late pull cannot reopen or repopulate it.
+  resetSyncEngine()
   if (choice === 'keep') {
     return
   }
