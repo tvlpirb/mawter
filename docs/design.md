@@ -82,7 +82,8 @@ Labels used below:
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
-| Sync | Sync status, manual retry, conflicts, quarantine review, and local-storage/backup state; not a bottom tab |
+| Sync | Sync status, manual retry, open-conflict review and resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
+| Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Settings | Account-wide theme, density, units, currency, data export, workspace and storage status, install help, version, sign out |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
@@ -213,13 +214,15 @@ the next due from the same derivation logic. See
 [spec 0018](specs/0018-better-reminder-ui.md).
 
 Sync has a dedicated `/sync` screen for status, manual retry, conflicts,
-quarantine, and storage/backup state, with entry points from the status control
-and Settings. Milestone 1 ships the status, pending/failed operations with
-discard/retry, and conflict and quarantine counts. Same-record conflicts use a
-responsive field diff: two columns on desktop, stacked on mobile, with changed
-fields highlighted and one version chosen; quarantined fill-ups are reviewed in
-place and corrected through the normal edit form or discarded (milestones 2–3).
-Resolved losing versions stay hidden for 30 days. See
+quarantine, and storage/backup state, with entry points from the status control,
+Settings, and inline review banners on Home and the vehicle screen. Same-record
+conflicts open `/sync/conflicts/:conflictId`: a responsive field diff (two
+columns on desktop, stacked rows on mobile) with changed fields highlighted,
+deleted-side states, and a confirmed choice between the server and device
+versions; resolving applies the kept record locally and resumes sync. `/sync`
+also lists recently resolved conflicts inside the 30-day retention window, and
+the losing version stays hidden. Quarantined fill-ups are reviewed in place and
+corrected through the normal edit form or discarded in milestone 3. See
 [spec 0019](specs/0019-local-first-optional-sync.md).
 
 A prototype **service map** on the vehicle screen shows a licensed glTF
@@ -326,8 +329,8 @@ keyboard and screen-reader order. See
 
 **Open**
 
-- The conflict diff and quarantine review UI (sync milestones 2–3), including
-  the final copy and empty states.
+- The quarantine review UI (sync milestone 3), including the final copy and
+  empty states.
 
 ## 10. Content and tone
 

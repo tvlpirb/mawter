@@ -133,7 +133,10 @@ cp .env.example .env
   `app/revisions.py` before domain validation and never reused. Deletes are
   soft; reads and ordering filter tombstones, fill-up reads exclude quarantined
   rows by default, and access changes bump `users.access_version` through
-  `app/access.py` (ADR 0018, ADR 0020, ADR 0021).
+  `app/access.py` (ADR 0018, ADR 0020, ADR 0021). The review screen at
+  `/sync/conflicts/:conflictId` reads the local conflict mirror; resolving is
+  server truth applied locally with no outbox operation, and it clears the
+  kept record's conflict state so editing resumes.
 - **Domain scope.** Vehicles are implemented end to end: `/api/v1/vehicles`
   on the backend and the frontend Vehicles screen (list, create, edit,
   archive, restore, permanent delete, and the app-wide units setting). Do not
@@ -143,7 +146,7 @@ cp .env.example .env
 - **Frontend shell.** `react-router-dom` routes `/`, `/vehicles`,
   `/vehicles/new`, `/vehicles/:vehicleId`, `/vehicles/:vehicleId/edit`,
   `/vehicles/:vehicleId/diagram`, `/activity`, `/reminders`, `/search`,
-  `/settings`, and `/sync`.
+  `/settings`, `/sync`, and `/sync/conflicts/:conflictId`.
   The shell is a bottom tab bar on mobile and a left rail on desktop. `/sync`
   is not a tab. Keep API calls under `src/api/` and format measurements through
   `src/units.ts`.

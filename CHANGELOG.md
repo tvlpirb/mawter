@@ -33,6 +33,13 @@ All notable changes to Mawter are recorded here. The format follows
 - A unified sync status control and a `/sync` review screen with status,
   pending and failed operations (discard/retry), conflict counts, quarantine
   counts, and storage/backup state.
+- A conflict review screen at `/sync/conflicts/:conflictId` with a responsive
+  field diff, changed-field highlighting, deleted-side states, and a confirmed
+  server or device choice. Resolving applies the kept record locally, clears
+  the edit block, invalidates queries, and resumes sync.
+- A read-only “Recently resolved” list on `/sync`, filtered by the server’s
+  30-day retention cutoff, and inline review banners on Home and the vehicle
+  screen.
 
 ### Changed
 

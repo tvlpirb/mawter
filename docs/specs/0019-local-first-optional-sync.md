@@ -72,9 +72,14 @@ already in place.
   newer in-flight edit from the push result.
 - One status store drives the shell control and Settings, with local-only,
   syncing, pending, synced, conflicted, and failed states plus counts. `/sync`
-  shows status, pending/failed operations with discard/retry, and conflict and
-  quarantine counts; the conflict diff, resolved-history list, quarantine
-  Correct/Discard actions, and review banners remain for milestones 2–3.
+  shows status, pending/failed operations with discard/retry, conflict and
+  quarantine counts, open-conflict review links, and the resolved-history
+  list. Same-record conflicts open a responsive field diff at
+  `/sync/conflicts/:conflictId`; keeping either side applies the server's
+  resolution locally, clears the edit block, invalidates queries, and resumes
+  sync. Home and the vehicle screen show inline review banners. Quarantine
+  Correct/Discard actions and membership/role edge cases remain for milestone
+  3.
 
 ## Goals
 
@@ -130,22 +135,22 @@ already in place.
       entries appear and each distance is derived from the ordered log, not
       from the stale server odometer.
 - [x] Deletions and archives propagate in both directions.
-- [ ] Edits to the same record on two devices are surfaced with both versions
+- [x] Edits to the same record on two devices are surfaced with both versions
       and are not resolved until the user chooses.
-- [ ] Deleting on one device while another edits the same record produces a
+- [x] Deleting on one device while another edits the same record produces a
       manual delete-versus-edit review, not a silent loss.
 - [ ] A fill-up whose odometer breaks the merged sequence is quarantined and
       excluded from totals and charts; the user can resolve or discard it.
 - [x] Sync status distinguishes local-only, pending, synced, conflicted, and
       failed states, with automatic retry on reconnect and a manual retry
       action.
-- [ ] A dedicated `/sync` screen is reachable from the status control, Settings,
+- [x] A dedicated `/sync` screen is reachable from the status control, Settings,
       and review banners on Home and the vehicle screen.
-- [ ] A same-record conflict opens a responsive side-by-side field diff;
+- [x] A same-record conflict opens a responsive side-by-side field diff;
       choosing a version resolves it and resumes sync.
 - [ ] A quarantined fill-up can be corrected in the normal edit form or
       discarded with confirmation; it stays out of totals until resolved.
-- [ ] The losing version of a resolved conflict is hidden and retained for
+- [x] The losing version of a resolved conflict is hidden and retained for
       30 days, then purged.
 - [x] A sharing or access change triggers a full scoped resync and removes local
       records that are no longer accessible.
@@ -171,8 +176,9 @@ already in place.
    *Milestone 1 (safe sync foundation) implemented 2026-12-10: revisions,
    tombstones, pull/push/resolve, conflict storage, quarantine, access
    versions, the local-first account switch, and `/sync` status/pending/failed
-   plus counts. Milestones 2 (conflict diff and resolved history) and 3
-   (quarantine review and access edge cases) remain.*
+   plus counts. Milestone 2 (conflict diff, resolved history, and review
+   banners) implemented 2026-12-10. Milestone 3 (quarantine review and access
+   edge cases) remains.*
 
 Each phase should be shippable and useful on its own.
 
@@ -200,10 +206,11 @@ Each phase should be shippable and useful on its own.
   [ADR 0021](../decisions/0021-conflict-quarantine-retention-and-history.md).
 - **Review UI:** a dedicated `/sync` route shows status, conflicts, quarantine,
   and storage/backup state. Milestone 1 ships the status, pending/failed
-  operations, and queue counts. Conflicts use a responsive side-by-side field
-  diff with changed fields highlighted, and quarantined fill-ups can be edited
-  in the normal fill-up form or discarded (milestones 2–3). The losing conflict
-  version is retained for 30 days, then purged.
+  operations, and queue counts; milestone 2 adds the responsive side-by-side
+  conflict diff, the read-only resolved history, and inline review banners on
+  Home and the vehicle screen. Quarantined fill-ups can be edited in the normal
+  fill-up form or discarded (milestone 3). The losing conflict version is
+  retained for 30 days, then purged.
 - **Access changes:** the server returns an access version and the accessible
   vehicle scope. When either changes, the client resets its cursor, performs a
   full scoped resync, prunes local records outside the scope, and marks
@@ -253,7 +260,7 @@ Phase 3 adds these endpoints (implemented in milestone 1, detailed in
   the quarantine flag. REST creates still reject an out-of-order reading with
   409; only sync push applies and quarantines it.
 - Resolved losing versions are retained for 30 days and then purged; `/sync`
-  will show the resolved history for that window in milestone 2.
+  shows the resolved history for that window.
 
 Local-only mode makes no API calls.
 
