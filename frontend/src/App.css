@@ -5488,6 +5488,9 @@ a:hover {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-hard, 4px 4px 0 var(--border));
+  /* Without this, `width: 100%` plus the padding and border overflows the
+     padded mobile viewport and the right edge is cut off. */
+  box-sizing: border-box;
 }
 
 .workspace-choice__card h1 {
@@ -5541,6 +5544,7 @@ a:hover {
   color: var(--text);
   box-shadow: var(--shadow-hard, 4px 4px 0 var(--border));
   font-size: 0.85rem;
+  box-sizing: border-box;
 }
 
 .install-notice p {
@@ -5572,6 +5576,7 @@ a:hover {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow-hard, 4px 4px 0 var(--border));
+  box-sizing: border-box;
 }
 
 .link-workspace__signin {
