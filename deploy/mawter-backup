@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+#
+# Create a local, consistent-enough backup of the SQLite database and
+# attachment files. Copy the resulting directory off the host with restic,
+# borg, or your existing backup tool.
+set -euo pipefail
+umask 077
+
+DATA_DIR="${MAWTER_DATA_DIR:-/srv/mawter/data}"
+BACKUP_DIR="${MAWTER_BACKUP_DIR:-/srv/mawter/backups}"
+KEEP_DAYS="${MAWTER_BACKUP_KEEP_DAYS:-14}"
+
+command -v sqlite3 >/dev/null || {
+  echo "error: sqlite3 is required" >&2
+  exit 1
+}
+
+[[ -d "$DATA_DIR" ]] || {
+  echo "error: missing data directory: $DATA_DIR" >&2
+  exit 1
+}
+
+mkdir -p "$BACKUP_DIR"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+
+if [[ -f "$DATA_DIR/mawter.db" ]]; then
+  sqlite3 "$DATA_DIR/mawter.db" ".backup '$BACKUP_DIR/mawter-$STAMP.db'"
+  echo "database: $BACKUP_DIR/mawter-$STAMP.db"
+fi
+
+if [[ -d "$DATA_DIR/attachments" ]]; then
+  tar -C "$DATA_DIR" -czf "$BACKUP_DIR/attachments-$STAMP.tar.gz" attachments
+  echo "attachments: $BACKUP_DIR/attachments-$STAMP.tar.gz"
+fi
+
+find "$BACKUP_DIR" -maxdepth 1 -type f \
+  \( -name 'mawter-*.db' -o -name 'attachments-*.tar.gz' \) \
+  -mtime "+$KEEP_DAYS" -delete
+
+echo "local backups older than $KEEP_DAYS days were pruned"

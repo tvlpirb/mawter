@@ -27,6 +27,7 @@ frontend/           React + TypeScript PWA shell (Vite + vite-plugin-pwa)
   vite.config.ts
 scripts/
   dev.sh            One-command local stack
+deploy/             Rootless Podman production deployment (Containerfiles, Quadlets, NPM docs)
 docs/
   design.md         Living whole-app and UI design overview
   openapi.yaml      Hand-written OpenAPI 3.1 contract (source of truth)
@@ -171,9 +172,9 @@ With `API_HOST=0.0.0.0` (the default), the API is also reachable from other
 devices on your local network. The script prints the LAN URLs, adds the LAN
 frontend origin to `CORS_ORIGINS`, and points `VITE_API_BASE_URL` at the LAN
 address automatically — so a phone on the same Wi-Fi can load the full web app
-at `http://<your-lan-ip>:5173` and reach the API. Note: the API has no
-authentication, so use `API_HOST=127.0.0.1` if you only want it on this
-machine.
+at `http://<your-lan-ip>:5173` and reach the API. API requests still require a
+valid Clerk token; use `API_HOST=127.0.0.1` if you do not want the API
+reachable from the LAN at all.
 
 ### Environment variables
 
@@ -187,6 +188,16 @@ machine.
 | `FRONTEND_PORT` | `5173` | Vite dev-server port |
 
 `.env` is git-ignored; `.env.example` is committed.
+
+## Production deployment
+
+The production target is a single Arch Linux host running rootless Podman
+Quadlets behind an existing Nginx Proxy Manager at
+`https://mawter.skrollr.com`. The web container serves the PWA and proxies the
+API on the same origin; SQLite and attachments live in a persistent host
+directory. See [`deploy/README.md`](deploy/README.md) for host setup, Clerk,
+NPM, first deploy, updates, rollback, and backups. The deployment architecture
+is recorded in [ADR 0029](docs/decisions/0029-single-host-podman-deployment.md).
 
 ## API contract
 

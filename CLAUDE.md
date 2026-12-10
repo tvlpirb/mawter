@@ -83,6 +83,14 @@ cp .env.example .env
   `.env.example`, including the Clerk issuer and publishable key. Backend
   settings live in `app/config.py` (pydantic settings); Vite reads the same
   file via `envDir: ".."`. Never commit `.env`.
+- **Production deployment.** The target is one Arch Linux host running
+  rootless Podman with user lingering and Nginx Proxy Manager terminating TLS
+  for `mawter.skrollr.com`. `deploy/` owns the API/web Containerfiles, the
+  Caddy web leaf, Quadlet templates, env examples, and the deploy/backup
+  scripts. Until a registry exists, the host builds tagged images from a clean
+  git ref; never deploy from a dirty checkout. SQLite and attachments live
+  under `/srv/mawter/data`, the API is unpublished, migrations run explicitly
+  before restart, and only one API replica is valid (ADR 0029, spec 0024).
 - **Path-filtered CI.** `backend-ci.yml` runs for `backend/**`,
   `docs/openapi.yaml`, and itself; `frontend-ci.yml` runs for `frontend/**`
   and itself. Do not mark them required until an always-run aggregator job

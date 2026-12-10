@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+#
+# Build and deploy Mawter on the target host. Run from the clean source
+# checkout as the rootless Podman user:
+#
+#   ./deploy/mawter-deploy v1.0.0
+#
+# Override paths with MAWTER_ENV_FILE, MAWTER_BUILD_ENV_FILE, MAWTER_DATA_DIR,
+# MAWTER_BACKUP_DIR, MAWTER_QUADLET_DIR, and MAWTER_WEB_PORT.
+set -euo pipefail
+umask 022
+
+ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="${MAWTER_ENV_FILE:-$HOME/.config/mawter/mawter.env}"
+BUILD_ENV_FILE="${MAWTER_BUILD_ENV_FILE:-$HOME/.config/mawter/build.env}"
+DATA_DIR="${MAWTER_DATA_DIR:-/srv/mawter/data}"
+BACKUP_DIR="${MAWTER_BACKUP_DIR:-/srv/mawter/backups}"
+QUADLET_DIR="${MAWTER_QUADLET_DIR:-$HOME/.config/containers/systemd}"
+WEB_PORT="${MAWTER_WEB_PORT:-8088}"
+REF="${1:-}"
+
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+[[ -n "$REF" ]] || die "usage: $0 <git-ref> (for example v1.1.0 or a commit)"
+[[ "$(id -u)" -ne 0 ]] || die "run this as the rootless Podman deploy user, not as root"
+cd "$ROOT_DIR"
+
+command -v git >/dev/null || die "git is required"
+command -v podman >/dev/null || die "podman is required"
+command -v sqlite3 >/dev/null || die "sqlite3 is required"
+command -v curl >/dev/null || die "curl is required"
+
+if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
+systemctl --user show-environment >/dev/null 2>&1 || die \
+  "the systemd user manager is not reachable; enable lingering for this user"
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  die "the source checkout has local changes; deploy from a clean checkout"
+fi
+
+[[ -f "$ENV_FILE" ]] || die "missing runtime env file: $ENV_FILE"
+[[ -f "$BUILD_ENV_FILE" ]] || die "missing build env file: $BUILD_ENV_FILE"
+[[ -d "$DATA_DIR" ]] || die "missing data directory: $DATA_DIR (create it and make it writable by $(id -un))"
+[[ -d "$QUADLET_DIR" ]] || die "missing Quadlet directory: $QUADLET_DIR"
+
+env_mode="$(stat -c '%a' "$ENV_FILE")"
+if [[ "$env_mode" != "600" && "$env_mode" != "400" ]]; then
+  printf 'warning: %s is mode %s; use 600\n' "$ENV_FILE" "$env_mode" >&2
+fi
+
+git fetch --tags --force --prune origin
+git checkout --detach "$REF"
+VERSION="$(tr -d '[:space:]' < VERSION)"
+SHORT_SHA="$(git rev-parse --short HEAD)"
+BUILD_TAG="${VERSION}-${SHORT_SHA}"
+API_IMAGE="mawter-api:${BUILD_TAG}"
+WEB_IMAGE="mawter-web:${BUILD_TAG}"
+
+# shellcheck disable=SC1090
+set -a
+source "$BUILD_ENV_FILE"
+set +a
+: "${VITE_CLERK_PUBLISHABLE_KEY:?set VITE_CLERK_PUBLISHABLE_KEY in $BUILD_ENV_FILE}"
+VITE_API_BASE_URL="${VITE_API_BASE_URL:-/}"
+
+mkdir -p "$DATA_DIR/attachments" "$BACKUP_DIR" "$QUADLET_DIR"
+
+printf '==> Building %s\n' "$API_IMAGE"
+podman build -f deploy/Containerfile.api -t "$API_IMAGE" .
+
+printf '==> Building %s\n' "$WEB_IMAGE"
+podman build \
+  -f deploy/Containerfile.web \
+  -t "$WEB_IMAGE" \
+  --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL}" \
+  --build-arg "VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY}" \
+  .
+
+printf '==> Stopping the API for backup and migration\n'
+systemctl --user stop mawter-api.service 2>/dev/null || true
+
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+DB_BACKUP=""
+if [[ -f "$DATA_DIR/mawter.db" ]]; then
+  DB_BACKUP="$BACKUP_DIR/mawter-${STAMP}.db"
+  sqlite3 "$DATA_DIR/mawter.db" ".backup '$DB_BACKUP'"
+  chmod 600 "$DB_BACKUP"
+  printf '==> Database backup: %s\n' "$DB_BACKUP"
+fi
+if [[ -d "$DATA_DIR/attachments" ]]; then
+  ATTACHMENTS_BACKUP="$BACKUP_DIR/attachments-${STAMP}.tar.gz"
+  tar -C "$DATA_DIR" -czf "$ATTACHMENTS_BACKUP" attachments
+  chmod 600 "$ATTACHMENTS_BACKUP"
+  printf '==> Attachments backup: %s\n' "$ATTACHMENTS_BACKUP"
+fi
+
+render_quadlet() {
+  local template="$1"
+  local target="$2"
+  sed \
+    -e "s|@@API_IMAGE@@|${API_IMAGE}|g" \
+    -e "s|@@WEB_IMAGE@@|${WEB_IMAGE}|g" \
+    -e "s|@@ENV_FILE@@|${ENV_FILE}|g" \
+    -e "s|@@DATA_DIR@@|${DATA_DIR}|g" \
+    -e "s|@@WEB_PORT@@|${WEB_PORT}|g" \
+    "$template" >"$QUADLET_DIR/$target"
+}
+
+render_quadlet deploy/quadlet/mawter-api.container.in mawter-api.container
+render_quadlet deploy/quadlet/mawter-web.container.in mawter-web.container
+install -m 0644 deploy/quadlet/mawter.network "$QUADLET_DIR/mawter.network"
+
+# Quadlet is a systemd generator: [Install] in the source files creates the
+# boot-time wants links on daemon-reload. Generated units cannot be enabled
+# with systemctl.
+systemctl --user daemon-reload
+
+printf '==> Applying migrations\n'
+if ! podman run --rm \
+  --env-file "$ENV_FILE" \
+  -v "$DATA_DIR:/data" \
+  "$API_IMAGE" \
+  alembic upgrade head; then
+  printf 'error: migrations failed; the API remains stopped\n' >&2
+  if [[ -n "$DB_BACKUP" ]]; then
+    printf '  pre-deploy DB backup: %s\n' "$DB_BACKUP" >&2
+  fi
+  printf '  fix the migration and rerun the deploy\n' >&2
+  exit 1
+fi
+
+printf '==> Starting the stack\n'
+systemctl --user restart mawter-api.service
+systemctl --user restart mawter-web.service
+
+printf '==> Waiting for health on http://127.0.0.1:%s/health\n' "$WEB_PORT"
+healthy=0
+for _ in $(seq 1 30); do
+  if curl -fsS "http://127.0.0.1:${WEB_PORT}/health" >/dev/null 2>&1; then
+    healthy=1
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$healthy" != "1" ]]; then
+  printf 'error: health check failed after deploy\n' >&2
+  printf '  API logs:  journalctl --user -u mawter-api -n 100 --no-pager\n' >&2
+  printf '  web logs:  journalctl --user -u mawter-web -n 100 --no-pager\n' >&2
+  if [[ -n "$DB_BACKUP" ]]; then
+    printf '  DB backup: %s\n' "$DB_BACKUP" >&2
+  fi
+  exit 1
+fi
+
+printf '==> Deployed %s (%s)\n' "$REF" "$BUILD_TAG"
+printf '    API image: %s\n' "$API_IMAGE"
+printf '    Web image: %s\n' "$WEB_IMAGE"

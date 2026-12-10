@@ -60,3 +60,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0021](0021-server-attachment-sync-and-admin-quotas.md) | In progress | Server attachment sync and admin quotas |
 | [0022](0022-registration-controls-and-invites.md) | In progress | Registration controls and invite codes |
 | [0023](0023-account-lifecycle-webhooks.md) | In progress | Account lifecycle webhooks |
+| [0024](0024-production-deployment.md) | In progress | Production deployment |

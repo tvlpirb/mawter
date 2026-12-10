@@ -1,0 +1,14 @@
+# Keep local runtime state, dependencies, and reference files out of images.
+.git
+.gitignore
+.env
+.env.*
+certs
+frontend/node_modules
+frontend/dist
+backend/.venv
+backend/var
+**/__pycache__
+**/*.pyc
+*.zip
+civic_honda_2004

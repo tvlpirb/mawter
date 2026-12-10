@@ -34,6 +34,10 @@ section "Backend format"
 section "Backend tests"
 (cd backend && uv run pytest -q)
 
+section "Deployment scripts"
+bash -n deploy/mawter-deploy
+bash -n deploy/mawter-backup
+
 section "Frontend lint"
 (cd frontend && npm run lint)
 
