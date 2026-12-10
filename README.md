@@ -2,10 +2,12 @@
 
 Track fuel fill-ups, maintenance, and trips for one or more vehicles.
 
-This repository currently has an API with a health endpoint and a real
-migrated database, an installable web app (PWA) with Home, Vehicles, Activity,
-and Settings screens, and vehicle management across the API and UI. Fill-ups,
-maintenance, and trips are not implemented yet.
+The repository contains a FastAPI backend with a migrated SQLite database and
+incremental sync, and an installable React PWA with Home, Vehicles, Stats,
+Activity, Reminders, Settings, and a `/sync` review screen. It supports
+vehicles, fill-ups, maintenance records, reminders, statistics, and
+Fuelio-compatible import/export. A local workspace needs no account; signing in
+adds multi-device sync. Trips are not implemented yet.
 
 ## Repository layout
 

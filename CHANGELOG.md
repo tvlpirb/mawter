@@ -7,6 +7,8 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
 ### Added
 
 - A source-available proprietary license: reading and personal, non-commercial
