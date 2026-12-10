@@ -62,9 +62,10 @@ already in place.
   `sync_ready` is set it keeps the existing REST path (also the page-test
   seam); afterwards reads come from the account IndexedDB and writes update
   the local store plus a coalescing outbox. A single-flight sync engine runs on
-  startup, reconnect, focus, after a debounced local write, and while work is
-  pending, with backoff, a 401 stop, and an epoch guard for sign-out/database
-  deletion.
+  startup, reconnect, and after a debounced local write; focus and the
+  background interval only contact the server while there is queued work to
+  push, so local-first browsing never polls it. It also has backoff, a 401
+  stop, and an epoch guard for sign-out/database deletion.
 - Outbox operations record entity, action, base revision, attempts, and status;
   consecutive edits coalesce (including create+delete → delete). Pull pages and
   their cursor apply atomically, never overwrite an entity with unsynced local

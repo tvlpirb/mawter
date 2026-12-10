@@ -1011,11 +1011,24 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     nextAttemptAt = 0
     void syncNow('online')
   }
+  /**
+   * Focus and the background interval only matter while there is queued work.
+   * Local-first reads come from IndexedDB, so merely looking at the window is
+   * not a reason to contact the server; an explicit change to push is.
+   */
+  const syncIfPending = (reason: string) => {
+    void (async () => {
+      const current = await refreshStatus()
+      if (current.pending > 0 && Date.now() >= nextAttemptAt) {
+        void syncNow(reason)
+      }
+    })()
+  }
   const onFocus = () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       return
     }
-    void syncNow('focus')
+    syncIfPending('focus')
   }
   const onLocalWrite = () => {
     if (writeTimer) {
@@ -1028,12 +1041,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }, debounceMs)
   }
   const onInterval = () => {
-    void (async () => {
-      const current = await refreshStatus()
-      if (current.pending > 0 && Date.now() >= nextAttemptAt) {
-        void syncNow('interval')
-      }
-    })()
+    syncIfPending('interval')
   }
 
   function start(): void {

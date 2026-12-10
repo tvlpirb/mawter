@@ -107,6 +107,19 @@ function page(overrides: Partial<SyncPullResponse> = {}): SyncPullResponse {
   }
 }
 
+async function waitUntil(
+  check: () => boolean,
+  timeoutMs = 2000,
+): Promise<void> {
+  const started = Date.now()
+  while (!check()) {
+    if (Date.now() - started > timeoutMs) {
+      throw new Error('Timed out waiting for the sync engine')
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
 type Scripted = {
   pulls: Array<(params: PullParams) => SyncPullResponse | Promise<SyncPullResponse>>
   push?: (operations: PushOperation[]) => SyncPushResponse | Promise<SyncPushResponse>
@@ -774,6 +787,68 @@ describe('sync engine guards', () => {
     expect(await getRow('vehicles', VEHICLE_ID)).toBeUndefined()
     const db = await openLocalDatabase(DB_NAME)
     expect(await db.get('meta', SYNC_READY_KEY)).toBeUndefined()
+  })
+})
+
+describe('sync engine triggers', () => {
+  it('does not sync on focus when the outbox is empty', async () => {
+    const { engine, pullCalls, pushCalls } = makeEngine({
+      pulls: [() => page({ next_cursor: 0 })],
+    })
+    try {
+      engine.start()
+      await waitUntil(() => engine.getStatus().ready)
+      const pullsAfterStartup = pullCalls.length
+
+      window.dispatchEvent(new Event('focus'))
+      await new Promise((resolve) => setTimeout(resolve, 60))
+
+      expect(pullCalls).toHaveLength(pullsAfterStartup)
+      expect(pushCalls).toHaveLength(0)
+    } finally {
+      engine.stop()
+    }
+  })
+
+  it('resumes a queued push on focus', async () => {
+    await putRow('vehicles', vehicleRow(VEHICLE_ID, 1))
+    const { engine, pullCalls, pushCalls } = makeEngine({
+      pulls: [() => page({ next_cursor: 0 }), () => page({ next_cursor: 0 })],
+      push: (operations) => ({
+        results: operations.map((operation) => ({
+          operation_id: operation.operation_id,
+          entity: 'vehicle',
+          entity_id: VEHICLE_ID,
+          status: 'applied',
+          code: null,
+          message: null,
+          record: vehiclePayload(VEHICLE_ID, 2),
+          revision: 2,
+          conflict: null,
+        })),
+      }),
+    })
+    try {
+      engine.start()
+      await waitUntil(() => engine.getStatus().ready)
+      expect(pushCalls).toHaveLength(0)
+
+      await enqueueOp(
+        {
+          id: 'op-focus',
+          kind: 'update-vehicle',
+          vehicleId: VEHICLE_ID,
+          body: { name: 'Renamed' },
+        },
+        { baseRevision: 1 },
+      )
+      window.dispatchEvent(new Event('focus'))
+
+      await waitUntil(() => pushCalls.length > 0)
+      expect(pullCalls.length).toBeGreaterThan(1)
+    } finally {
+      engine.stop()
+    }
   })
 })
 
