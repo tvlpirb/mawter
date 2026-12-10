@@ -67,6 +67,10 @@ All notable changes to Mawter are recorded here. The format follows
 
 ### Changed
 
+- The deployment script now serializes runs with an exclusive lock, keeps the
+  old web leaf serving while images build, and prints service and container
+  logs if a restart fails. Re-running after a finished or failed deploy
+  replaces both services.
 - The shell's “Synced” confirmation now clears after a few seconds or when the
   screen changes instead of staying visible on every screen.
 - Back from any tab root returns Home instead of walking through previously

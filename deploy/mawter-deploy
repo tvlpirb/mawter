@@ -9,6 +9,11 @@
 # Runtime data defaults under the deploy user's home. Override the layout with
 # MAWTER_ROOT, MAWTER_DATA_DIR, MAWTER_BACKUP_DIR, MAWTER_ENV_FILE,
 # MAWTER_BUILD_ENV_FILE, MAWTER_QUADLET_DIR, and MAWTER_WEB_PORT.
+#
+# Re-running builds the requested ref again and replaces both services. Old
+# containers stay up while images build; the API is stopped only for the
+# backup/migration, then both restart. Concurrent deploys are refused by a
+# lock.
 set -euo pipefail
 umask 022
 
@@ -35,12 +40,17 @@ command -v git >/dev/null || die "git is required"
 command -v podman >/dev/null || die "podman is required"
 command -v sqlite3 >/dev/null || die "sqlite3 is required"
 command -v curl >/dev/null || die "curl is required"
+command -v flock >/dev/null || die "flock is required (util-linux)"
 
 if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
   export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 fi
 systemctl --user show-environment >/dev/null 2>&1 || die \
   "the systemd user manager is not reachable; enable lingering for this user"
+
+LOCK_FILE="${XDG_RUNTIME_DIR}/mawter-deploy.lock"
+exec 9>"$LOCK_FILE"
+flock -n 9 || die "another deploy is already running (lock: $LOCK_FILE)"
 
 if ! git diff --quiet || ! git diff --cached --quiet; then
   die "the source checkout has local changes; deploy from a clean checkout"
@@ -135,9 +145,22 @@ if ! podman run --rm \
   exit 1
 fi
 
+restart_service() {
+  local unit="$1"
+  local container="$2"
+  if systemctl --user restart "$unit"; then
+    return
+  fi
+  printf 'error: %s failed to start\n' "$unit" >&2
+  systemctl --user status "$unit" --no-pager -l >&2 || true
+  journalctl --user -xeu "$unit" -n 80 --no-pager >&2 || true
+  podman logs --tail 80 "$container" >&2 2>&1 || true
+  exit 1
+}
+
 printf '==> Starting the stack\n'
-systemctl --user restart mawter-api.service
-systemctl --user restart mawter-web.service
+restart_service mawter-api.service mawter-api
+restart_service mawter-web.service mawter-web
 
 printf '==> Waiting for health on http://127.0.0.1:%s/health\n' "$WEB_PORT"
 healthy=0

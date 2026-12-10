@@ -214,18 +214,25 @@ To pin a release instead:
 
 The script:
 
-1. Refuses a dirty checkout, fetches origin, and checks out `origin/master`
-   or the requested tag/SHA.
+1. Takes an exclusive deploy lock and refuses a dirty checkout, fetches
+   origin, and checks out `origin/master` or the requested tag/SHA.
 2. Builds tagged `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
-   images.
-3. Stops the API, backs up SQLite and attachments to `$HOME/containers/mawter/backups`,
-   and runs `alembic upgrade head` with the new API image.
+   images while the current containers keep running.
+3. Stops the API, backs up SQLite and attachments to
+   `$HOME/containers/mawter/backups`, and runs `alembic upgrade head` with the
+   new API image.
 4. Renders the Quadlets into `~/.config/containers/systemd`, reloads systemd,
    and restarts both services. Quadlet is a generator, so the `[Install]`
    sections create the boot-time wants links; do not run `systemctl enable` on
    the generated units.
 5. Waits for the API through the web proxy at
    `http://127.0.0.1:8088/health`.
+
+Re-running the same command after a finished or failed deploy is safe: it
+rebuilds the requested ref and replaces both services. A second run while a
+deploy is still going is refused by the lock rather than racing the first.
+The old web leaf stays up during builds, so only the API is briefly
+unavailable around the migration and restart.
 
 The Quadlet source files under the user config directory are the durable boot
 configuration; combined with lingering, the stack returns after logout/reboot.
