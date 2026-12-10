@@ -82,9 +82,10 @@ Labels used below:
 | Stats | Fleet-wide statistics and per-vehicle totals, charts, and time ranges |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
+| Sync | Sync status, manual retry, conflicts, quarantine review, and local-storage/backup state; not a bottom tab |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Settings | Account-wide theme, density, units, currency, data export, install help, version, sign out |
-| Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
+| Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
 
 Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
@@ -113,7 +114,10 @@ content area and denser tables/lists.
 - Mobile: bottom tab bar with **Home**, **Vehicles**, **Stats**, **Activity**,
   **Settings**. A contextual **Add** action lives on the relevant list screen
   rather than in a global floating button.
-- Signed-out users see the sign-in screen; the tab bar is not shown.
+- First launch offers a local workspace or sign-in. The tab bar is available in
+  local mode; signing out asks whether to keep or delete the local workspace.
+  Accounts are optional and used for sync and sharing. See
+  [spec 0019](specs/0019-local-first-optional-sync.md).
 - Tablet and desktop: persistent left rail with the same destinations. Desktop
   gets a true wide layout with denser lists and tables, not a stretched mobile
   column.
@@ -124,7 +128,8 @@ content area and denser tables/lists.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
   `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
-  `/search`, `/settings`. Client-side routing uses React Router (see
+  `/search`, `/settings`, `/sync`, and `/sync/conflicts/:conflictId`.
+  Client-side routing uses React Router (see
   [ADR 0007](decisions/0007-client-side-routing.md)).
 - Search is a top-level screen, opened from a control on every tab or with
   `/` (outside a field) or `Cmd/Ctrl+K`. It searches the locally cached data,
@@ -205,6 +210,15 @@ reminder form uses explicit Date / Days / Distance / Both modes and previews
 the next due from the same derivation logic. See
 [spec 0018](specs/0018-better-reminder-ui.md).
 
+Sync has a dedicated `/sync` screen for status, manual retry, conflicts,
+quarantine, and storage/backup state, with entry points from the status control,
+Settings, and banners on Home and the vehicle screen. Same-record conflicts use
+a responsive field diff: two columns on desktop, stacked on mobile, with
+changed fields highlighted and one version chosen. Quarantined fill-ups are
+reviewed in place and corrected through the normal edit form or discarded.
+Resolved losing versions stay hidden for 30 days. See
+[spec 0019](specs/0019-local-first-optional-sync.md).
+
 A prototype **service map** on the vehicle screen shows a licensed glTF
 exterior with numbered service points, a translucent skeleton mode, and engine,
 drivetrain, and interior geometry inside. The map defaults from the vehicle's
@@ -262,17 +276,32 @@ keyboard and screen-reader order. See
   unreachable. It is also a button: tapping it replays queued writes,
   refreshes cached data, and re-checks health, showing *Syncing…* then
   *Synced*.
-- Data is local-first: the query cache persists to IndexedDB and offline writes
-  queue and replay when back online. See
-  [ADR 0011](decisions/0011-local-first-offline-sync.md).
-- With accounts, the cache and write queue are namespaced per user and purged
-  on sign-out; sync pauses when the token cannot be refreshed. See
+- Data is local-first: an IndexedDB entity store is the working source of truth,
+  with an outbox and sync metadata. TanStack Query remains the UI read layer.
+  See [ADR 0015](decisions/0015-local-first-multi-device-sync.md) and
+  [ADR 0017](decisions/0017-indexeddb-local-store-ios-persistence.md).
+- The backend is an optional sync service: server revisions, a cursor, batched
+  push/pull, and tombstones. See
+  [ADR 0018](decisions/0018-server-issued-change-feed.md).
+- Same-record edits and delete-versus-edit surface a manual conflict review;
+  out-of-order fill-ups are quarantined and excluded from totals until
+  resolved. Resolved losing versions are retained for 30 days, then purged. See
+  [ADR 0016](decisions/0016-manual-sync-conflict-resolution.md).
+- Sharing or membership changes increment an access version. The client resets
+  its cursor, performs a full scoped resync, and prunes records outside the
+  returned vehicle scope.
+- On iOS, the installed home-screen app is the durable local mode. The app
+  requests persistent storage and warns when storage is ephemeral; export and
+  sync remain the recovery paths.
+- With accounts, local data is namespaced per user. Sign-out asks whether to
+  keep the local workspace or delete it; sync pauses when the token cannot be
+  refreshed. See
   [ADR 0012](decisions/0012-authentication-and-data-isolation.md).
 
 **Open**
 
-- Splitting local storage per user on shared devices, and behaviour when a
-  session expires while offline.
+- How sharing/access changes reset a device's sync cursor.
+- The final conflict-review and quarantine-review UI.
 
 ## 10. Content and tone
 
@@ -321,10 +350,14 @@ keyboard and screen-reader order. See
 | [0008](decisions/0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
 | [0009](decisions/0009-persistent-tab-navigation.md) | Accepted | Persistent tab navigation |
 | [0010](decisions/0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
-| [0011](decisions/0011-local-first-offline-sync.md) | Accepted | Local-first offline sync |
+| [0011](decisions/0011-local-first-offline-sync.md) | Superseded | Local-first offline sync |
 | [0012](decisions/0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
 | [0013](decisions/0013-derived-maintenance-reminders.md) | Accepted | Maintenance reminders are derived |
 | [0014](decisions/0014-semantic-versioning.md) | Accepted | Semantic versioning and releases |
+| [0015](decisions/0015-local-first-multi-device-sync.md) | Accepted | Local-first multi-device sync with optional accounts |
+| [0016](decisions/0016-manual-sync-conflict-resolution.md) | Accepted | Manual resolution for sync conflicts |
+| [0017](decisions/0017-indexeddb-local-store-ios-persistence.md) | Accepted | IndexedDB local store with iOS install persistence |
+| [0018](decisions/0018-server-issued-change-feed.md) | Accepted | Server-issued change feed for sync |
 
 Pending ADR candidates:
 

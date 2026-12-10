@@ -1,9 +1,9 @@
 # 0011. Local-first offline sync
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-12-07
 - Supersedes: [0003 — Online-only data in v1](0003-online-only-data.md)
-- Superseded by: —
+- Superseded by: [0015 — Local-first multi-device sync with optional accounts](0015-local-first-multi-device-sync.md)
 
 ## Context
 

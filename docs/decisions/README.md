@@ -46,7 +46,11 @@ record over a long discussion.
 | [0008](0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
 | [0009](0009-persistent-tab-navigation.md) | Accepted | Persistent tab navigation |
 | [0010](0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
-| [0011](0011-local-first-offline-sync.md) | Accepted | Local-first offline sync |
+| [0011](0011-local-first-offline-sync.md) | Superseded | Local-first offline sync |
 | [0012](0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
 | [0013](0013-derived-maintenance-reminders.md) | Accepted | Maintenance reminders are derived |
 | [0014](0014-semantic-versioning.md) | Accepted | Semantic versioning and releases |
+| [0015](0015-local-first-multi-device-sync.md) | Accepted | Local-first multi-device sync with optional accounts |
+| [0016](0016-manual-sync-conflict-resolution.md) | Accepted | Manual resolution for sync conflicts |
+| [0017](0017-indexeddb-local-store-ios-persistence.md) | Accepted | IndexedDB local store with iOS install persistence |
+| [0018](0018-server-issued-change-feed.md) | Accepted | Server-issued change feed for sync |

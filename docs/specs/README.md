@@ -55,3 +55,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0016](0016-interactive-service-map.md) | In progress | Interactive service map (prototype) |
 | [0017](0017-native-back-swipe.md) | In progress | Native back and swipe compatibility |
 | [0018](0018-better-reminder-ui.md) | In progress | Better reminder UI |
+| [0019](0019-local-first-optional-sync.md) | Draft | Local-first workspace and optional sync |
