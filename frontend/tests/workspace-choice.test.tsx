@@ -3,11 +3,13 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import App from '../src/App'
 import { deleteAllLocalDatabases } from '../src/local/db'
+import { completeOnboarding } from '../src/onboarding/state'
 import { WORKSPACE_STORAGE_KEY } from '../src/local/workspace'
 
 beforeEach(async () => {
   localStorage.clear()
   await deleteAllLocalDatabases()
+  completeOnboarding()
 })
 
 afterEach(() => {

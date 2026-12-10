@@ -7,6 +7,7 @@ import {
 } from 'react-router-dom'
 
 import { navigationDirection } from '../src/navigation'
+import { completeOnboarding } from '../src/onboarding/state'
 import { appRoutes } from '../src/routes'
 import { CurrencyProvider } from '../src/CurrencyProvider'
 import { UnitsProvider } from '../src/UnitsProvider'
@@ -78,6 +79,8 @@ function tabLink(label: string): HTMLElement {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  completeOnboarding()
   sessionStorage.clear()
   delete document.documentElement.dataset.nav
   stubApi()

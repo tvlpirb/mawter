@@ -86,9 +86,10 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status, install help, version, sign out |
+| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
+| Onboarding | Short first-run guide with progress, storage protection, and a handoff to the first-vehicle form; replayable from Settings; not a tab |
 | Sign-in | Optional account sign-in for sync and sharing; when registration is closed, a new identity must claim a single-use invite before an account or sync starts; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
 
@@ -123,6 +124,12 @@ content area and denser tables/lists.
   local mode; signing out asks whether to keep or delete the local workspace.
   Accounts are optional and used for sync and sharing. See
   [spec 0019](specs/0019-local-first-optional-sync.md).
+- After the workspace choice, a new device with no local data sees a short
+  guide. It explains what Mawter does, shows where the data lives, offers
+  persistent storage, and hands off to the add-vehicle form. Existing local
+  data skips it, and Settings can replay it at any time. The guide's storage
+  step and Settings share one **Fix** action for persistent storage. See
+  [spec 0025](specs/0025-first-run-onboarding-and-permissions.md).
 - Tablet and desktop: persistent left rail with the same destinations. Desktop
   gets a true wide layout with denser lists and tables, not a stretched mobile
   column.
@@ -135,7 +142,7 @@ content area and denser tables/lists.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
   `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
-  `/records`, `/search`, `/settings`, `/admin`, `/sync`, and
+  `/records`, `/search`, `/settings`, `/admin`, `/welcome`, `/sync`, and
   `/sync/conflicts/:conflictId`. Client-side routing uses React Router (see
   [ADR 0007](decisions/0007-client-side-routing.md)).
 - Search is a top-level screen, opened from a control on every tab or with

@@ -150,6 +150,14 @@ cp .env.example .env
   creates and updates these files and indexes rather than asking the user to
   hand-edit them. Keep them short and update `docs/openapi.yaml` alongside any
   API change.
+- **First-run onboarding.** `mawter.onboarding.v1` in localStorage marks the
+  guided tour done. `OnboardingGate` sends a workspace with no local data to
+  `/welcome`; existing local data auto-completes it. The guide explains the
+  app, offers persistent storage, and hands off to
+  `/vehicles/new?onboarding=1`. Settings can replay it. Browser permission
+  requests go through `frontend/src/pwa/permissions.ts` and the shared
+  `StoragePermission` component; only persistent storage is requested today
+  (spec 0025).
 - **Local-first workspace and sync.** First launch chooses a local workspace or
   an account and stores the choice under `mawter.workspace`. Local mode must
   not initialise Clerk or call the API; reads and writes go through
@@ -205,9 +213,9 @@ cp .env.example .env
 - **Frontend shell.** `react-router-dom` routes `/`, `/vehicles`,
   `/vehicles/new`, `/vehicles/:vehicleId`, `/vehicles/:vehicleId/edit`,
   `/vehicles/:vehicleId/diagram`, `/activity`, `/records`, `/reminders`,
-  `/search`, `/settings`, `/admin`, `/sync`, and
+  `/search`, `/settings`, `/admin`, `/welcome`, `/sync`, and
   `/sync/conflicts/:conflictId`. The shell is a bottom tab bar on mobile and a
-  left rail on desktop. `/sync` and `/admin` are not tabs. Keep API calls under
+  left rail on desktop. `/sync`, `/admin`, and `/welcome` are not tabs. Keep API calls under
   `src/api/` and format measurements through `src/units.ts`.
 
 ## Design, spec, and ADR workflow

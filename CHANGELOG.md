@@ -48,6 +48,12 @@ All notable changes to Mawter are recorded here. The format follows
   the display name and verified primary email, and deleting a Clerk account
   removes the Mawter account and its data. A tombstone prevents an unexpired
   token from recreating the deleted subject.
+- A first-run onboarding guide that explains the app, offers persistent
+  storage, and leads into the first-vehicle form. Existing workspaces with
+  data skip it, and Settings can replay the tour.
+- A **Fix** action in Settings and onboarding that requests persistent storage
+  — the only browser permission Mawter currently needs — and reports whether
+  the browser granted it.
 - Production deployment scaffolding for a single Arch Linux host: API and PWA
   Containerfiles, a Caddy web leaf with same-origin API proxying, rootless
   Podman Quadlet templates, a host build/deploy script with migrations,

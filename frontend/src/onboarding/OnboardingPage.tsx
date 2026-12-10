@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+
+import { StoragePermission } from '../components/StoragePermission'
+import { completeOnboarding, hasCompletedOnboarding } from './state'
+
+type StepKind = 'garage' | 'device' | 'shield' | 'vehicle'
+
+function StepIcon({ kind }: { kind: StepKind }) {
+  const common = {
+    viewBox: '0 0 48 48',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  }
+  if (kind === 'garage') {
+    return (
+      <svg {...common}>
+        <path d="M7 21 24 9l17 12" />
+        <path d="M10 21v18h28V21" />
+        <path d="M18 39V27h12v12" />
+        <path d="M8 39h32" />
+      </svg>
+    )
+  }
+  if (kind === 'device') {
+    return (
+      <svg {...common}>
+        <rect x="13" y="6" width="22" height="36" rx="3" />
+        <path d="M20 11h8" />
+        <path d="M21 36h6" />
+        <path d="M27 18a7 7 0 0 1 7 7" />
+        <path d="M27 23a2 2 0 0 1 2 2" />
+      </svg>
+    )
+  }
+  if (kind === 'shield') {
+    return (
+      <svg {...common}>
+        <path d="M24 6 38 11v11c0 9-5.8 15.7-14 19-8.2-3.3-14-10-14-19V11L24 6Z" />
+        <path d="m17.5 24 4.5 4.5 8.5-9" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...common}>
+      <path d="M9 39h30" />
+      <path d="M13 39V25l5-9h14l5 9v14" />
+      <path d="M18 25h12" />
+      <circle cx="17" cy="34" r="2.5" />
+      <circle cx="32" cy="34" r="2.5" />
+    </svg>
+  )
+}
+
+type Step = {
+  eyebrow: string
+  title: string
+  body: string
+  icon: StepKind
+  storage?: boolean
+}
+
+export function OnboardingPage() {
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const replay =
+    params.get('replay') === '1' || hasCompletedOnboarding()
+  const [stepIndex, setStepIndex] = useState(0)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  const steps: Step[] = [
+    {
+      eyebrow: 'Welcome',
+      title: 'Your garage, in one place',
+      body: 'Log fill-ups, keep maintenance and reminders together, and see how each vehicle is really doing.',
+      icon: 'garage',
+    },
+    {
+      eyebrow: 'Where it lives',
+      title: 'Works on this device',
+      body: 'Mawter is local-first. Keep this workspace on this device, or sign in later to sync it across devices.',
+      icon: 'device',
+    },
+    {
+      eyebrow: 'Keep it safe',
+      title: 'Protect your data',
+      body: 'Browsers can clear site data. Ask for persistent storage now; an exported backup is still the dependable copy.',
+      icon: 'shield',
+      storage: true,
+    },
+    replay
+      ? {
+          eyebrow: "You're set",
+          title: "That's the tour",
+          body: 'Revisit Settings any time to replay it, protect storage, or export a backup.',
+          icon: 'vehicle',
+        }
+      : {
+          eyebrow: 'Ready',
+          title: 'Add your first vehicle',
+          body: "Give it a name, make, model, and year. You'll choose starter maintenance and log your first fill-up next.",
+          icon: 'vehicle',
+        },
+  ]
+
+  const step = steps[stepIndex]
+  const last = stepIndex === steps.length - 1
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [stepIndex])
+
+  const finish = () => {
+    completeOnboarding()
+    navigate(replay ? '/settings' : '/vehicles/new?onboarding=1', {
+      replace: true,
+      viewTransition: true,
+    })
+  }
+
+  const skip = () => {
+    if (!replay) {
+      completeOnboarding()
+    }
+    navigate(replay ? '/settings' : '/', {
+      replace: true,
+      viewTransition: true,
+    })
+  }
+
+  return (
+    <main className="onboarding">
+      <div className="onboarding__card">
+        <header className="onboarding__header">
+          <p className="onboarding__brand">Mawter</p>
+          <button
+            type="button"
+            className="onboarding__skip"
+            onClick={skip}
+          >
+            {replay ? 'Close' : 'Skip'}
+          </button>
+        </header>
+
+        <div
+          className="onboarding__progress"
+          role="progressbar"
+          aria-label={`Step ${stepIndex + 1} of ${steps.length}`}
+          aria-valuemin={1}
+          aria-valuemax={steps.length}
+          aria-valuenow={stepIndex + 1}
+        >
+          {steps.map((entry, index) => (
+            <span
+              key={entry.title}
+              className={`onboarding__dot${index === stepIndex ? ' onboarding__dot--active' : ''}${index < stepIndex ? ' onboarding__dot--done' : ''}`}
+            />
+          ))}
+        </div>
+
+        <div className="onboarding__art">
+          <StepIcon kind={step.icon} />
+        </div>
+        <p className="eyebrow">{step.eyebrow}</p>
+        <h1 ref={headingRef} tabIndex={-1}>
+          {step.title}
+        </h1>
+        <p className="onboarding__body">{step.body}</p>
+        {step.storage ? <StoragePermission compact /> : null}
+
+        <div className="onboarding__actions">
+          {stepIndex > 0 ? (
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => setStepIndex((current) => current - 1)}
+            >
+              Back
+            </button>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={last ? finish : () => setStepIndex((current) => current + 1)}
+          >
+            {last ? (replay ? 'Done' : 'Add my first vehicle') : 'Next'}
+          </button>
+        </div>
+      </div>
+    </main>
+  )
+}

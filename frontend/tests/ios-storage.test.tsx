@@ -115,7 +115,7 @@ describe('storage persistence request', () => {
 })
 
 describe('Settings local storage warning', () => {
-  it('warns iOS Safari users and exposes the persistence request', async () => {
+  it('warns iOS Safari users and exposes the Fix action', async () => {
     saveWorkspaceMode('local')
     setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')
     setTouchPoints(5)
@@ -135,11 +135,30 @@ describe('Settings local storage warning', () => {
     expect(await screen.findByText(/seven days/i)).toBeInTheDocument()
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Request persistent storage' }),
+      await screen.findByRole('button', { name: 'Fix' }),
     )
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
     expect(
-      await screen.findByText(/Persistent storage is on/i),
+      await screen.findByText(/Storage protection is on/i),
+    ).toBeInTheDocument()
+  })
+
+  it('explains when the browser denies persistent storage', async () => {
+    saveWorkspaceMode('local')
+    const persist = vi.fn().mockResolvedValue(false)
+    setStorage({ persisted: async () => false, persist })
+
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix' }))
+
+    await waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
+    expect(
+      await screen.findByText(/did not grant persistent storage/i),
     ).toBeInTheDocument()
   })
 

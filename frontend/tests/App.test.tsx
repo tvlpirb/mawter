@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 
 import App from '../src/App'
+import { completeOnboarding } from '../src/onboarding/state'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -14,6 +15,7 @@ beforeEach(() => {
   // These tests exercise the existing account/server flow. The first-launch
   // choice is covered separately in workspace-choice.test.tsx.
   localStorage.setItem('mawter.workspace', 'account')
+  completeOnboarding()
 })
 
 afterEach(() => {

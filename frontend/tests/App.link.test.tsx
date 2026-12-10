@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 import App from '../src/App'
+import { completeOnboarding } from '../src/onboarding/state'
 import { deleteAllLocalDatabases } from '../src/local/db'
 import {
   WORKSPACE_LINK_KEY,
@@ -47,6 +48,7 @@ beforeEach(async () => {
   await deleteAllLocalDatabases()
   localStorage.setItem(WORKSPACE_STORAGE_KEY, 'local')
   localStorage.setItem(WORKSPACE_LINK_KEY, '1')
+  completeOnboarding()
 })
 
 afterEach(async () => {

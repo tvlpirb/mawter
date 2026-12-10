@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ApiError, errorMessage } from '../api/client'
 import { useCreateVehicle, useUpdateVehicle, useVehicle } from '../api/queries'
@@ -10,6 +10,7 @@ import {
 } from '../api/vehicles'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
+import { completeOnboarding } from '../onboarding/state'
 import {
   convertDisplayToKilometers,
   odometerToInput,
@@ -194,6 +195,9 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
   const isEdit = mode === 'edit'
   const { vehicleId } = useParams()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const firstVehicle =
+    !isEdit && searchParams.get('onboarding') === '1'
   const { units } = useUnits()
 
   const createMutation = useCreateVehicle()
@@ -266,6 +270,7 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
         navigate(`/vehicles/${vehicleId}`, { replace: true, viewTransition: true })
       } else {
         const created = await createMutation.mutateAsync(payload)
+        completeOnboarding()
         navigate(`/vehicles/${created.id}/templates`, {
           replace: true,
           viewTransition: true,
@@ -311,7 +316,12 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
     )
   }
 
-  const backTo = isEdit && vehicleId ? `/vehicles/${vehicleId}` : '/vehicles'
+  const backTo =
+    isEdit && vehicleId
+      ? `/vehicles/${vehicleId}`
+      : firstVehicle
+        ? '/'
+        : '/vehicles'
   const unitLabel = odometerUnitLabel(units)
 
   return (
@@ -322,8 +332,21 @@ export function VehicleFormPage({ mode }: { mode: Mode }) {
 
       <header className="page-header">
         <div>
-          <p className="eyebrow">Vehicles</p>
-          <h1>{isEdit ? 'Edit vehicle' : 'Add vehicle'}</h1>
+          <p className="eyebrow">
+            {firstVehicle ? 'Getting started' : 'Vehicles'}
+          </p>
+          <h1>
+            {isEdit
+              ? 'Edit vehicle'
+              : firstVehicle
+                ? 'Add your first vehicle'
+                : 'Add vehicle'}
+          </h1>
+          {firstVehicle ? (
+            <p className="subtitle">
+              Add the basics now; fill-ups and maintenance can follow.
+            </p>
+          ) : null}
         </div>
       </header>
 

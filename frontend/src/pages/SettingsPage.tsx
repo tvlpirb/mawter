@@ -35,6 +35,7 @@ import { useStoragePersistence } from '../pwa/storage'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SearchLink } from '../components/SearchLink'
+import { StoragePermission } from '../components/StoragePermission'
 import { CURRENCY_OPTIONS } from '../currency'
 import { useCurrency } from '../currency-context'
 import {
@@ -405,6 +406,21 @@ export function SettingsPage() {
         </fieldset>
 
         <fieldset className="fieldset">
+          <legend>Getting started</legend>
+          <p className="muted">
+            Take the quick tour again, including storage protection and adding
+            a vehicle.
+          </p>
+          <Link
+            className="button button--ghost"
+            to="/welcome?replay=1"
+            viewTransition
+          >
+            Replay tutorial
+          </Link>
+        </fieldset>
+
+        <fieldset className="fieldset">
           <legend>Records &amp; storage</legend>
           <p className="muted">
             {attachmentCount} attachment{attachmentCount === 1 ? '' : 's'} ·{' '}
@@ -430,6 +446,7 @@ export function SettingsPage() {
               {storageWarning}
             </p>
           ) : null}
+          <StoragePermission onFixed={() => void loadStorage()} />
           <p className="field__hint">
             Large backups may need to be exported one vehicle at a time when
             this browser cannot save directly to disk. If a direct save is not
@@ -514,15 +531,6 @@ export function SettingsPage() {
                 iOS can remove data from a Safari tab after seven days without
                 use. Add Mawter to your Home Screen for durable storage.
               </p>
-            ) : null}
-            {storage.status === 'not-granted' ? (
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() => void storage.request()}
-              >
-                Request persistent storage
-              </button>
             ) : null}
             <p className="muted">
               Export a CSV from Data below to keep a manual backup. Clearing

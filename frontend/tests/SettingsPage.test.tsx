@@ -80,6 +80,21 @@ describe('Settings sign out', () => {
 })
 
 
+describe('Settings onboarding', () => {
+  it('offers a replay of the guided tour', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Replay tutorial' })).toHaveAttribute(
+      'href',
+      '/welcome?replay=1',
+    )
+  })
+})
+
 describe('Settings account', () => {
   it('shows the signed-in account name and email', () => {
     render(

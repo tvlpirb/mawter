@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom'
 
 import * as repo from '../src/data/repository'
+import { completeOnboarding } from '../src/onboarding/state'
 import { deleteAllLocalDatabases } from '../src/local/db'
 import {
   clearWorkspaceMode,
@@ -49,6 +50,7 @@ function renderRoute(path: string) {
 beforeEach(async () => {
   await deleteAllLocalDatabases()
   saveWorkspaceMode('local')
+  completeOnboarding()
 })
 
 afterEach(async () => {

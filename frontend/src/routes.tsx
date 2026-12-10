@@ -1,6 +1,8 @@
 import { Route } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
+import { OnboardingGate } from './onboarding/OnboardingGate'
+import { OnboardingPage } from './onboarding/OnboardingPage'
 import { ActivityPage } from './pages/ActivityPage'
 import { AdminPage } from './pages/AdminPage'
 import { ConflictPage } from './pages/ConflictPage'
@@ -23,61 +25,63 @@ import { VehicleFormPage } from './pages/VehicleFormPage'
 
 /** Route tree, exported so tests can build an isolated memory router. */
 export const appRoutes = (
-  <Route element={<AppShell />}>
-    {/* Home and the Vehicles list are rendered by AppShell so they stay
-        mounted across tab switches; these routes only cover deeper screens. */}
-    <Route index />
-    <Route path="vehicles">
-      <Route path="new" element={<VehicleFormPage mode="create" />} />
-      <Route path=":vehicleId" element={<VehicleDetailPage />} />
-      <Route path=":vehicleId/stats" element={<StatsPage />} />
-      <Route path=":vehicleId/edit" element={<VehicleFormPage mode="edit" />} />
-      <Route
-        path=":vehicleId/fill-ups/new"
-        element={<FillUpFormPage mode="create" />}
-      />
-      <Route
-        path=":vehicleId/fill-ups/:fillUpId/edit"
-        element={<FillUpFormPage mode="edit" />}
-      />
-      <Route
-        path=":vehicleId/diagram"
-        element={<ServiceMapPage />}
-      />
-      <Route
-        path=":vehicleId/maintenance/new"
-        element={<MaintenanceFormPage mode="create" />}
-      />
-      <Route
-        path=":vehicleId/maintenance/:recordId/edit"
-        element={<MaintenanceFormPage mode="edit" />}
-      />
-      <Route
-        path=":vehicleId/maintenance/service/:serviceType"
-        element={<ServiceHistoryPage />}
-      />
-      <Route
-        path=":vehicleId/reminders/new"
-        element={<ReminderFormPage mode="create" />}
-      />
-      <Route
-        path=":vehicleId/reminders/:reminderId/edit"
-        element={<ReminderFormPage mode="edit" />}
-      />
-      <Route path=":vehicleId/templates" element={<TemplatesPage />} />
+  <>
+    <Route path="welcome" element={<OnboardingPage />} />
+    <Route element={<OnboardingGate />}>
+      <Route element={<AppShell />}>
+        {/* Home and the Vehicles list are rendered by AppShell so they stay
+            mounted across tab switches; these routes only cover deeper screens. */}
+        <Route index />
+        <Route path="vehicles">
+          <Route path="new" element={<VehicleFormPage mode="create" />} />
+          <Route path=":vehicleId" element={<VehicleDetailPage />} />
+          <Route path=":vehicleId/stats" element={<StatsPage />} />
+          <Route
+            path=":vehicleId/edit"
+            element={<VehicleFormPage mode="edit" />}
+          />
+          <Route
+            path=":vehicleId/fill-ups/new"
+            element={<FillUpFormPage mode="create" />}
+          />
+          <Route
+            path=":vehicleId/fill-ups/:fillUpId/edit"
+            element={<FillUpFormPage mode="edit" />}
+          />
+          <Route path=":vehicleId/diagram" element={<ServiceMapPage />} />
+          <Route
+            path=":vehicleId/maintenance/new"
+            element={<MaintenanceFormPage mode="create" />}
+          />
+          <Route
+            path=":vehicleId/maintenance/:recordId/edit"
+            element={<MaintenanceFormPage mode="edit" />}
+          />
+          <Route
+            path=":vehicleId/maintenance/service/:serviceType"
+            element={<ServiceHistoryPage />}
+          />
+          <Route
+            path=":vehicleId/reminders/new"
+            element={<ReminderFormPage mode="create" />}
+          />
+          <Route
+            path=":vehicleId/reminders/:reminderId/edit"
+            element={<ReminderFormPage mode="edit" />}
+          />
+          <Route path=":vehicleId/templates" element={<TemplatesPage />} />
+        </Route>
+        <Route path="activity" element={<ActivityPage />} />
+        <Route path="reminders" element={<RemindersPage />} />
+        <Route path="search" element={<SearchPage />} />
+        <Route path="records" element={<RecordsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="admin" element={<AdminPage />} />
+        <Route path="sync" element={<SyncPage />} />
+        <Route path="sync/conflicts/:conflictId" element={<ConflictPage />} />
+        <Route path="stats" element={<FleetStatsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
     </Route>
-    <Route path="activity" element={<ActivityPage />} />
-    <Route path="reminders" element={<RemindersPage />} />
-    <Route path="search" element={<SearchPage />} />
-    <Route path="records" element={<RecordsPage />} />
-    <Route path="settings" element={<SettingsPage />} />
-    <Route path="admin" element={<AdminPage />} />
-    <Route path="sync" element={<SyncPage />} />
-    <Route
-      path="sync/conflicts/:conflictId"
-      element={<ConflictPage />}
-    />
-    <Route path="stats" element={<FleetStatsPage />} />
-    <Route path="*" element={<NotFoundPage />} />
-  </Route>
+  </>
 )
