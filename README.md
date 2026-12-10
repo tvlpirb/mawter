@@ -27,7 +27,7 @@ frontend/           React + TypeScript PWA shell (Vite + vite-plugin-pwa)
   vite.config.ts
 scripts/
   dev.sh            One-command local stack
-deploy/             Rootless Podman production deployment (Containerfile, Quadlet, NPM docs)
+deploy/             Rootless Podman production deployment (Containerfiles, Quadlets, NPM docs)
 docs/
   design.md         Living whole-app and UI design overview
   openapi.yaml      Hand-written OpenAPI 3.1 contract (source of truth)
@@ -191,15 +191,13 @@ reachable from the LAN at all.
 
 ## Production deployment
 
-The production target is a single Arch Linux host running one rootless Podman
-Quadlet behind an existing Nginx Proxy Manager at
-`https://mawter.skrollr.com`. The API image contains FastAPI and the built PWA;
-FastAPI serves the SPA and API on the same origin. SQLite and attachments live
-in a persistent directory under the deploy user's home. See
-[`deploy/README.md`](deploy/README.md) for host setup, Clerk, NPM, first
-deploy, updates, rollback, and backups. The deployment architecture is
-recorded in
-[ADR 0030](docs/decisions/0030-api-served-pwa-single-container.md).
+The production target is a single Arch Linux host running rootless Podman
+Quadlets behind an existing Nginx Proxy Manager at
+`https://mawter.skrollr.com`. The web container serves the PWA and proxies the
+API on the same origin; SQLite and attachments live in a persistent host
+directory. See [`deploy/README.md`](deploy/README.md) for host setup, Clerk,
+NPM, first deploy, updates, rollback, and backups. The deployment architecture
+is recorded in [ADR 0029](docs/decisions/0029-single-host-podman-deployment.md).
 
 ## API contract
 

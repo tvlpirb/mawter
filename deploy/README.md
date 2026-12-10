@@ -1,24 +1,23 @@
 # Production deployment
 
-Mawter runs as one rootless Podman Quadlet on one Arch Linux host. A single
-image contains the FastAPI API and the built PWA. Nginx Proxy Manager (NPM)
-terminates TLS and forwards the domain to the container:
+Mawter runs as two rootless Podman Quadlets on one Arch Linux host:
 
 ```text
 Internet
   │  https://mawter.skrollr.com
   ▼
-Nginx Proxy Manager (TLS) ── http://<host>:8088 ──► mawter-api (Uvicorn)
-                                                      ├─ /              static PWA
-                                                      ├─ /assets/*      hashed assets
-                                                      ├─ /api, /health,
-                                                      │  /webhooks      FastAPI
-                                                      └─ /data          SQLite + attachments
+Nginx Proxy Manager (TLS) ── http://<host>:8088 ──► mawter-web (Caddy)
+                                                      ├─ /             static PWA
+                                                      └─ /api, /health,
+                                                         /webhooks     mawter-api:8000
+                                                                         │
+                                                              /srv/mawter/data
+                                                              ├─ mawter.db
+                                                              └─ attachments/
 ```
 
-The API serves the SPA fallback itself, so there is no Caddy or separate web
-container. Everything defaults under the deploy user's home; no `/srv` access
-is needed.
+Only the web container publishes a host port. The API stays on the private
+`mawter` Podman network.
 
 ## Host prerequisites
 
@@ -28,22 +27,18 @@ sudo loginctl enable-linger "$USER"
 ```
 
 The deploy user must be able to run rootless Podman and `systemctl --user`.
-NPM keeps ownership of ports 80/443 and certificates.
+The NPM instance keeps ownership of ports 80/443 and certificates.
 
-Create the home-based root and clone the source:
+Create the host paths and source checkout:
 
 ```bash
-MAWTER_ROOT="$HOME/containers/mawter"
-mkdir -p "$MAWTER_ROOT"/{src,data/attachments,backups}
-mkdir -p "$HOME/.config/mawter"
+sudo install -d -o "$USER" -g "$USER" /srv/mawter/{src,data,backups}
+sudo install -d -o "$USER" -g "$USER" /srv/mawter/data/attachments
+sudo install -d -m 700 -o "$USER" -g "$USER" "$HOME/.config/mawter"
 
-git clone git@github.com:tvlpirb/mawter.git "$MAWTER_ROOT/src"
-cd "$MAWTER_ROOT/src"
+git clone git@github.com:tvlpirb/mawter.git /srv/mawter/src
+cd /srv/mawter/src
 ```
-
-If you already have a clean checkout elsewhere, use it for deploys; only the
-runtime data and backup paths depend on `MAWTER_ROOT`. The variables
-`MAWTER_DATA_DIR` and `MAWTER_BACKUP_DIR` can point elsewhere.
 
 ## Configuration
 
@@ -73,7 +68,7 @@ $EDITOR "$HOME/.config/mawter/build.env"
 ```
 
 `VITE_API_BASE_URL=/` must stay relative. The Clerk publishable key is baked
-into the image; if it changes, rebuild and redeploy.
+into the web image; if it changes, rebuild and redeploy.
 
 ### Clerk production
 
@@ -110,12 +105,12 @@ into the image; if it changes, rebuild and redeploy.
 Verify from the host:
 
 ```bash
-curl http://127.0.0.1:8088/health
-curl http://127.0.0.1:8088/
+curl http://127.0.0.1:8088/__health   # web container
+curl http://127.0.0.1:8088/health     # web → API
 ```
 
 If NPM cannot connect, test the same URL from inside the NPM container or use
-the host's LAN IP instead of loopback. The API port must be reachable from NPM
+the host's LAN IP instead of loopback. The web port must be reachable from NPM
 but blocked from the public internet by the host firewall.
 
 ## First deploy
@@ -123,37 +118,36 @@ but blocked from the public internet by the host firewall.
 Deploy a release tag (or commit) that contains this `deploy/` directory:
 
 ```bash
-cd "$HOME/containers/mawter/src"
+cd /srv/mawter/src
 ./deploy/mawter-deploy vX.Y.Z
 ```
 
 The script:
 
 1. Refuses a dirty checkout and fetches the requested ref.
-2. Builds `mawter-api:<version>-<sha>` from `deploy/Containerfile.api`,
-   including the PWA and the API.
-3. Stops the API, backs up SQLite and attachments to
-   `~/containers/mawter/backups`, and runs `alembic upgrade head` with the new
-   image.
-4. Renders `mawter-api.container` into `~/.config/containers/systemd`, reloads
-   systemd, and restarts the service. Quadlet's `[Install]` section creates
-   the boot-time wants link; do not run `systemctl enable` on the generated
-   unit.
-5. Waits for `http://127.0.0.1:8088/health`.
+2. Builds tagged `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
+   images.
+3. Stops the API, backs up SQLite and attachments to `/srv/mawter/backups`,
+   and runs `alembic upgrade head` with the new API image.
+4. Renders the Quadlets into `~/.config/containers/systemd`, reloads systemd,
+   and restarts both services. Quadlet is a generator, so the `[Install]`
+   sections create the boot-time wants links; do not run `systemctl enable` on
+   the generated units.
+5. Waits for the API through the web proxy at
+   `http://127.0.0.1:8088/health`.
 
-The Quadlet source file under the user config directory is the durable boot
-configuration; combined with lingering, the service returns after
-logout/reboot.
+The Quadlet source files under the user config directory are the durable boot
+configuration; combined with lingering, the stack returns after logout/reboot.
 
 ## Updates
 
 ```bash
-cd "$HOME/containers/mawter/src"
+cd /srv/mawter/src
 git fetch --tags
 ./deploy/mawter-deploy vX.Y.Z
 ```
 
-Use a commit SHA for a hotfix. The previous image remains available locally.
+Use a commit SHA for a hotfix. The previous images remain available locally.
 Do not run a deploy from a dirty or hand-edited checkout.
 
 ## Rollback
@@ -164,17 +158,15 @@ Re-deploy the previous tag or commit:
 ./deploy/mawter-deploy <previous-tag-or-sha>
 ```
 
-This rebuilds the previous image and runs its migration history. If the new
+This rebuilds the previous images and runs its migration history. If the new
 release made an incompatible schema change, stop the API and restore the
 pre-deploy database backup before starting the old version:
 
 ```bash
 systemctl --user stop mawter-api
-cp "$HOME/containers/mawter/backups/mawter-<stamp>.db" \
-  "$HOME/containers/mawter/data/mawter.db"
+cp /srv/mawter/backups/mawter-<stamp>.db /srv/mawter/data/mawter.db
 # Only if the attachments archive belongs to that same restore point:
-# tar -xzf "$HOME/containers/mawter/backups/attachments-<stamp>.tar.gz" \
-#   -C "$HOME/containers/mawter/data"
+# tar -xzf /srv/mawter/backups/attachments-<stamp>.tar.gz -C /srv/mawter/data
 systemctl --user start mawter-api
 ```
 
@@ -197,7 +189,7 @@ systemctl --user enable --now mawter-backup.timer
 ```
 
 The script writes a SQLite `.backup` and an attachments tarball to
-`~/containers/mawter/backups` and prunes local copies after 14 days. Copy that
+`/srv/mawter/backups` and prunes local copies after 14 days. Copy that
 directory off the host with restic, borg, or your existing backup tool. Test a
 restore on a scratch copy.
 
@@ -208,36 +200,35 @@ quiet period or use a filesystem snapshot so database rows and files match.
 ## Logs and checks
 
 ```bash
-systemctl --user status mawter-api
+systemctl --user status mawter-api mawter-web
 journalctl --user -u mawter-api -f
+journalctl --user -u mawter-web -f
 podman logs mawter-api
+podman logs mawter-web
 ```
 
 Useful checks:
 
 ```bash
+curl http://127.0.0.1:8088/__health
 curl http://127.0.0.1:8088/health
 curl https://mawter.skrollr.com/health
-curl -I https://mawter.skrollr.com/
 ```
-
-`/` and `/sw.js` should return `Cache-Control: no-cache`; hashed files under
-`/assets/` should be immutable.
 
 ## Moving to a registry later
 
-The Quadlet template takes the image name as a placeholder, and the deploy
-script tags the image by version and commit. To switch, build the same image in
-CI, push it to GHCR, and render `mawter-api` with the registry prefix. The
-migration, backup, restart, and health-check flow stays the same.
+The Quadlet templates take the image name as a placeholder, and the deploy
+script tags images by version and commit. To switch, build the same two images
+in CI, push them to GHCR, and render `mawter-api`/`mawter-web` with the registry
+prefix. The migration, backup, restart, and health-check flow stays the same.
 
 ## Notes and limits
 
 - One API replica. SQLite and filesystem attachments are not safe for multiple
   writers; do not scale horizontally on this architecture.
-- NPM is the only public edge. The API container publishes 8088 for NPM; block
-  that port from the internet at the firewall.
-- Runtime secrets and the SQLite database never belong in the image or git.
+- The web container serves the PWA shell and API from the same origin, which
+  keeps Clerk and the service worker simple.
+- Do not put runtime secrets or database files in the image or git.
 - Files in `~/.config/mawter` must be readable only by the deploy user.
 - If the host enables SELinux, append `:Z` to the API data volume in
-  `mawter-api.container.in` and redeploy.
+  `mawter-api.container.in` and rebuild/redeploy.

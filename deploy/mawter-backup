@@ -6,9 +6,8 @@
 set -euo pipefail
 umask 077
 
-MAWTER_ROOT="${MAWTER_ROOT:-$HOME/containers/mawter}"
-DATA_DIR="${MAWTER_DATA_DIR:-$MAWTER_ROOT/data}"
-BACKUP_DIR="${MAWTER_BACKUP_DIR:-$MAWTER_ROOT/backups}"
+DATA_DIR="${MAWTER_DATA_DIR:-/srv/mawter/data}"
+BACKUP_DIR="${MAWTER_BACKUP_DIR:-/srv/mawter/backups}"
 KEEP_DAYS="${MAWTER_BACKUP_KEEP_DAYS:-14}"
 
 command -v sqlite3 >/dev/null || {

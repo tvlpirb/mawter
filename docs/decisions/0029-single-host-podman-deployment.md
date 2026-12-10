@@ -1,9 +1,9 @@
 # 0029. Single-host Podman deployment behind Nginx Proxy Manager
 
-- Status: Superseded
+- Status: Accepted
 - Date: 2026-12-10
 - Supersedes: —
-- Superseded by: [0030 — API-served PWA in a single container](0030-api-served-pwa-single-container.md)
+- Superseded by: —
 
 ## Context
 
