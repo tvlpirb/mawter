@@ -153,6 +153,16 @@ cp .env.example .env
   (local delete plus queued delete after `sync_ready`, so it works offline)
   and is refused for a record whose local sync state is `conflict`; review the
   conflict first.
+- **Local attachments.** Stage 1 attachments (photos, receipts, invoices, and
+  vehicle documents) are device-only: metadata and bytes live in the
+  `attachments`/`attachment_files` IndexedDB stores and never enter the sync
+  outbox. Images are re-encoded to strip EXIF/GPS and apply orientation, HEIC
+  is converted locally, optimization defaults to a 1600px long edge with a
+  Full HD opt-in, and identical processed files are deduplicated by SHA-256.
+  The UI lives in `frontend/src/attachments/`; `/records` is the cross-vehicle
+  library (not a tab). Settings owns ZIP backup/restore and storage warnings.
+  Keep PDF viewing on the lazy `pdf.js` canvas path and never render an
+  attachment as HTML/SVG (spec 0020).
 - **Domain scope.** Vehicles are implemented end to end: `/api/v1/vehicles`
   on the backend and the frontend Vehicles screen (list, create, edit,
   archive, restore, permanent delete, and the app-wide units setting). Do not
@@ -161,8 +171,8 @@ cp .env.example .env
   reverse). `/health` stays top-level.
 - **Frontend shell.** `react-router-dom` routes `/`, `/vehicles`,
   `/vehicles/new`, `/vehicles/:vehicleId`, `/vehicles/:vehicleId/edit`,
-  `/vehicles/:vehicleId/diagram`, `/activity`, `/reminders`, `/search`,
-  `/settings`, `/sync`, and `/sync/conflicts/:conflictId`.
+  `/vehicles/:vehicleId/diagram`, `/activity`, `/records`, `/reminders`,
+  `/search`, `/settings`, `/sync`, and `/sync/conflicts/:conflictId`.
   The shell is a bottom tab bar on mobile and a left rail on desktop. `/sync`
   is not a tab. Keep API calls under `src/api/` and format measurements through
   `src/units.ts`.

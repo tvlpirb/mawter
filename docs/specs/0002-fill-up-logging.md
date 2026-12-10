@@ -35,7 +35,8 @@ am I getting?" — the main reasons to log fuel at all.
 - Maintenance and trips.
 - A cross-vehicle Activity feed; the list lives on the vehicle detail page.
 - Currency conversion; currency is a display symbol only (ADR 0008).
-- Photos/receipts and bulk import/export.
+- Bulk import/export. Local photo/PDF attachments are specified separately
+  in [0020](0020-local-attachments-and-records.md).
 
 ## Acceptance criteria
 

@@ -85,7 +85,8 @@ Labels used below:
 | Sync | Sync status, manual retry, open-conflict review and resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
-| Settings | Account-wide theme, density, units, currency, data export, signed-in account details, workspace and storage status, install help, version, sign out |
+| Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
+| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status, install help, version, sign out |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
@@ -133,8 +134,8 @@ content area and denser tables/lists.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
   `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
-  `/search`, `/settings`, `/sync`, and `/sync/conflicts/:conflictId`.
-  Client-side routing uses React Router (see
+  `/records`, `/search`, `/settings`, `/sync`, and
+  `/sync/conflicts/:conflictId`. Client-side routing uses React Router (see
   [ADR 0007](decisions/0007-client-side-routing.md)).
 - Search is a top-level screen, opened from a control on every tab or with
   `/` (outside a field) or `Cmd/Ctrl+K`. It searches the locally cached data,
@@ -215,6 +216,17 @@ control for the search. On phones the options stay in the page flow and the
 field scrolls above the keyboard. The Also done picker stays open for several
 additions and ends with Done; inline item rows move from name to cost on Enter
 instead of submitting the form.
+
+Vehicles, fill-ups, and maintenance records can carry locally stored photos,
+receipts, invoices, and PDFs. The add flow validates magic bytes, re-encodes
+images through a canvas to strip EXIF/GPS and apply orientation, converts HEIC
+locally, and defaults to a 1600px long edge with a Full HD preview option.
+Identical files are deduplicated by SHA-256. Images open in a zoomable viewer;
+PDFs render through a lazy `pdf.js` canvas with scripting and external links
+disabled. A `/records` library lists every attachment with filters and parent
+links. Stage 1 is device-only: Settings shows attachment and quota warnings and
+offers ZIP backup/restore, while cross-device attachment sync is stage 2. See
+[spec 0020](specs/0020-local-attachments-and-records.md).
 
 Reminders have a status-first overview at `/reminders` with a vehicle filter;
 vehicle schedules and Home show counts and links into it. Rows explain the

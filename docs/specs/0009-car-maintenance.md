@@ -24,7 +24,8 @@ maintenance.
 
 ## Non-goals
 
-- Receipt attachments, OBD integration, vendor directory.
+- OBD integration and a vendor directory. Local receipt/PDF attachments are
+  specified in [0020](0020-local-attachments-and-records.md).
 - Push/email notifications (reminders are shown in-app).
 - Fleet-wide maintenance scheduling rules.
 - Multi-user assignment of maintenance tasks.

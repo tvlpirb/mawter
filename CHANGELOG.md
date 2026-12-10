@@ -15,6 +15,17 @@ All notable changes to Mawter are recorded here. The format follows
   counts, and the status in each accessible name.
 - Maintenance service selection is a searchable, fuzzy picker that offers the
   typed text as a custom service.
+- Local attachments for vehicles, fill-ups, and maintenance records: photos,
+  receipts, invoices, and PDFs, with EXIF/GPS stripping, orientation, HEIC
+  conversion, a 1600px default with a Full HD opt-in, captions, and SHA-256
+  deduplication.
+- A `/records` library listing every attachment across vehicles, with vehicle,
+  kind, and record filters, search, parent links, and delete.
+- ZIP backup and restore from Settings: the CSV, a records snapshot, an
+  attachment manifest, and files and thumbnails, with per-vehicle fallback and
+  browser save-permission handling.
+- Attachment storage warnings in Settings: file count and size, browser usage
+  and quota, persistent-storage status, and soft/hard caps.
 - Multiple services can be added in one pass from the maintenance form's
   Also done picker, which stays open until Done.
 
@@ -28,6 +39,10 @@ All notable changes to Mawter are recorded here. The format follows
   a vehicle scope filter, and a monthly breakdown table and spend chart.
 - The maintenance service picker keeps its options in view above the mobile
   keyboard and has a clear (×) search button.
+- The local database is at schema version 2 with attachment metadata and
+  content-addressed file stores.
+- `pdf.js`, the HEIC decoder, and the ZIP library are lazy-loaded and excluded
+  from the install precache; the viewer chunks are cached on first use.
 
 ### Fixed
 
