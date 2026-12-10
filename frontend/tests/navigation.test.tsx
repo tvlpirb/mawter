@@ -78,6 +78,13 @@ function tabLink(label: string): HTMLElement {
   return screen.getAllByRole('link', { name: label })[0]!
 }
 
+async function openQuickAdd(label: 'Refuel' | 'Log service'): Promise<void> {
+  fireEvent.click(await screen.findByRole('button', { name: 'Add record' }))
+  fireEvent.click(
+    await screen.findByRole('menuitem', { name: new RegExp(label) }),
+  )
+}
+
 beforeEach(() => {
   localStorage.clear()
   completeOnboarding()
@@ -308,7 +315,7 @@ describe('persistent tab navigation', () => {
     await screen.findByRole('heading', { name: 'Civic' })
 
     const scroller = document.querySelector('.shell__content') as HTMLElement
-    fireEvent.click(screen.getByRole('button', { name: 'Add fill-up' }))
+    await openQuickAdd('Refuel')
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         `/vehicles/${VEHICLE.id}/fill-ups/new`,
@@ -321,7 +328,7 @@ describe('persistent tab navigation', () => {
     fireEvent.click(await screen.findByText('Cancel'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add fill-up' }))
+    await openQuickAdd('Refuel')
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         `/vehicles/${VEHICLE.id}/fill-ups/new`,
@@ -386,7 +393,7 @@ describe('persistent tab navigation', () => {
 
     // Wait for the vehicle to load so the FAB targets the fill-up form.
     await screen.findByRole('heading', { name: 'Civic' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Add fill-up' }))
+    await openQuickAdd('Refuel')
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         `/vehicles/${VEHICLE.id}/fill-ups/new`,
@@ -401,7 +408,7 @@ describe('persistent tab navigation', () => {
     const router = renderApp('/')
 
     await screen.findByRole('heading', { name: 'Civic' })
-    fireEvent.click(await screen.findByRole('button', { name: 'Add fill-up' }))
+    await openQuickAdd('Refuel')
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(
         `/vehicles/${VEHICLE.id}/fill-ups/new`,
@@ -427,7 +434,7 @@ describe('persistent tab navigation', () => {
     )
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Maintenance' }))
-    const addLinks = await screen.findAllByRole('link', { name: 'Add maintenance' })
+    const addLinks = await screen.findAllByRole('link', { name: 'Log service' })
     fireEvent.click(addLinks[0])
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(

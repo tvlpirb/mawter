@@ -77,8 +77,8 @@ Labels used below:
 
 | Screen | Purpose |
 | --- | --- |
-| Home | Current-vehicle summary, quick actions, recent activity, connection state |
-| Vehicles | Vehicle list, detail (fill-up log, maintenance, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
+| Home | Current-vehicle summary, service and reminder overview, recent activity, connection state, and a floating add chooser for refuel or service log |
+| Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Stats | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
@@ -97,13 +97,19 @@ Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
 
 Maintenance lives on the vehicle screen: a service log with an add/edit form,
-(and from stage 2) derived due/overdue reminders, plus a per-service history
-screen opened from a record or the schedule. The log is searchable by service,
-vendor, notes, item, or date. One record can cover several services — an oil
-change may include the oil filter — and each included service's history and
-reminder treats it as its last service, while the job stays one entry in
-Activity and totals. See [spec 0009](specs/0009-car-maintenance.md) and
-[spec 0012](specs/0012-maintenance-search.md). It is not a top-level tab.
+derived due/overdue reminders, plus a per-service history screen opened from a
+record or the schedule. Home surfaces the next services in a **Service &
+reminders** card with a primary **Log service** action, and the floating add
+button offers **Refuel** or **Log service**. The vehicle header and service
+history use the same primary label. Starter maintenance templates preselect
+oil change, oil filter, tires, and inspection. The log is searchable by
+service, vendor, notes, item, or date. One record can cover several services —
+an oil change may include the oil filter — and each included service's history
+and reminder treats it as its last service, while the job stays one entry in
+Activity and totals. See [spec 0009](specs/0009-car-maintenance.md),
+[spec 0012](specs/0012-maintenance-search.md), and
+[spec 0026](specs/0026-maintenance-quick-add-and-defaults.md). It is not a
+top-level tab.
 
 Mobile screens are single-column. Desktop uses the same screens with a wider
 content area and denser tables/lists.

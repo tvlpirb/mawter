@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
@@ -10,6 +10,7 @@ import { ConnectivityBadge } from '../components/ConnectivityBadge'
 import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { SearchLink } from '../components/SearchLink'
+import { ServiceIcon } from '../components/ServiceIcon'
 import { StatCards } from '../components/StatCards'
 import { SyncReviewBanner } from '../components/SyncReviewBanner'
 import { TrendChart } from '../components/TrendChart'
@@ -32,6 +33,40 @@ const ACTIVE_VEHICLE_KEY = 'mawter.activeVehicle'
 
 const EMPTY_FILL_UPS: FillUp[] = []
 const EMPTY_MAINTENANCE: MaintenanceRecord[] = []
+
+function FuelPumpIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16" />
+      <path d="M4 21h11" />
+      <path d="M5 10h9" />
+      <path d="m14 7 3 3v7a2 2 0 0 0 4 0v-6l-3-3" />
+    </svg>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
 
 function loadActiveVehicleId(): string | null {
   try {
@@ -64,6 +99,9 @@ export function HomePage({ active = true }: Props) {
   const vehicles = vehiclesQuery.data ?? []
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const addButtonRef = useRef<HTMLButtonElement | null>(null)
+  const addMenuRef = useRef<HTMLDivElement | null>(null)
   const savedId = loadActiveVehicleId()
   const effectiveSelectedId =
     selectedId && vehicles.some((vehicle) => vehicle.id === selectedId)
@@ -155,13 +193,47 @@ export function HomePage({ active = true }: Props) {
     saveActiveVehicleId(id)
   }
 
+  const closeAddMenu = () => {
+    setAddOpen(false)
+    addButtonRef.current?.focus()
+  }
+
   const addFillUp = () => {
+    setAddOpen(false)
     if (effectiveSelectedId) {
       navigate(`/vehicles/${effectiveSelectedId}/fill-ups/new`, { viewTransition: true })
     } else {
       navigate('/vehicles/new', { viewTransition: true })
     }
   }
+
+  const addService = () => {
+    setAddOpen(false)
+    if (effectiveSelectedId) {
+      navigate(`/vehicles/${effectiveSelectedId}/maintenance/new`, {
+        viewTransition: true,
+      })
+    } else {
+      navigate('/vehicles/new', { viewTransition: true })
+    }
+  }
+
+  useEffect(() => {
+    if (!addOpen) {
+      return
+    }
+    addMenuRef.current
+      ?.querySelector<HTMLButtonElement>('[role="menuitem"]')
+      ?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setAddOpen(false)
+        addButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [addOpen])
 
   return (
     <section className="page home">
@@ -346,11 +418,80 @@ export function HomePage({ active = true }: Props) {
         </>
       ) : null}
 
+      {addOpen ? (
+        <>
+          <button
+            type="button"
+            className="menu-backdrop"
+            aria-label="Close add menu"
+            onClick={closeAddMenu}
+          />
+          <div
+            id="home-add-menu"
+            className="fab-menu"
+            role="menu"
+            aria-label="Add record"
+            ref={addMenuRef}
+          >
+            <p className="fab-menu__title">What are you adding?</p>
+            {selectedVehicle ? (
+              <>
+                <button
+                  type="button"
+                  className="fab-menu__item"
+                  role="menuitem"
+                  onClick={addFillUp}
+                >
+                  <span className="fab-menu__icon">
+                    <FuelPumpIcon />
+                  </span>
+                  <span className="fab-menu__text">
+                    <strong>Refuel</strong>
+                    <small>Fuel fill-up and mileage</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="fab-menu__item"
+                  role="menuitem"
+                  onClick={addService}
+                >
+                  <ServiceIcon serviceType="oil_change" />
+                  <span className="fab-menu__text">
+                    <strong>Log service</strong>
+                    <small>Maintenance, repair, or inspection</small>
+                  </span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="fab-menu__item"
+                role="menuitem"
+                onClick={addFillUp}
+              >
+                <span className="fab-menu__icon">
+                  <PlusIcon />
+                </span>
+                <span className="fab-menu__text">
+                  <strong>Add vehicle</strong>
+                  <small>Start a new log</small>
+                </span>
+              </button>
+            )}
+          </div>
+        </>
+      ) : null}
+
       <button
+        ref={addButtonRef}
         type="button"
         className="fab"
-        aria-label="Add fill-up"
-        onClick={addFillUp}
+        aria-label="Add record"
+        aria-haspopup="menu"
+        aria-expanded={addOpen}
+        aria-controls="home-add-menu"
+        onClick={() => setAddOpen((open) => !open)}
       >
         +
       </button>

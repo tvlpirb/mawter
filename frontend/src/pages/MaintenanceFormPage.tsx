@@ -520,7 +520,7 @@ export function MaintenanceFormPage({ mode }: { mode: Mode }) {
       <header className="page-header">
         <div>
           <p className="eyebrow">Maintenance</p>
-          <h1>{isEdit ? 'Edit maintenance' : 'Add maintenance'}</h1>
+          <h1>{isEdit ? 'Edit service' : 'Log service'}</h1>
         </div>
         <button
           type="submit"

@@ -7280,3 +7280,37 @@ a.sync-status {
   font-weight: 600;
   text-align: right;
 }
+
+/* Quick add chooser */
+.fab-menu__icon {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--code-bg);
+  color: var(--text-h);
+}
+
+.fab-menu__icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.fab-menu__text {
+  display: grid;
+  gap: 0.05rem;
+}
+
+.fab-menu__text strong {
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+
+.fab-menu__text small {
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 400;
+  line-height: 1.25;
+}

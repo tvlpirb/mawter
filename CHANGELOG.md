@@ -67,6 +67,11 @@ All notable changes to Mawter are recorded here. The format follows
 
 ### Changed
 
+- The Home floating add button now asks whether you are adding a refuel or a
+  service log, with keyboard focus, Escape, and backdrop dismissal.
+- Maintenance is more prominent: Home shows a Service & reminders card with a
+  primary Log service action, vehicle screens use the same label, and the
+  starter templates preselect the oil filter alongside the oil change.
 - The deployment script now serializes runs with an exclusive lock, keeps the
   old web leaf serving while images build, and prints service and container
   logs if a restart fails. Re-running after a finished or failed deploy

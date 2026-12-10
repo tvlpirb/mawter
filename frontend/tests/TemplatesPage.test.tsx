@@ -89,10 +89,11 @@ describe('TemplatesPage', () => {
     expect(await screen.findByText('Maintenance templates')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Add selected' })[0]!)
 
-    await waitFor(() => expect(bodies).toHaveLength(3))
+    await waitFor(() => expect(bodies).toHaveLength(4))
     expect(bodies).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ service_type: 'oil_change', interval_days: 365 }),
+        expect.objectContaining({ service_type: 'oil_filter', interval_days: 365 }),
         expect.objectContaining({ service_type: 'tires', interval_days: 183 }),
         expect.objectContaining({ service_type: 'inspection', interval_days: 365 }),
       ]),
@@ -120,7 +121,7 @@ describe('TemplatesPage', () => {
     expect(await screen.findByText('Added')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: 'Add selected' })[0]!)
 
-    await waitFor(() => expect(bodies).toHaveLength(2))
+    await waitFor(() => expect(bodies).toHaveLength(3))
     expect(
       bodies.some((body) => body.service_type === 'oil_change'),
     ).toBe(false)
@@ -137,7 +138,7 @@ describe('TemplatesPage', () => {
     fireEvent.click(screen.getByLabelText('Inspection'))
     fireEvent.click(screen.getAllByRole('button', { name: 'Add selected' })[0]!)
 
-    await waitFor(() => expect(bodies).toHaveLength(2))
+    await waitFor(() => expect(bodies).toHaveLength(3))
     expect(
       bodies.find((body) => body.service_type === 'oil_change')?.interval_days,
     ).toBe(730)
@@ -172,7 +173,7 @@ describe('TemplatesPage custom services', () => {
     })
     fireEvent.click(screen.getAllByRole('button', { name: 'Add selected' })[0]!)
 
-    await waitFor(() => expect(bodies).toHaveLength(4))
+    await waitFor(() => expect(bodies).toHaveLength(5))
     expect(bodies).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

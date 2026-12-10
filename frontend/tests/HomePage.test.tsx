@@ -61,6 +61,10 @@ function renderHome() {
             element={<div>Add fill-up form</div>}
           />
           <Route path="/vehicles/new" element={<div>Add vehicle</div>} />
+          <Route
+            path="/vehicles/:vehicleId/maintenance/new"
+            element={<div>Log service form</div>}
+          />
         </Routes>
       </MemoryRouter>
     </TestQueryProvider>,
@@ -89,9 +93,22 @@ describe('HomePage', () => {
     renderHome()
     await screen.findByText('Daily driver')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add fill-up' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add record' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Refuel/ }))
 
     expect(await screen.findByText('Add fill-up form')).toBeInTheDocument()
+  })
+
+  it('opens the service form from the quick-add menu', async () => {
+    stubFetch([makeVehicle('v1', 'Daily driver')])
+
+    renderHome()
+    await screen.findByText('Daily driver')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add record' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Log service/ }))
+
+    expect(await screen.findByText('Log service form')).toBeInTheDocument()
   })
 
   it('shows a vehicle switcher when there are several vehicles', async () => {
@@ -157,5 +174,8 @@ describe('HomePage maintenance', () => {
     expect(
       screen.getByRole('link', { name: 'View all' }),
     ).toHaveAttribute('href', '/reminders?vehicle=v1')
+    expect(
+      screen.getByRole('link', { name: 'Log service' }),
+    ).toHaveAttribute('href', '/vehicles/v1/maintenance/new')
   })
 })

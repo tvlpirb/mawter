@@ -137,7 +137,7 @@ describe('MaintenanceList', () => {
 
     expect(await screen.findByText('No maintenance yet')).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Add maintenance' }),
+      screen.getByRole('link', { name: 'Log service' }),
     ).toBeInTheDocument()
   })
 

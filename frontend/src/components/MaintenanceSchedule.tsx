@@ -298,8 +298,19 @@ export function MaintenanceSchedule({
   return (
     <section className={`schedule schedule--${variant}`} ref={containerRef}>
       <div className="schedule__header">
-        <h2>{variant === 'compact' ? 'Reminders' : 'Maintenance schedule'}</h2>
+        <h2>
+          {variant === 'compact' ? 'Service & reminders' : 'Maintenance schedule'}
+        </h2>
         <span className="schedule__actions">
+          {variant === 'compact' && !vehicle.archived_at ? (
+            <Link
+              className="button button--primary button--sm"
+              to={`/vehicles/${vehicle.id}/maintenance/new`}
+              viewTransition
+            >
+              Log service
+            </Link>
+          ) : null}
           <Link
             className="button button--ghost button--sm"
             to={`/reminders?vehicle=${vehicle.id}`}

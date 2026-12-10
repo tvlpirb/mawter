@@ -76,7 +76,12 @@ export const TEMPLATE_GROUPS: TemplateGroup[] = [
   },
 ]
 
-export const SUGGESTED_TEMPLATE_KEYS = ['oil_change', 'tires', 'inspection']
+export const SUGGESTED_TEMPLATE_KEYS = [
+  'oil_change',
+  'oil_filter',
+  'tires',
+  'inspection',
+]
 
 export function monthsToDays(months: number): number {
   return Math.round((months * 365) / 12)

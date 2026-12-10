@@ -156,7 +156,7 @@ export function MaintenanceList({ vehicle }: Props) {
                 to={`/vehicles/${vehicle.id}/maintenance/new`}
                 viewTransition
               >
-                Add maintenance
+                Log service
               </Link>
             ) : null}
           </span>

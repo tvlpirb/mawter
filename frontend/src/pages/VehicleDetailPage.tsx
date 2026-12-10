@@ -188,11 +188,11 @@ export function VehicleDetailPage() {
           </Link>
           {!vehicle.archived_at ? (
             <Link
-              className="button button--ghost"
+              className="button button--primary"
               to={`/vehicles/${vehicle.id}/maintenance/new`}
               viewTransition
             >
-              Add maintenance
+              Log service
             </Link>
           ) : null}
           <Link

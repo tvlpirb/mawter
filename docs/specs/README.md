@@ -62,3 +62,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0023](0023-account-lifecycle-webhooks.md) | In progress | Account lifecycle webhooks |
 | [0024](0024-production-deployment.md) | In progress | Production deployment |
 | [0025](0025-first-run-onboarding-and-permissions.md) | Shipped | First-run onboarding and permission repair |
+| [0026](0026-maintenance-quick-add-and-defaults.md) | Shipped | Maintenance quick add and defaults |
