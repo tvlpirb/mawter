@@ -30,6 +30,9 @@ available.
   case-insensitive), exposed as `is_admin` on `GET /api/v1/me`. Admin routes
   under `/api/v1/admin` return 403 to everyone else. This avoids a
   chicken-and-egg first-admin UI; the allowlist is the bootstrap path.
+  [ADR 0027](0027-admin-allowlist-verified-user-ids.md) extends this with a
+  verified provider-user-ID allowlist because Clerk tokens omit email by
+  default.
 - Record `last_sync_at` on users when they pull or push, so the admin user
   list can show genuine sync activity.
 - Upload endpoints validate the token, the vehicle scope, the entity link, the

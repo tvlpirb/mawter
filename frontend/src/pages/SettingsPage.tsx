@@ -356,6 +356,9 @@ export function SettingsPage() {
                   {account.name && account.email ? (
                     <p className="account-summary__email">{account.email}</p>
                   ) : null}
+                  <p className="account-summary__email">
+                    Account ID: {account.id}
+                  </p>
                 </div>
               ) : null}
               <p className="muted">

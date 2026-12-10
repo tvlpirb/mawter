@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -93,6 +94,31 @@ def get_current_claims(
     return claims
 
 
+def _claimed_email(claims: dict[str, Any]) -> str | None:
+    """Return a usable email claim; Clerk omits it unless configured."""
+    value = claims.get("email")
+    if value is None:
+        return None
+    email = str(value).strip()
+    return email or None
+
+
+def _sync_claimed_email(session: Session, user: User, claims: dict[str, Any]) -> None:
+    """Store the verified email claim when it differs from the local row.
+
+    Accounts created before the claim was configured keep their placeholder
+    email until this runs; a unique-email collision leaves the old value.
+    """
+    email = _claimed_email(claims)
+    if email is None or email == user.email:
+        return
+    user.email = email
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+
+
 def get_current_user(
     claims: Annotated[dict[str, Any], Depends(get_current_claims)],
     session: SessionDependency,
@@ -107,6 +133,7 @@ def get_current_user(
     subject = str(claims["sub"])
     user = session.scalar(select(User).where(User.provider_subject == subject))
     if user is not None:
+        _sync_claimed_email(session, user, claims)
         return user
 
     invite = None
@@ -122,7 +149,7 @@ def get_current_user(
 
     user = User(
         provider_subject=subject,
-        email=str(claims.get("email") or f"{subject}@users.invalid"),
+        email=_claimed_email(claims) or f"{subject}@users.invalid",
         display_name=claims.get("name"),
     )
     session.add(user)
@@ -152,7 +179,7 @@ def read_current_user(user: CurrentUserDependency, settings: SettingsDependency)
         id=user.id,
         email=user.email,
         display_name=user.display_name,
-        is_admin=settings.is_admin_email(user.email),
+        is_admin=settings.is_admin_identity(user.email, user.provider_subject),
         attachment_quota_bytes=user.attachment_quota_bytes,
         last_sync_at=user.last_sync_at,
     )

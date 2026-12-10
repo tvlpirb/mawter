@@ -92,9 +92,11 @@ cp .env.example .env
   queries through `app/access.py` (`owner_id` or `vehicle_members`); never
   trust a client-supplied owner. Sharing roles are owner / editor / viewer
   (ADR 0012). `/health` stays public.
-- **Administration.** `ADMIN_EMAILS` is a comma-separated, case-insensitive
-  allowlist that gates `/api/v1/admin/*` and surfaces `is_admin` on
-  `/api/v1/me`; no admin flag is stored. `GET /api/v1/admin/users` lists every
+- **Administration.** `ADMIN_USER_IDS` (verified Clerk subjects, recommended)
+  and `ADMIN_EMAILS` (case-insensitive, requires an email claim in the token)
+  gate `/api/v1/admin/*` and surface `is_admin` on `/api/v1/me`; no admin flag
+  is stored. Verified email claims are persisted for existing accounts when
+  present. `GET /api/v1/admin/users` lists every
   account with sync activity, vehicle and attachment counts, usage, and quota;
   `PATCH /api/v1/admin/users/{user_id}` edits `attachment_quota_bytes`
   (default 50 MiB). The `/admin` PWA screen is not a tab and is linked from

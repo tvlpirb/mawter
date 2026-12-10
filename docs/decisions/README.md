@@ -62,3 +62,4 @@ record over a long discussion.
 | [0024](0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |
 | [0025](0025-server-attachment-storage-and-admin-quotas.md) | Accepted | Server attachment storage and admin quotas |
 | [0026](0026-admin-controlled-registration-and-invites.md) | Accepted | Admin-controlled registration and invite codes |
+| [0027](0027-admin-allowlist-verified-user-ids.md) | Accepted | Admin allowlist uses verified user IDs |

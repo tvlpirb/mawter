@@ -363,8 +363,10 @@ export function AdminPage() {
         <div className="empty-state">
           <h3>Administrator access required</h3>
           <p>
-            Ask the owner to add your account email to <code>ADMIN_EMAILS</code>{' '}
-            on the server.
+            Ask the owner to add your Clerk user ID to{' '}
+            <code>ADMIN_USER_IDS</code> (shown as Account ID in Settings), or
+            add your email to <code>ADMIN_EMAILS</code> when the sign-in token
+            includes an email claim.
           </p>
         </div>
       ) : null}

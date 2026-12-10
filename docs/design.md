@@ -263,7 +263,8 @@ first sync. The entry stays out of totals and charts until the server accepts
 it. While signed in, a small shell control reports syncing and review states;
 the *Synced* confirmation clears after a few seconds or when the screen
 changes, while pending, failed, conflicted, and offline states stay visible.
-Administrators named in `ADMIN_EMAILS` get an Administration link in Settings
+Administrators named in `ADMIN_USER_IDS` (verified Clerk user IDs) or
+`ADMIN_EMAILS` get an Administration link in Settings
 to `/admin`, which lists every account's last sync, vehicles, attachment usage,
 and editable quota; non-admins get a clear forbidden state. See
 [spec 0019](specs/0019-local-first-optional-sync.md) and

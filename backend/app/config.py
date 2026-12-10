@@ -33,9 +33,13 @@ class Settings(BaseSettings):
     # The frontend's publishable key (`pk_test_…`/`pk_live_…`). Its base64
     # payload contains the instance host, which is the token issuer.
     vite_clerk_publishable_key: str = ""
-    # Comma-separated account emails allowed to use /api/v1/admin. This is the
-    # bootstrap path for the first administrator (ADR 0025).
+    # Comma-separated account emails allowed to use /api/v1/admin. This only
+    # works when the provider's token includes an email claim (ADR 0027).
     admin_emails: Annotated[list[str], NoDecode] = []
+    # Comma-separated provider subject (Clerk user ID) allowlist. This is the
+    # reliable admin bootstrap because the subject is always in the verified
+    # token (ADR 0027).
+    admin_user_ids: Annotated[list[str], NoDecode] = []
     # Per-user attachment quota. Admins can change individual quotas through
     # the admin API; this is the value new accounts receive.
     default_attachment_quota_bytes: int = 50 * 1024 * 1024
@@ -43,7 +47,7 @@ class Settings(BaseSettings):
     # resolved from the backend working directory.
     attachment_storage_dir: str = "var/attachments"
 
-    @field_validator("cors_origins", "admin_emails", mode="before")
+    @field_validator("cors_origins", "admin_emails", "admin_user_ids", mode="before")
     @classmethod
     def _split_list(cls, value: object) -> object:
         """Accept a comma-separated string (as used in ``.env``) or a list."""
@@ -55,6 +59,18 @@ class Settings(BaseSettings):
         """Whether an account email is on the admin allowlist."""
         normalized = email.strip().lower()
         return any(admin.lower() == normalized for admin in self.admin_emails)
+
+    def is_admin_identity(self, email: str, provider_subject: str) -> bool:
+        """Whether the verified account is an administrator.
+
+        Clerk session tokens do not include email by default, so the provider
+        subject is the reliable allowlist key. Email matching remains for
+        deployments that add the claim to their token template (ADR 0027).
+        """
+        subject = provider_subject.strip()
+        if subject and any(subject == admin.strip() for admin in self.admin_user_ids):
+            return True
+        return self.is_admin_email(email)
 
     def resolved_issuer(self) -> str:
         """Return the token issuer, deriving it from the publishable key."""

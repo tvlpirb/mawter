@@ -62,6 +62,9 @@ All notable changes to Mawter are recorded here. The format follows
 
 ### Fixed
 
+- Admin access can be configured with `ADMIN_USER_IDS` using the verified Clerk
+  user ID, because Clerk session tokens omit an email claim by default.
+  Verified email claims now update existing accounts when available.
 - Create/edit forms keep their full panel border and top padding instead of
   inheriting the borderless panel treatment used below page headers.
 - The fill-up form always opens at the top after an earlier scrolled visit and

@@ -102,6 +102,7 @@ describe('Settings account', () => {
     expect(screen.getByText('Signed in as')).toBeInTheDocument()
     expect(screen.getByText('Talhah Peerbhai')).toBeInTheDocument()
     expect(screen.getByText('talhah@example.com')).toBeInTheDocument()
+    expect(screen.getByText('Account ID: user-1')).toBeInTheDocument()
   })
 
   it('falls back to the email when the account has no name', () => {

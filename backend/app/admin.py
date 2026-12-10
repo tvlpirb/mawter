@@ -38,7 +38,7 @@ UserDependency = Annotated[User, Depends(get_current_user)]
 
 def require_admin(user: UserDependency, settings: SettingsDependency) -> User:
     """Allow only emails on the configured admin allowlist."""
-    if not settings.is_admin_email(user.email):
+    if not settings.is_admin_identity(user.email, user.provider_subject):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Administrator access required.",
@@ -90,7 +90,7 @@ def _read_user(
         attachment_count=count,
         attachment_usage_bytes=usage,
         attachment_quota_bytes=user.attachment_quota_bytes,
-        is_admin=settings.is_admin_email(user.email),
+        is_admin=settings.is_admin_identity(user.email, user.provider_subject),
     )
 
 

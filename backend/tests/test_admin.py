@@ -10,6 +10,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.auth import get_current_claims, get_current_user
+from app.config import get_settings
 from app.models import Attachment, User, Vehicle, utcnow
 from app.revisions import next_revision
 
@@ -63,6 +65,57 @@ def test_me_reports_admin_and_quota(
     assert response.status_code == 200
     assert response.json()["is_admin"] is False
     assert response.json()["email"] == other.email
+
+
+def test_admin_user_id_allowlist_works_without_an_email_claim(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    app.state.settings.admin_user_ids = ["user_admin"]
+    admin = make_user(
+        subject="user_admin",
+        email="user_admin@users.invalid",
+    )
+    act_as(admin)
+
+    me = client.get("/api/v1/me")
+    assert me.status_code == 200
+    assert me.json()["is_admin"] is True
+    assert client.get("/api/v1/admin/users").status_code == 200
+    assert client.get("/api/v1/admin/registration").status_code == 200
+
+
+def test_verified_email_claim_replaces_a_placeholder_and_grants_admin(
+    app: FastAPI,
+) -> None:
+    app.state.settings.admin_emails = ["talhah@example.com"]
+    with app.state.session_factory() as session:
+        session.add(
+            User(
+                provider_subject="user_real",
+                email="user_real@users.invalid",
+                display_name=None,
+            )
+        )
+        session.commit()
+
+    app.dependency_overrides[get_settings] = lambda: app.state.settings
+    app.dependency_overrides.pop(get_current_user, None)
+    app.dependency_overrides[get_current_claims] = lambda: {
+        "sub": "user_real",
+        "email": "talhah@example.com",
+    }
+
+    response = TestClient(app).get("/api/v1/me")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["is_admin"] is True
+    with app.state.session_factory() as session:
+        user = session.scalar(select(User).where(User.provider_subject == "user_real"))
+        assert user is not None
+        assert user.email == "talhah@example.com"
 
 
 def test_admin_endpoints_reject_non_admins(

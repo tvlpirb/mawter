@@ -118,6 +118,8 @@ implemented. Server content transfer and quota enforcement remain.
 - Quota usage is the sum of live attachment sizes owned by the user; physical
   deduplication does not reduce a user's charge.
 - `ADMIN_EMAILS` is a comma-separated allowlist; no admin flag is persisted.
+  ADR 0027 adds `ADMIN_USER_IDS`, the reliable verified-subject allowlist, and
+  persists verified email claims when the provider includes them.
 
 ## Verification
 
