@@ -590,7 +590,9 @@ describe('MaintenanceSchedule', () => {
         expect.objectContaining({ method: 'DELETE' }),
       )
     })
-    expect(screen.queryByText(/Logged Oil change\./)).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText(/Logged Oil change\./)).not.toBeInTheDocument()
+    })
   })
 
   it('adds a cost to the record from the Done toast', async () => {
