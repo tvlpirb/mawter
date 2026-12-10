@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 
 import App from '../src/App'
@@ -10,9 +10,16 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+beforeEach(() => {
+  // These tests exercise the existing account/server flow. The first-launch
+  // choice is covered separately in workspace-choice.test.tsx.
+  localStorage.setItem('driveiq.workspace', 'account')
+})
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('App connectivity indicator', () => {

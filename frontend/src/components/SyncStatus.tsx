@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { isLocalWorkspace } from '../local/workspace'
 import { isOnline, useOnline } from '../offline/connectivity'
 import { pendingCount, subscribeQueue } from '../offline/queue'
 import { runSync } from '../offline/sync'
 
-/** Replays queued offline writes when online and shows pending-sync state. */
+/**
+ * Replays queued offline writes when online and shows pending-sync state.
+ * Local-only workspaces have an outbox for a future account link, but no
+ * sync service, so the status stays out of the way.
+ */
 export function SyncStatus() {
+  const local = isLocalWorkspace()
   const online = useOnline()
   const [pending, setPending] = useState(0)
   const [syncing, setSyncing] = useState(false)
@@ -17,10 +23,10 @@ export function SyncStatus() {
     }
     update()
     return subscribeQueue(update)
-  }, [])
+  }, [local])
 
   useEffect(() => {
-    if (!online || pending === 0) {
+    if (local || !online || pending === 0) {
       return
     }
     let cancelled = false
@@ -46,7 +52,11 @@ export function SyncStatus() {
       cancelled = true
       clearInterval(timer)
     }
-  }, [online, pending])
+  }, [local, online, pending])
+
+  if (local) {
+    return null
+  }
 
   if (!online) {
     return (

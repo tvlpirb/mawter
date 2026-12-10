@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { checkHealth, type HealthStatus } from '../health'
+import { isLocalWorkspace } from '../local/workspace'
 import { runSync } from '../offline/sync'
 import { queryClient } from '../query-client'
 
@@ -19,6 +20,7 @@ const LABELS: Record<ConnectivityState, string> = {
  * replays queued writes, refreshes cached data, and re-checks health.
  */
 export function ConnectivityBadge() {
+  const local = isLocalWorkspace()
   const [state, setState] = useState<ConnectivityState>('checking')
   const activeRef = useRef(true)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -26,6 +28,11 @@ export function ConnectivityBadge() {
 
   useEffect(() => {
     activeRef.current = true
+    if (local) {
+      return () => {
+        activeRef.current = false
+      }
+    }
     const run = async () => {
       try {
         const result = await checkHealth()
@@ -45,10 +52,10 @@ export function ConnectivityBadge() {
         clearTimeout(timerRef.current)
       }
     }
-  }, [])
+  }, [local])
 
   const sync = async () => {
-    if (syncingRef.current) {
+    if (local || syncingRef.current) {
       return
     }
     syncingRef.current = true
@@ -77,6 +84,19 @@ export function ConnectivityBadge() {
     } finally {
       syncingRef.current = false
     }
+  }
+
+  if (local) {
+    return (
+      <span
+        className="connectivity connectivity--local"
+        data-testid="connectivity"
+        title="Data is stored on this device only"
+      >
+        <span className="dot" aria-hidden="true" />
+        <span>Local only</span>
+      </span>
+    )
   }
 
   return (

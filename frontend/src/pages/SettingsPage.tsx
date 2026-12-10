@@ -1,10 +1,14 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 
 import { errorMessage } from '../api/client'
-import { listFillUps } from '../api/fill-ups'
-import { listVehicles } from '../api/vehicles'
 import { useAppAuth } from '../auth/useAppAuth'
+import { listFillUps, listVehicles } from '../data/repository'
+import {
+  isLocalWorkspace,
+  saveWorkspaceMode,
+} from '../local/workspace'
 import { usePwaInstall } from '../pwa/install'
+import { useStoragePersistence } from '../pwa/storage'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SearchLink } from '../components/SearchLink'
@@ -36,11 +40,15 @@ export function SettingsPage() {
   const { symbol, setSymbol } = useCurrency()
   const { signOut } = useAppAuth()
   const { installed, canInstall, ios, install } = usePwaInstall()
+  const local = isLocalWorkspace()
+  const storage = useStoragePersistence()
+  const accountAvailable = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
 
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
+  const [signInPrompt, setSignInPrompt] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
 
@@ -53,6 +61,27 @@ export function SettingsPage() {
     setDensity(id)
     applyDensity(id)
   }
+
+  const continueToSignIn = () => {
+    setSignInPrompt(false)
+    // Account linking is a later phase: the local workspace stays in its own
+    // database and is not uploaded. Reloading lets the app gate start Clerk.
+    saveWorkspaceMode('account')
+    window.location.reload()
+  }
+
+  const storageDescription = (() => {
+    switch (storage.status) {
+      case 'checking':
+        return 'Checking whether this browser will keep your data…'
+      case 'granted':
+        return 'Persistent storage is on. The browser will not clear driveIQ data just to free space.'
+      case 'not-granted':
+        return 'Not granted yet. The browser may clear this site’s data under storage pressure. driveIQ asks after you add records.'
+      case 'unsupported':
+        return 'This browser does not report storage persistence. Export a CSV to keep a backup.'
+    }
+  })()
 
   const exportAll = async () => {
     setBusy(true)
@@ -137,6 +166,68 @@ export function SettingsPage() {
           ) : null}
         </div>
       </header>
+
+      <div className="panel">
+        <fieldset className="fieldset">
+          <legend>Workspace</legend>
+          {local ? (
+            <>
+              <p className="muted">
+                Using this device. Vehicles, fill-ups, maintenance, and
+                reminders are stored in this browser. They are not uploaded or
+                synced, and linking this workspace to an account is not
+                available yet.
+              </p>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => setSignInPrompt(true)}
+                disabled={!accountAvailable}
+              >
+                Sign in to sync
+              </button>
+              {accountAvailable ? null : (
+                <p className="muted">
+                  Sign-in is not configured in this build.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="muted">
+              Account workspace. Reads and writes go through the driveIQ API
+              while you are signed in.
+            </p>
+          )}
+        </fieldset>
+
+        {local ? (
+          <fieldset className="fieldset">
+            <legend>Storage</legend>
+            <p className="muted" role="status">
+              {storageDescription}
+            </p>
+            {ios && !installed ? (
+              <p className="field__error" role="alert">
+                iOS can remove data from a Safari tab after seven days without
+                use. Add driveIQ to your Home Screen for durable storage.
+              </p>
+            ) : null}
+            {storage.status === 'not-granted' ? (
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => void storage.request()}
+              >
+                Request persistent storage
+              </button>
+            ) : null}
+            <p className="muted">
+              Export a CSV from Data below to keep a manual backup. Clearing
+              website data or losing the device removes local records.
+            </p>
+          </fieldset>
+        ) : null}
+      </div>
 
       <div className="panel">
         <fieldset className="fieldset">
@@ -310,6 +401,15 @@ export function SettingsPage() {
           ))}
         </fieldset>
       </div>
+
+      <ConfirmDialog
+        open={signInPrompt}
+        title="Sign in to sync?"
+        message="Signing in starts a separate account workspace. Data saved on this device stays here and is not uploaded yet; export a CSV from Data if you want to carry it across."
+        confirmLabel="Continue to sign in"
+        onConfirm={continueToSignIn}
+        onCancel={() => setSignInPrompt(false)}
+      />
 
       <ConfirmDialog
         open={pendingImport !== null}

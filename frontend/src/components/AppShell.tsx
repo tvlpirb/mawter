@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react
 import { HomePage } from '../pages/HomePage'
 import { VehiclesPage } from '../pages/VehiclesPage'
 import { DataPrefetch } from '../offline/prefetch'
+import { InstallNotice } from './InstallNotice'
 import { SyncStatus } from './SyncStatus'
 import {
   directionFromState,
@@ -207,6 +208,7 @@ export function AppShell() {
   return (
     <div className="shell">
       <SyncStatus />
+      <InstallNotice />
       <DataPrefetch />
       <aside className="rail">
         <Link className="brand" to="/" viewTransition>
