@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 
+import { errorMessage } from '../api/client'
 import { formatDateShort } from '../dates'
 import {
   ENTITY_LABELS,
@@ -9,6 +11,7 @@ import {
   resolutionLabel,
 } from '../data/conflict-diff'
 import {
+  deleteFillUp,
   discardOutboxOperation,
   readAllQuarantinedFillUps,
   readLocalConflicts,
@@ -26,6 +29,7 @@ import type {
 } from '../local/types'
 import { isLocalWorkspace } from '../local/workspace'
 import { BackLink } from '../components/BackLink'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { listVehicles } from '../data/repository'
 import { useOnline } from '../offline/connectivity'
@@ -39,6 +43,16 @@ function operationLabel(record: OutboxRecord): string {
   }`
 }
 
+const FAILED_ERROR_LABELS: Record<string, string> = {
+  access_revoked: 'Access to this vehicle was removed.',
+  missing_record: 'The record no longer exists.',
+  not_archived: 'Archive the vehicle before deleting it.',
+}
+
+function failedErrorLabel(code: string): string {
+  return FAILED_ERROR_LABELS[code] ?? code
+}
+
 export function SyncPage() {
   const location = useLocation()
   const local = isLocalWorkspace()
@@ -46,6 +60,7 @@ export function SyncPage() {
   const status = useSyncStatus()
   const storage = useStoragePersistence()
   const { units } = useUnits()
+  const queryClient = useQueryClient()
   const notice = (location.state as { syncNotice?: unknown } | null)?.syncNotice
 
   const [loading, setLoading] = useState(true)
@@ -56,6 +71,9 @@ export function SyncPage() {
   const [resolved, setResolved] = useState<SyncConflict[]>([])
   const [quarantined, setQuarantined] = useState<LocalFillUp[]>([])
   const [vehicles, setVehicles] = useState<LocalVehicle[]>([])
+  const [discardTarget, setDiscardTarget] = useState<LocalFillUp | null>(null)
+  const [discarding, setDiscarding] = useState(false)
+  const [discardError, setDiscardError] = useState('')
 
   const load = async () => {
     try {
@@ -116,9 +134,40 @@ export function SyncPage() {
     }
   }
 
+  const confirmDiscard = async () => {
+    const target = discardTarget
+    if (!target) {
+      return
+    }
+    setDiscarding(true)
+    setDiscardError('')
+    try {
+      // The repository owns the local-first versus REST decision: after
+      // `sync_ready` this removes the row and queues a delete, which works
+      // offline; during bootstrap it calls DELETE and can fail.
+      await deleteFillUp(target.vehicle_id, target.id)
+      await queryClient.invalidateQueries({ queryKey: ['fill-ups'] })
+      await queryClient.invalidateQueries({ queryKey: ['vehicles'] })
+      await refreshDefaultSyncStatus()
+      await syncNow('quarantine-discarded')
+      await load()
+      setDiscardTarget(null)
+    } catch (discardFailure) {
+      // The row is still there; close the dialog and report the error above
+      // the quarantine list so the user can retry if they want.
+      setDiscardTarget(null)
+      setDiscardError(errorMessage(discardFailure))
+    } finally {
+      setDiscarding(false)
+    }
+  }
+
   const vehicleName = (vehicleId: string | null): string =>
     vehicles.find((vehicle) => vehicle.id === vehicleId)?.name ??
     (vehicleId ? 'Vehicle' : 'Unknown vehicle')
+
+  const hasVehicle = (vehicleId: string): boolean =>
+    vehicles.some((vehicle) => vehicle.id === vehicleId)
 
   const pending = outbox.filter(
     (record) => record.status === 'pending' || record.status === 'sending',
@@ -233,7 +282,9 @@ export function SyncPage() {
                   <li key={record.id} className="sync-page__row">
                     <span>
                       {operationLabel(record)}
-                      {record.last_error ? ` — ${record.last_error}` : ''}
+                      {record.last_error
+                        ? ` — ${failedErrorLabel(record.last_error)}`
+                        : ''}
                     </span>
                     <button
                       type="button"
@@ -245,6 +296,14 @@ export function SyncPage() {
                   </li>
                 ))}
               </ul>
+              {failed.some(
+                (record) => record.last_error === 'access_revoked',
+              ) ? (
+                <p className="muted">
+                  Retry only if access is restored; otherwise discard the
+                  change.
+                </p>
+              ) : null}
               <button
                 type="button"
                 className="button button--ghost"
@@ -316,6 +375,11 @@ export function SyncPage() {
 
         <fieldset className="fieldset">
           <legend>Quarantined fill-ups ({quarantined.length})</legend>
+          {discardError ? (
+            <p className="field__error" role="alert">
+              {discardError}
+            </p>
+          ) : null}
           {quarantined.length === 0 ? (
             <p className="muted">No fill-ups are waiting for review.</p>
           ) : (
@@ -325,11 +389,40 @@ export function SyncPage() {
                   <span>
                     {vehicleName(fillUp.vehicle_id)} ·{' '}
                     {formatDateShort(fillUp.filled_at)} ·{' '}
-                    {formatOdometer(fillUp.odometer_km, units)}
+                    {formatOdometer(fillUp.odometer_km, units)} ·{' '}
+                    <span className="muted">
+                      {fillUp.quarantine_reason ?? 'Out of odometer order'}
+                    </span>
                   </span>
-                  <span className="muted">
-                    {fillUp.quarantine_reason ?? 'Out of odometer order'}
-                  </span>
+                  {fillUp.sync_state === 'conflict' ? (
+                    <span className="muted">
+                      Resolve this record&rsquo;s conflict first.
+                    </span>
+                  ) : (
+                    <span className="sync-page__actions">
+                      {hasVehicle(fillUp.vehicle_id) ? (
+                        <Link
+                          className="button button--ghost button--sm"
+                          to={`/vehicles/${fillUp.vehicle_id}/fill-ups/${fillUp.id}/edit?from=sync`}
+                          viewTransition
+                        >
+                          Correct
+                        </Link>
+                      ) : (
+                        <span className="muted">Vehicle no longer available</span>
+                      )}
+                      <button
+                        type="button"
+                        className="button button--ghost button--sm"
+                        onClick={() => {
+                          setDiscardError('')
+                          setDiscardTarget(fillUp)
+                        }}
+                      >
+                        Discard
+                      </button>
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -359,6 +452,22 @@ export function SyncPage() {
           </p>
         </fieldset>
       </div>
+
+      <ConfirmDialog
+        open={discardTarget !== null}
+        title="Discard this fill-up?"
+        message="It will be deleted on every device and removed from your log. This cannot be undone."
+        confirmLabel="Discard"
+        busy={discarding}
+        destructive
+        onConfirm={() => void confirmDiscard()}
+        onCancel={() => {
+          if (!discarding) {
+            setDiscardTarget(null)
+            setDiscardError('')
+          }
+        }}
+      />
     </section>
   )
 }

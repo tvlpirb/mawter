@@ -5745,6 +5745,13 @@ a.sync-status {
   text-align: right;
 }
 
+.sync-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 @media (max-width: 480px) {
   .sync-page__row {
     align-items: flex-start;
@@ -5753,6 +5760,10 @@ a.sync-status {
 
   .sync-page__row .muted {
     text-align: left;
+  }
+
+  .sync-page__actions {
+    width: 100%;
   }
 }
 

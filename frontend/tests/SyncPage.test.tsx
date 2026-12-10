@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -16,6 +17,7 @@ import {
   openLocalDatabase,
 } from '../src/local/db'
 import {
+  deleteSyncMeta,
   resetSyncReadyCache,
   SYNC_READY_KEY,
   SYNC_RETENTION_CUTOFF_KEY,
@@ -143,9 +145,12 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanup()
+  // Connectivity is module-global; restore it for the next test.
+  window.dispatchEvent(new Event('online'))
   clearWorkspaceMode()
   setCurrentUserId(null)
   resetSyncReadyCache()
+  vi.unstubAllGlobals()
   localStorage.clear()
   await deleteAllLocalDatabases()
 })
@@ -161,7 +166,12 @@ describe('SyncPage', () => {
     // The pending operation and the open conflict share the same label.
     expect(screen.getAllByText('Edit Vehicle').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Failed changes')).toBeInTheDocument()
-    expect(screen.getByText(/Edit Fill-up — access_revoked/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Edit Fill-up — Access to this vehicle was removed\./),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Retry only if access is restored/),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/Recently resolved/)).toBeNull()
   })
 
@@ -184,11 +194,12 @@ describe('SyncPage', () => {
     const discardButtons = await screen.findAllByRole('button', {
       name: 'Discard',
     })
-    expect(discardButtons).toHaveLength(2)
+    // Pending, failed, and quarantined rows each offer one.
+    expect(discardButtons).toHaveLength(3)
     fireEvent.click(discardButtons[1])
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(2)
     })
     const db = await openLocalDatabase(DB_NAME)
     expect(await db.count('outbox')).toBe(1)
@@ -257,6 +268,144 @@ describe('SyncPage', () => {
     expect(screen.queryByText(/Kept server/)).toBeNull()
     await waitFor(async () => {
       expect(await db.get('conflicts', 'resolved-expired')).toBeUndefined()
+    })
+  })
+
+  it('links a quarantined fill-up to the normal edit form', async () => {
+    renderPage()
+
+    const group = await screen.findByRole('group', {
+      name: 'Quarantined fill-ups (1)',
+    })
+    const correct = within(group).getByRole('link', { name: 'Correct' })
+    expect(correct).toHaveAttribute(
+      'href',
+      `/vehicles/${VEHICLE_ID}/fill-ups/${FILL_UP_ID}/edit?from=sync`,
+    )
+  })
+
+  it('shows the conflict-first note instead of quarantine actions', async () => {
+    const db = await openLocalDatabase(DB_NAME)
+    const row = await db.get('fill_ups', FILL_UP_ID)
+    await db.put('fill_ups', { ...row!, sync_state: 'conflict' })
+
+    renderPage()
+
+    const group = await screen.findByRole('group', {
+      name: 'Quarantined fill-ups (1)',
+    })
+    expect(
+      within(group).getByText(/Resolve this record.s conflict first\./),
+    ).toBeInTheDocument()
+    expect(within(group).queryByRole('link', { name: 'Correct' })).toBeNull()
+    expect(
+      within(group).queryByRole('button', { name: 'Discard' }),
+    ).toBeNull()
+  })
+
+  it('discards a quarantined fill-up locally and queues a delete', async () => {
+    renderPage()
+
+    const group = await screen.findByRole('group', {
+      name: 'Quarantined fill-ups (1)',
+    })
+    fireEvent.click(within(group).getByRole('button', { name: 'Discard' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Discard this fill-up?')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(
+      await screen.findByText('Quarantined fill-ups (0)'),
+    ).toBeInTheDocument()
+
+    const db = await openLocalDatabase(DB_NAME)
+    expect(await db.get('fill_ups', FILL_UP_ID)).toBeUndefined()
+    const deletes = (await db.getAll('outbox')).filter(
+      (record) => record.entity === 'fill_up' && record.action === 'delete',
+    )
+    expect(deletes).toHaveLength(1)
+    expect(deletes[0].op.kind).toBe('delete-fill-up')
+  })
+
+  it('discards a quarantined fill-up offline after sync is ready', async () => {
+    window.dispatchEvent(new Event('offline'))
+    renderPage()
+
+    const group = await screen.findByRole('group', {
+      name: 'Quarantined fill-ups (1)',
+    })
+    fireEvent.click(within(group).getByRole('button', { name: 'Discard' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    const db = await openLocalDatabase(DB_NAME)
+    expect(await db.get('fill_ups', FILL_UP_ID)).toBeUndefined()
+    expect(
+      (await db.getAll('outbox')).filter(
+        (record) => record.entity === 'fill_up' && record.action === 'delete',
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('keeps a quarantined row when the bootstrap DELETE fails', async () => {
+    await deleteSyncMeta(SYNC_READY_KEY, DB_NAME)
+    resetSyncReadyCache()
+    const db = await openLocalDatabase(DB_NAME)
+    const vehicle = await db.get('vehicles', VEHICLE_ID)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'DELETE') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                detail: 'You do not have permission to change this vehicle.',
+              }),
+              {
+                status: 403,
+                headers: { 'Content-Type': 'application/json' },
+              },
+            ),
+          )
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ items: vehicle ? [vehicle] : [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+      }),
+    )
+
+    renderPage()
+
+    const group = await screen.findByRole('group', {
+      name: 'Quarantined fill-ups (1)',
+    })
+    fireEvent.click(within(group).getByRole('button', { name: 'Discard' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Discard',
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        /You do not have permission to change this vehicle\./,
+      ),
+    ).toBeInTheDocument()
+    await waitFor(async () => {
+      expect(await db.get('fill_ups', FILL_UP_ID)).toBeDefined()
     })
   })
 })
