@@ -11,6 +11,7 @@ export const SYNC_SCOPE_KEY = 'sync_scope'
 export const SYNC_READY_KEY = 'sync_ready'
 export const LAST_SYNCED_AT_KEY = 'last_synced_at'
 export const LAST_SYNC_ERROR_KEY = 'last_sync_error'
+export const SYNC_RETENTION_CUTOFF_KEY = 'sync_retention_cutoff'
 export const LEGACY_OUTBOX_KEY = 'legacy_outbox_migrated'
 
 /** Per-database in-memory cache so every repository call stays cheap. */

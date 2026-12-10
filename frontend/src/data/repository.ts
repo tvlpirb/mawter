@@ -22,7 +22,11 @@ import type {
 } from '../api/vehicles'
 import { todayISO } from '../dates'
 import { openLocalDatabase } from '../local/db'
-import { isSyncReady } from '../local/sync-meta'
+import {
+  isSyncReady,
+  readSyncMeta,
+  SYNC_RETENTION_CUTOFF_KEY,
+} from '../local/sync-meta'
 import type {
   LocalFillUp,
   LocalMaintenanceRecord,
@@ -1010,6 +1014,117 @@ export async function readLocalConflicts(): Promise<SyncConflict[]> {
   } catch {
     return []
   }
+}
+
+/**
+ * Resolved conflicts still inside the server's 30-day retention window,
+ * newest first. Rows older than the persisted `retention_cutoff` are pruned so
+ * the local mirror stays bounded between pulls.
+ */
+export async function readResolvedConflicts(
+  databaseName?: string,
+): Promise<SyncConflict[]> {
+  try {
+    const db = await openLocalDatabase(databaseName)
+    const cutoffValue = await readSyncMeta<string>(
+      SYNC_RETENTION_CUTOFF_KEY,
+      databaseName,
+    )
+    const cutoff = cutoffValue ? Date.parse(cutoffValue) : Number.NaN
+    const conflicts = await db.getAll('conflicts')
+    const resolved = conflicts.filter(
+      (conflict) =>
+        conflict.status === 'resolved' && Boolean(conflict.resolved_at),
+    )
+    const inside = (conflict: SyncConflict): boolean =>
+      Number.isNaN(cutoff) ||
+      Date.parse(conflict.resolved_at ?? '') >= cutoff
+
+    const kept = resolved.filter(inside)
+    const expired = resolved.filter((conflict) => !inside(conflict))
+    if (expired.length > 0) {
+      const transaction = db.transaction('conflicts', 'readwrite')
+      await Promise.all(
+        expired.map((conflict) => transaction.store.delete(conflict.id)),
+      )
+      await transaction.done
+    }
+    return kept.sort((a, b) =>
+      (a.resolved_at ?? '') < (b.resolved_at ?? '')
+        ? 1
+        : (a.resolved_at ?? '') > (b.resolved_at ?? '')
+          ? -1
+          : 0,
+    )
+  } catch {
+    return []
+  }
+}
+
+export type ReviewCounts = {
+  conflicts: number
+  quarantined: number
+  failed: number
+  total: number
+}
+
+const ZERO_REVIEW_COUNTS: ReviewCounts = {
+  conflicts: 0,
+  quarantined: 0,
+  failed: 0,
+  total: 0,
+}
+
+/**
+ * Records the user can review on `/sync`: open conflicts, quarantined
+ * fill-ups, and failed outbox operations. Pass a vehicle id to scope every
+ * count to one vehicle (including a vehicle conflict, whose `vehicle_id` is
+ * the vehicle itself).
+ */
+export async function readReviewCounts(
+  vehicleId?: string,
+  databaseName?: string,
+): Promise<ReviewCounts> {
+  try {
+    const db = await openLocalDatabase(databaseName)
+    const [conflicts, outbox] = await Promise.all([
+      db.getAll('conflicts'),
+      db.getAll('outbox'),
+    ])
+    const fillUps = vehicleId
+      ? await db.getAllFromIndex('fill_ups', 'by_vehicle', vehicleId)
+      : await db.getAll('fill_ups')
+
+    const openConflicts = conflicts.filter(
+      (conflict) =>
+        conflict.status === 'open' &&
+        (!vehicleId || conflict.vehicle_id === vehicleId),
+    ).length
+    const quarantined = fillUps.filter((fillUp) =>
+      Boolean(fillUp.quarantined_at),
+    ).length
+    const failed = outbox.filter(
+      (record) =>
+        record.status === 'failed' &&
+        (!vehicleId || record.vehicle_id === vehicleId),
+    ).length
+
+    return {
+      conflicts: openConflicts,
+      quarantined,
+      failed,
+      total: openConflicts + quarantined + failed,
+    }
+  } catch {
+    return { ...ZERO_REVIEW_COUNTS }
+  }
+}
+
+export function readVehicleReviewCounts(
+  vehicleId: string,
+  databaseName?: string,
+): Promise<ReviewCounts> {
+  return readReviewCounts(vehicleId, databaseName)
 }
 
 /** Fill-ups awaiting out-of-order review across every vehicle. */

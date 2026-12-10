@@ -15,6 +15,7 @@ import {
   SYNC_ACCESS_VERSION_KEY,
   SYNC_CURSOR_KEY,
   SYNC_READY_KEY,
+  SYNC_RETENTION_CUTOFF_KEY,
   SYNC_SCOPE_KEY,
   resetSyncReadyCache,
   setSyncReadyCache,
@@ -393,6 +394,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         value: page.access_version,
       })
       await meta.put({ key: SYNC_SCOPE_KEY, value: page.scope })
+      await meta.put({
+        key: SYNC_RETENTION_CUTOFF_KEY,
+        value: page.retention_cutoff,
+      })
       await transaction.done
     } catch (error) {
       try {
