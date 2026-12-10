@@ -6,12 +6,13 @@ Guidance for working in this repository.
 
 driveIQ is a multi-user car logger (fuel fill-ups for one or more vehicles,
 with statistics and Fuelio-compatible import/export). Accounts are handled by
-Clerk; every `/api/v1` request is authenticated and data is scoped to the
-caller. The repository has a FastAPI backend with a migrated SQLite database
-and a `GET /health` endpoint, and an installable React PWA with Home, Vehicles,
-Stats, Activity, Settings, and a sign-in screen. Reads are cached locally and
-offline writes queue until the API is reachable. Maintenance and trips are not
-implemented yet.
+Clerk for account workspaces; a local workspace needs no account. Every
+`/api/v1` request is authenticated and data is scoped to the caller. The
+repository has a FastAPI backend with a migrated SQLite database and a
+`GET /health` endpoint, and an installable React PWA with Home, Vehicles,
+Stats, Activity, Settings, and a first-launch workspace choice. Reads are
+cached locally and offline writes queue until the API is reachable. Maintenance
+and reminders are implemented; trips are not.
 
 Two components live in one repository:
 
@@ -110,6 +111,14 @@ cp .env.example .env
   creates and updates these files and indexes rather than asking the user to
   hand-edit them. Keep them short and update `docs/openapi.yaml` alongside any
   API change.
+- **Local-first workspace.** First launch chooses a local workspace or an
+  account and stores the choice under `driveiq.workspace`. Local mode must not
+  initialise Clerk or call the API; reads and writes go through
+  `frontend/src/data/repository.ts`, backed by the `idb` stores in
+  `frontend/src/local/`. Account mode keeps the existing REST calls and mirrors
+  results into the local store. Persist all four entity types plus the outbox,
+  meta, conflicts, and quarantine stores so the sync phases do not need a
+  schema migration. Local mode writes are marked non-syncable.
 - **Domain scope.** Vehicles are implemented end to end: `/api/v1/vehicles`
   on the backend and the frontend Vehicles screen (list, create, edit,
   archive, restore, permanent delete, and the app-wide units setting). Do not

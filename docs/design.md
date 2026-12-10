@@ -84,7 +84,8 @@ Labels used below:
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
 | Sync | Sync status, manual retry, conflicts, quarantine review, and local-storage/backup state; not a bottom tab |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
-| Settings | Account-wide theme, density, units, currency, data export, install help, version, sign out |
+| Settings | Account-wide theme, density, units, currency, data export, workspace and storage status, install help, version, sign out |
+| Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
 
 Activity is one destination with type filters or tabs for fill-ups,
@@ -276,10 +277,19 @@ keyboard and screen-reader order. See
   unreachable. It is also a button: tapping it replays queued writes,
   refreshes cached data, and re-checks health, showing *Syncing…* then
   *Synced*.
-- Data is local-first: an IndexedDB entity store is the working source of truth,
-  with an outbox and sync metadata. TanStack Query remains the UI read layer.
-  See [ADR 0015](decisions/0015-local-first-multi-device-sync.md) and
-  [ADR 0017](decisions/0017-indexeddb-local-store-ios-persistence.md).
+- First launch offers **Use on this device** or **Sign in to sync**, and the
+  choice is remembered. A local workspace opens without Clerk or API calls;
+  signing in later from Settings starts a separate account workspace because
+  account linking is not implemented yet.
+- Data is local-first: an IndexedDB entity store is the working source of truth
+  in local mode, with an outbox and sync metadata. TanStack Query remains the
+  UI read layer and its persisted cache covers every entity type. Signed-in
+  mode keeps the existing REST reads/writes and mirrors them into the store
+  until the sync phases. See [ADR 0015](decisions/0015-local-first-multi-device-sync.md)
+  and [ADR 0017](decisions/0017-indexeddb-local-store-ios-persistence.md).
+- Settings shows the workspace type, persistent-storage status, sign-in
+  availability, and a local-only iOS install warning. CSV export reads the
+  local store, so it stays available as a manual backup.
 - The backend is an optional sync service: server revisions, a cursor, batched
   push/pull, and tombstones. See
   [ADR 0018](decisions/0018-server-issued-change-feed.md).

@@ -1,6 +1,6 @@
 # 0019. Local-first workspace and optional sync
 
-- Status: Ready
+- Status: In progress
 - Date: 2026-12-10
 - Related ADRs: [0011 — Local-first offline sync](../decisions/0011-local-first-offline-sync.md)
   (superseded), [0012 — Authentication and data isolation](../decisions/0012-authentication-and-data-isolation.md),
@@ -23,25 +23,32 @@ and move data between devices rather than a prerequisite for using the app.
 This extends [spec 0004](0004-offline-sync.md), whose cache-and-queue phase is
 already in place.
 
-**Current state (2026-12-10):**
+**Current state (2026-12-10, phase 1 implemented):**
 
-- Persisted TanStack Query cache for vehicles and fill-ups; the cache is namespaced
-  per user.
-- FIFO outbox for vehicles, fill-ups, maintenance, and reminders; writes are
-  applied optimistically and replayed through the existing REST endpoints.
-- The cached query data does not persist maintenance or reminders (only vehicles
-  and fill-ups are dehydrated), so those are not reliably available after a
-  restart.
-- Every read and write still targets `/api/v1`; there is no local entity store
-  or local-only mode.
-- With a Clerk key configured, signed-out users see the sign-in screen. The
-  app cannot be used without an account.
-- Deletes are hard deletes on the server and there is no change feed or
-  tombstone, so a client cannot reliably pull deletions or detect remote edits.
-
-So offline use is possible after warm-up, but using the app without a backend
-or account is not possible today. Making the backend a syncer is feasible, but
-it needs a local source of truth, a change-tracking API, and a conflict policy.
+- First launch offers **Use on this device** or **Sign in to sync**; the choice
+  is stored and is not asked again. Without a Clerk key the account option is
+  unavailable, and a local workspace can be started.
+- A local workspace opens without initialising Clerk or registering a token
+  getter, and makes no API calls. Vehicles, fill-ups, maintenance records, and
+  reminders are stored in IndexedDB through the `idb` wrapper, with versioned
+  schema migrations, an outbox, sync metadata, conflict, and quarantine stores.
+- Local writes update IndexedDB and append to the outbox in order. The outbox
+  is marked non-syncable until account linking exists, so it is never replayed
+  in local mode.
+- TanStack Query remains the UI read layer. In local mode its query functions
+  read IndexedDB; the persisted query cache now dehydrates all four entity
+  types, not only vehicles and fill-ups.
+- Signed-in mode keeps the existing REST reads and writes and mirrors
+  successful reads/responses into IndexedDB. Offline account writes already
+  update the mirror and outbox and replay through the REST queue; moving
+  online signed-in writes fully into the outbox begins with the sync phases.
+- Settings reports the workspace type, persistent-storage status, sign-in
+  availability, and the local-only iOS install warning. CSV export reads
+  IndexedDB in local mode.
+- Sign-out in account mode asks whether to keep or delete the account's local
+  workspace before handing off to Clerk.
+- There are still no server revisions, cursor, change-feed, batch push/pull,
+  tombstones, or `/sync` review UI; those are phases 2 and 3.
 
 ## Goals
 
@@ -73,19 +80,19 @@ it needs a local source of truth, a change-tracking API, and a conflict policy.
 
 ## Acceptance criteria
 
-- [ ] A fresh install with no network, no backend, and no Clerk key offers a
+- [x] A fresh install with no network, no backend, and no Clerk key offers a
       local workspace and can create a vehicle and a fill-up.
-- [ ] The first-launch choice is remembered; the user is not asked again on
+- [x] The first-launch choice is remembered; the user is not asked again on
       every launch and can sign in later from Settings.
-- [ ] Locally created vehicles, fill-ups, maintenance, and reminders survive a
+- [x] Locally created vehicles, fill-ups, maintenance, and reminders survive a
       full reload and an app restart.
-- [ ] Local CRUD works for every currently supported entity without any API
+- [x] Local CRUD works for every currently supported entity without any API
       call.
-- [ ] On iOS, local-only mode prompts the user to add the app to the home
+- [x] On iOS, local-only mode prompts the user to add the app to the home
       screen, requests persistent storage, and shows a warning when data is
       ephemeral. An installed app retains data through the seven-day Safari
       purge window.
-- [ ] Export remains available as a manual backup and is reachable from the
+- [x] Export remains available as a manual backup and is reachable from the
       local-only workspace.
 - [ ] Signing in can attach the current local workspace to an account; a merge
       preview shows what will be uploaded, existing local records are uploaded
@@ -116,17 +123,18 @@ it needs a local source of truth, a change-tracking API, and a conflict policy.
       30 days, then purged.
 - [ ] A sharing or access change triggers a full scoped resync and removes local
       records that are no longer accessible.
-- [ ] Signing out asks whether to keep the local workspace or delete it; the
+- [x] Signing out asks whether to keep the local workspace or delete it; the
       choice is applied and explained.
-- [ ] Existing authenticated online behavior and server-side owner/editor/viewer
+- [x] Existing authenticated online behavior and server-side owner/editor/viewer
       isolation are unchanged.
-- [ ] The app shell still loads offline and local mode adds no network-only
+- [x] The app shell still loads offline and local mode adds no network-only
       startup dependency.
 
 ## Phases
 
 1. **Local workspace:** introduce a local entity store and outbox, persist all
    entity types, and let the app run without auth or API calls.
+   *Implemented 2026-12-10.*
 2. **Account linking:** let a local workspace be claimed by an account and
    upload its records idempotently.
 3. **Multi-device sync:** add server change tracking, tombstones, push/pull,
@@ -164,6 +172,10 @@ Each phase should be shippable and useful on its own.
   difference becomes a manual conflict.
 - **Backup:** CSV export remains available in local mode; sync is the automatic
   backup for account users.
+- **Phase 1 boundary:** local-only mode is entirely IndexedDB-backed. Signed-in
+  mode keeps the existing REST calls and mirrors results into IndexedDB;
+  routing online signed-in writes through the outbox belongs with the sync
+  phases so existing error handling and server validation stay intact.
 
 ## API contract delta
 

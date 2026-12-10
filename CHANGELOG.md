@@ -7,6 +7,23 @@ All notable changes to driveIQ are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An optional local workspace: first launch offers **Use on this device** or
+  **Sign in to sync**, and the choice is remembered.
+- An IndexedDB entity store for vehicles, fill-ups, maintenance, and reminders,
+  with an outbox and sync metadata, so local mode survives reloads and upgrades
+  without any API calls.
+- Persistent-storage status, a storage request after engagement, and a
+  local-only iOS install warning in Settings.
+- A sign-out prompt that keeps or deletes the account’s local workspace.
+
+### Changed
+
+- TanStack Query now reads through a mode-aware repository, and its persisted
+  cache covers maintenance and reminders as well as vehicles and fill-ups.
+- CSV export and import work against the local store when no account is used.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
