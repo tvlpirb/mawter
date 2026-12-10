@@ -51,6 +51,8 @@ the tour should always be possible from Settings.
 - [x] Existing local data marks onboarding complete and opens the app without
   the tour.
 - [x] The guide has multiple steps, visible progress, Back/Next, and Skip.
+- [x] The welcome step previews fill-ups and mileage, maintenance and
+  reminders, stats and charts, and receipts/records.
 - [x] Skip marks the tour complete and opens Home.
 - [x] The final action marks the tour complete and opens
   `/vehicles/new?onboarding=1`.

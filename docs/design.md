@@ -89,7 +89,7 @@ Labels used below:
 | Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
-| Onboarding | Short first-run guide with progress, storage protection, and a handoff to the first-vehicle form; replayable from Settings; not a tab |
+| Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, plus storage protection and a handoff to the first-vehicle form; replayable from Settings; not a tab |
 | Sign-in | Optional account sign-in for sync and sharing; when registration is closed, a new identity must claim a single-use invite before an account or sync starts; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
 

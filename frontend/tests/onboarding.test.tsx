@@ -93,6 +93,10 @@ describe('first-run onboarding', () => {
     expect(
       screen.getByRole('heading', { name: 'Your garage, in one place' }),
     ).toBeInTheDocument()
+    expect(screen.getByText('Fuel & mileage')).toBeInTheDocument()
+    expect(screen.getByText('Maintenance & reminders')).toBeInTheDocument()
+    expect(screen.getByText('Stats & charts')).toBeInTheDocument()
+    expect(screen.getByText('Receipts & records')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(
       screen.getByRole('heading', { name: 'Works on this device' }),
