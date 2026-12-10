@@ -49,9 +49,10 @@ All notable changes to Mawter are recorded here. The format follows
   removes the Mawter account and its data. A tombstone prevents an unexpired
   token from recreating the deleted subject.
 - A first-run onboarding guide that previews fill-ups and mileage,
-  maintenance and reminders, stats and charts, and records, then offers
-  persistent storage and leads into the first-vehicle form. Existing
-  workspaces with data skip it, and Settings can replay the tour.
+  maintenance and reminders, stats and charts, and records, plus a static
+  sample dashboard (never saved) before storage protection and the
+  first-vehicle form. Existing workspaces with data skip it, and Settings can
+  replay the tour.
 - A **Fix** action in Settings and onboarding that requests persistent storage
   — the only browser permission Mawter currently needs — and reports whether
   the browser granted it.

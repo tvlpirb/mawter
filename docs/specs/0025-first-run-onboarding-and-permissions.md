@@ -53,6 +53,9 @@ the tour should always be possible from Settings.
 - [x] The guide has multiple steps, visible progress, Back/Next, and Skip.
 - [x] The welcome step previews fill-ups and mileage, maintenance and
   reminders, stats and charts, and receipts/records.
+- [x] A second step shows a clearly labelled static sample dashboard with
+  mileage, spend, a chart, and reminders; it creates no records and needs no
+  account.
 - [x] Skip marks the tour complete and opens Home.
 - [x] The final action marks the tour complete and opens
   `/vehicles/new?onboarding=1`.

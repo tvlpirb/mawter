@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { StoragePermission } from '../components/StoragePermission'
 import { completeOnboarding, hasCompletedOnboarding } from './state'
 
-type StepKind = 'garage' | 'device' | 'shield' | 'vehicle'
+type StepKind = 'garage' | 'chart' | 'device' | 'shield' | 'vehicle'
 type FeatureKind = 'fuel' | 'wrench' | 'chart' | 'file'
 
 const FEATURES: Array<{
@@ -100,6 +100,17 @@ function StepIcon({ kind }: { kind: StepKind }) {
       </svg>
     )
   }
+  if (kind === 'chart') {
+    return (
+      <svg {...common}>
+        <path d="M4 4v16h16" />
+        <path d="M8 16v-4" />
+        <path d="M12 16V8" />
+        <path d="M16 16v-6" />
+        <path d="M20 16V6" />
+      </svg>
+    )
+  }
   if (kind === 'device') {
     return (
       <svg {...common}>
@@ -136,7 +147,65 @@ type Step = {
   body: string
   icon: StepKind
   features?: boolean
+  sample?: boolean
   storage?: boolean
+}
+
+function SamplePreview() {
+  return (
+    <section className="onboarding__sample" aria-label="Sample vehicle dashboard">
+      <div className="onboarding__sample-head">
+        <div>
+          <p className="onboarding__sample-label">Sample data</p>
+          <p className="onboarding__sample-name">Daily driver</p>
+          <p className="onboarding__sample-meta">2019 Honda Civic · 84,200 km</p>
+        </div>
+        <span className="onboarding__sample-badge">On track</span>
+      </div>
+
+      <div className="onboarding__sample-stats">
+        <div>
+          <span>Fuel economy</span>
+          <strong>6.8 L/100 km</strong>
+        </div>
+        <div>
+          <span>This month</span>
+          <strong>$214</strong>
+        </div>
+        <div>
+          <span>Next service</span>
+          <strong>1,200 km</strong>
+        </div>
+      </div>
+
+      <div className="onboarding__sample-chart">
+        <div className="onboarding__sample-chart-head">
+          <span>Monthly spend</span>
+          <span>Last 6 months</span>
+        </div>
+        <div className="onboarding__bars" aria-hidden="true">
+          {[38, 58, 46, 74, 62, 88].map((height, index) => (
+            <span key={index} style={{ height: `${height}%` }} />
+          ))}
+        </div>
+      </div>
+
+      <div className="onboarding__sample-reminders">
+        <p>
+          <span>Oil change</span>
+          <strong>Due in 1,200 km</strong>
+        </p>
+        <p>
+          <span>Registration</span>
+          <strong>Due in 24 days</strong>
+        </p>
+      </div>
+
+      <p className="onboarding__sample-note">
+        Sample preview only. Your garage starts empty.
+      </p>
+    </section>
+  )
 }
 
 export function OnboardingPage() {
@@ -154,6 +223,13 @@ export function OnboardingPage() {
       body: 'Fuel, maintenance, reminders, and the numbers that show how each vehicle is doing.',
       icon: 'garage',
       features: true,
+    },
+    {
+      eyebrow: 'A quick look',
+      title: 'See what it adds up to',
+      body: 'A small sample of the dashboard, statistics, and reminders you build as you log.',
+      icon: 'chart',
+      sample: true,
     },
     {
       eyebrow: 'Where it lives',
@@ -261,6 +337,7 @@ export function OnboardingPage() {
             ))}
           </ul>
         ) : null}
+        {step.sample ? <SamplePreview /> : null}
         {step.storage ? <StoragePermission compact /> : null}
 
         <div className="onboarding__actions">

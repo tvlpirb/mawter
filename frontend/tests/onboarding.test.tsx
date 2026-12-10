@@ -99,6 +99,12 @@ describe('first-run onboarding', () => {
     expect(screen.getByText('Receipts & records')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(
+      screen.getByRole('heading', { name: 'See what it adds up to' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Sample data')).toBeInTheDocument()
+    expect(screen.getByText('Daily driver')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
       screen.getByRole('heading', { name: 'Works on this device' }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -166,6 +172,7 @@ describe('first-run onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     expect(
       screen.getByRole('heading', { name: "That's the tour" }),
     ).toBeInTheDocument()
@@ -180,6 +187,7 @@ describe('first-run onboarding', () => {
     setStorage({ persisted: async () => false, persist })
     renderOnboarding()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 

@@ -152,9 +152,9 @@ cp .env.example .env
   API change.
 - **First-run onboarding.** `mawter.onboarding.v1` in localStorage marks the
   guided tour done. `OnboardingGate` sends a workspace with no local data to
-  `/welcome`; existing local data auto-completes it. The guide explains the
-  app, offers persistent storage, and hands off to
-  `/vehicles/new?onboarding=1`. Settings can replay it. Browser permission
+  `/welcome`; existing local data auto-completes it. The guide previews core
+  features and a static sample dashboard (never persisted), offers persistent
+  storage, and hands off to `/vehicles/new?onboarding=1`. Settings can replay it. Browser permission
   requests go through `frontend/src/pwa/permissions.ts` and the shared
   `StoragePermission` component; only persistent storage is requested today
   (spec 0025).
