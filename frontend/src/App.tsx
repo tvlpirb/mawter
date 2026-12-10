@@ -1,4 +1,4 @@
-import { ClerkProvider, SignIn, useAuth } from '@clerk/react'
+import { ClerkProvider, SignIn, useAuth, useUser } from '@clerk/react'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -9,6 +9,7 @@ import {
 
 import './App.css'
 import { AuthContextProvider } from './auth/AuthContextProvider'
+import type { AppAccount } from './auth/auth-context'
 import { setCurrentUserId } from './auth/session'
 import { setAuthTokenGetter } from './auth/token'
 import { CurrencyProvider } from './CurrencyProvider'
@@ -130,7 +131,21 @@ function AnonymousApp() {
 
 function AuthenticatedApp() {
   const { isLoaded, isSignedIn, userId, getToken, signOut } = useAuth()
+  const { user } = useUser()
   const persistOptions = useMemo(() => makePersistOptions(userId ?? null), [userId])
+  const account = useMemo<AppAccount | null>(() => {
+    if (!user) {
+      return null
+    }
+    return {
+      id: user.id,
+      name: user.fullName ?? user.firstName ?? user.username ?? null,
+      email:
+        user.primaryEmailAddress?.emailAddress ??
+        user.emailAddresses[0]?.emailAddress ??
+        null,
+    }
+  }, [user])
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [signOutBusy, setSignOutBusy] = useState(false)
 
@@ -202,7 +217,7 @@ function AuthenticatedApp() {
 
   return (
     <AuthContextProvider
-      value={{ signOut: () => setSignOutOpen(true) }}
+      value={{ signOut: () => setSignOutOpen(true), account }}
     >
       <AppProviders persistOptions={persistOptions}>
         <RouterProvider router={router} />

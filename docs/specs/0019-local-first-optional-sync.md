@@ -72,7 +72,10 @@ already in place.
   work, delete tombstones locally, mirror the conflict queue, and rebase a
   newer in-flight edit from the push result.
 - One status store drives the shell control and Settings, with local-only,
-  syncing, pending, synced, conflicted, and failed states plus counts. `/sync`
+  syncing, pending, synced, conflicted, and failed states plus counts. The
+  shell's *Synced* confirmation is transient — it clears after a few seconds
+  or when the screen changes — while pending, failed, conflicted, and offline
+  states stay visible. `/sync`
   shows status, pending/failed operations with discard/retry, conflict and
   quarantine counts, open-conflict review links, and the resolved-history
   list. Same-record conflicts open a responsive field diff at

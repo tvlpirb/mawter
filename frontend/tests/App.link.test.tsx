@@ -19,6 +19,7 @@ vi.mock('@clerk/react', () => ({
     getToken: async () => null,
     signOut: async () => {},
   }),
+  useUser: () => ({ isLoaded: true, isSignedIn: false, user: null }),
 }))
 
 vi.mock('../src/components/LinkWorkspaceGate', () => ({

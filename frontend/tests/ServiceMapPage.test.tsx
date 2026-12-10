@@ -112,8 +112,12 @@ describe('ServiceMapPage', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByText('Overdue').length).toBeGreaterThan(0)
     expect(
-      screen.getByRole('button', { name: 'Tires location' }),
+      screen.getByRole('button', { name: 'Tires location, Overdue' }),
     ).toBeInTheDocument()
+    expect(screen.getByText('Overdue (1)')).toBeInTheDocument()
+    expect(screen.getByText('Due soon or 75% used (0)')).toBeInTheDocument()
+    expect(screen.getByText('On track (0)')).toBeInTheDocument()
+    expect(screen.getByText('Not tracked (9)')).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'View history' }),
     ).toHaveAttribute('href', '/vehicles/v1/maintenance/service/tires')
@@ -121,7 +125,9 @@ describe('ServiceMapPage', () => {
       screen.getByRole('link', { name: 'Edit reminder' }),
     ).toHaveAttribute('href', '/vehicles/v1/reminders/r1/edit')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select Oil & filter' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Select Oil & filter/ }),
+    )
 
     expect(
       screen.getByRole('heading', { name: 'Oil & filter' }),
@@ -144,7 +150,9 @@ describe('ServiceMapPage', () => {
       await screen.findByRole('heading', { name: 'Oil & filter' }),
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Select Brakes' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: /Select Brakes/ }),
+    )
 
     expect(
       screen.getByRole('heading', { name: 'Brakes' }),

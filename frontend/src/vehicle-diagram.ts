@@ -17,9 +17,63 @@ export type DiagramHotspot = {
 export type DiagramPoint = DiagramHotspot & {
   row: ScheduleRow | null
   status: ScheduleStatus
+  /** Visual urgency used by the 3D pins, flat hotspots, and legend. */
+  tone: DiagramTone
   count: number
   totalCost: number
   hasCost: boolean
+}
+
+export type DiagramTone = 'overdue' | 'soon' | 'good' | 'neutral'
+
+/** An upcoming service at or past this share of its interval is flagged. */
+export const APPROACHING_PROGRESS = 0.75
+
+export const SCHEDULE_STATUS_LABEL: Record<ScheduleStatus, string> = {
+  overdue: 'Overdue',
+  due_soon: 'Due soon',
+  upcoming: 'Upcoming',
+  not_started: 'Not started',
+  completed: 'Completed',
+  untracked: 'Not tracked',
+}
+
+export const DIAGRAM_TONES: DiagramTone[] = [
+  'overdue',
+  'soon',
+  'good',
+  'neutral',
+]
+
+export const DIAGRAM_TONE_LABEL: Record<DiagramTone, string> = {
+  overdue: 'Overdue',
+  soon: 'Due soon or 75% used',
+  good: 'On track',
+  neutral: 'Not tracked',
+}
+
+/**
+ * Map the derived schedule state onto the map's four tones. An upcoming
+ * service that has used at least 75% of its interval is promoted to orange so
+ * the map warns before the due-soon window starts.
+ */
+export function diagramTone(
+  status: ScheduleStatus,
+  progress: number | null,
+): DiagramTone {
+  if (status === 'overdue') {
+    return 'overdue'
+  }
+  if (status === 'due_soon') {
+    return 'soon'
+  }
+  if (status === 'upcoming') {
+    return (progress ?? 0) >= APPROACHING_PROGRESS ? 'soon' : 'good'
+  }
+  if (status === 'completed') {
+    return 'good'
+  }
+  return 'neutral'
 }
 
 /**
@@ -124,10 +178,12 @@ export function buildDiagramPoints(
     const costs = matching
       .map((record) => record.cost)
       .filter((cost): cost is number => cost !== null)
+    const status = row?.status ?? 'untracked'
     return {
       ...hotspot,
       row,
-      status: row?.status ?? 'untracked',
+      status,
+      tone: diagramTone(status, row?.due?.progress ?? null),
       count: matching.length,
       totalCost: costs.reduce((sum, cost) => sum + cost, 0),
       hasCost: costs.length > 0,

@@ -1,11 +1,21 @@
-import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 
 import { useSyncStatus } from '../data/sync-status'
 import { refreshDefaultSyncStatus } from '../data/sync-engine'
 import { isLocalWorkspace } from '../local/workspace'
 import { useOnline } from '../offline/connectivity'
 import { subscribeQueue } from '../offline/queue'
+
+/** How long the "Synced" confirmation stays after a successful sync. */
+const SYNCED_NOTICE_MS = 3000
+
+type SyncedNotice = {
+  /** The sync this notice belongs to (`lastSyncedAt`, or the first pull). */
+  key: string
+  /** The screen that was open when the sync finished. */
+  path: string
+}
 
 function labelFor(status: ReturnType<typeof useSyncStatus>): string {
   const change = (count: number) =>
@@ -38,6 +48,33 @@ export function SyncStatus() {
   const local = isLocalWorkspace()
   const online = useOnline()
   const status = useSyncStatus()
+  const location = useLocation()
+  const pathRef = useRef(location.pathname)
+  const [syncedNotice, setSyncedNotice] = useState<SyncedNotice | null>(null)
+
+  // A confirmation belongs to the screen where it appeared: changing screens
+  // ends it instead of carrying it onto the next one.
+  // oxlint-disable react/set-state-in-effect
+  useEffect(() => {
+    pathRef.current = location.pathname
+    setSyncedNotice(null)
+  }, [location.pathname])
+
+  // "Synced" is a transient confirmation, not a permanent shell control. A
+  // queued push or a failure still shows until it is resolved.
+  useEffect(() => {
+    if (status.state !== 'synced') {
+      setSyncedNotice(null)
+      return
+    }
+    setSyncedNotice({
+      key: status.lastSyncedAt ?? 'ready',
+      path: pathRef.current,
+    })
+    const timer = setTimeout(() => setSyncedNotice(null), SYNCED_NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [status.state, status.lastSyncedAt])
+  // oxlint-enable react/set-state-in-effect
 
   useEffect(() => {
     if (local) {
@@ -62,6 +99,16 @@ export function SyncStatus() {
           : ''}
       </div>
     )
+  }
+
+  if (status.state === 'synced') {
+    const showing =
+      syncedNotice !== null &&
+      syncedNotice.key === (status.lastSyncedAt ?? 'ready') &&
+      syncedNotice.path === location.pathname
+    if (!showing) {
+      return null
+    }
   }
 
   return (

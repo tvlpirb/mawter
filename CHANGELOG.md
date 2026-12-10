@@ -7,6 +7,18 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings shows the signed-in account's name and email address.
+- Service-map pins and hotspots are tinted by urgency — red overdue, orange due
+  soon or 75% of an interval used, green on track — with a status legend,
+  counts, and the status in each accessible name.
+
+### Changed
+
+- The shell's “Synced” confirmation now clears after a few seconds or when the
+  screen changes instead of staying visible on every screen.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added

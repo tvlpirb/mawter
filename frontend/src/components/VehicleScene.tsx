@@ -22,7 +22,10 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
-import type { DiagramPoint } from '../vehicle-diagram'
+import {
+  SCHEDULE_STATUS_LABEL,
+  type DiagramPoint,
+} from '../vehicle-diagram'
 import {
   serviceMapModelFor,
   type AnchorNode,
@@ -828,16 +831,16 @@ export default function VehicleScene({
                   }}
                 />
                 <span
-                  className={`map-anchor map-anchor--${point.status}`}
+                  className={`map-anchor map-anchor--${point.tone}`}
                   aria-hidden="true"
                 />
                 <button
                   type="button"
-                  className={`map-pin map-pin--${point.status}${point.id === selectedId ? ' is-selected' : ''}`}
+                  className={`map-pin map-pin--${point.tone}${point.id === selectedId ? ' is-selected' : ''}`}
                   style={{
                     transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px)`,
                   }}
-                  aria-label={`${point.label} location`}
+                  aria-label={`${point.label} location, ${SCHEDULE_STATUS_LABEL[point.status]}`}
                   aria-pressed={point.id === selectedId}
                   onPointerDown={(event) => event.stopPropagation()}
                   onClick={() => onSelect(point.id)}

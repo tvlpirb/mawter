@@ -1,4 +1,7 @@
-import type { DiagramPoint } from '../vehicle-diagram'
+import {
+  SCHEDULE_STATUS_LABEL,
+  type DiagramPoint,
+} from '../vehicle-diagram'
 import {
   serviceMapModelFor,
   type ServiceMapModelId,
@@ -154,9 +157,9 @@ export function VehicleDiagram({
             <button
               key={point.id}
               type="button"
-              className={`diagram-hotspot diagram-hotspot--${point.status}${point.id === selectedId ? ' is-selected' : ''}`}
+              className={`diagram-hotspot diagram-hotspot--${point.tone}${point.id === selectedId ? ' is-selected' : ''}`}
               style={{ left: `${position.x}%`, top: `${position.y}%` }}
-              aria-label={`${point.label} location`}
+              aria-label={`${point.label} location, ${SCHEDULE_STATUS_LABEL[point.status]}`}
               aria-pressed={point.id === selectedId}
               onClick={() => onSelect(point.id)}
             >

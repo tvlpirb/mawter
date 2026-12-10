@@ -25,6 +25,10 @@ between a service point and the vehicle much clearer, particularly on a phone.
 - Offer a skeleton (see-through) view so underbody and engine-bay parts are visible.
 - Map each point to an existing service type and show its status, last
   service, next due, spend, and actions.
+- Tint every point by urgency so the map reads at a glance: red when overdue,
+  orange when due soon or at least 75% of an interval has elapsed, green when
+  on track or completed, and muted when untracked or not started.
+- Explain the colors with a legend and counts; color is never the only cue.
 - Keep a flat 2D map as the automatic fallback when WebGL is unavailable and
   as a user choice.
 - Bundle the scene offline, lazy-load the 3D code, and keep touch page
@@ -72,6 +76,12 @@ between a service point and the vehicle much clearer, particularly on a phone.
 - [x] Untracked points are muted and explain how to start tracking.
 - [x] Points are real buttons with accessible names and at least a 44×44 hit
       area; the canvas has an instruction label.
+- [x] Every 3D pin and flat hotspot is tinted by urgency: overdue red, due soon
+      or ≥75% of the interval elapsed orange, upcoming/completed green, and
+      not started/untracked muted.
+- [x] A legend beneath the map lists each tone with its count.
+- [x] Pin, hotspot, and service-list accessible names include the service
+      status, so the color is not the only cue.
 - [x] Archived vehicles are read-only, and the caption says the map is a
       guide, not a workshop manual.
 - [x] Loading, WebGL failure, error, empty-service, and offline cached states
@@ -106,13 +116,18 @@ None.
 - A procedural body remains as a fallback while a glTF loads or if it cannot
   be fetched. Vehicle models are runtime-cached on first use, so the map works
   offline after it has been opened once; there is no database change.
+- Point tone is derived client-side from the existing schedule status and
+  reminder progress (`progress >= 0.75` promotes an upcoming point to orange).
+  No API or schema change is needed.
 
 ## Verification
 
-- Unit tests for joining service types to schedule rows, counts, spend, and
-  default urgency.
+- Unit tests for joining service types to schedule rows, counts, spend,
+  default urgency, and tone mapping (overdue, due soon, 75%-elapsed upcoming,
+  on-track upcoming, completed, untracked).
 - Component tests for model-specific flat silhouettes, 3D/Flat toggle,
-  selection, untracked state, and action links.
+  selection, untracked state, action links, the tone legend with counts, and
+  status-bearing accessible names.
 - Manual: rotate/zoom on a phone, confirm page scroll works before Explore and
   after Done, switch Skeleton/Solid, open offline, open an archived vehicle,
   and confirm the model credit is visible.
@@ -126,3 +141,5 @@ None.
   exterior, wireframe edges, textures, and shadows on?
 - If a permissive license or written permission for the 2004 Civic interior
   parts arrives, should they be added as an optional Civic variant?
+- Is a flat 75%-of-interval early warning right for every service, or should
+  long-interval services (tires, coolant) use a different threshold?

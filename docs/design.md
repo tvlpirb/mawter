@@ -85,7 +85,7 @@ Labels used below:
 | Sync | Sync status, manual retry, open-conflict review and resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
-| Settings | Account-wide theme, density, units, currency, data export, workspace and storage status, install help, version, sign out |
+| Settings | Account-wide theme, density, units, currency, data export, signed-in account details, workspace and storage status, install help, version, sign out |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
@@ -226,7 +226,10 @@ Correct opens the normal edit form from `/sync`, which explains the quarantine
 and allows saving an unrelated correction while the server rechecks the whole
 log, and Discard is a confirmed normal delete that queues offline after the
 first sync. The entry stays out of totals and charts until the server accepts
-it. See [spec 0019](specs/0019-local-first-optional-sync.md).
+it. While signed in, a small shell control reports syncing and review states;
+the *Synced* confirmation clears after a few seconds or when the screen
+changes, while pending, failed, conflicted, and offline states stay visible.
+See [spec 0019](specs/0019-local-first-optional-sync.md).
 
 A prototype **service map** on the vehicle screen shows a licensed glTF
 exterior with numbered service points, a translucent skeleton mode, and engine,
@@ -234,10 +237,13 @@ drivetrain, and interior geometry inside. The map defaults from the vehicle's
 make/model — Land Cruiser 200 or Honda Civic (2000) — and can be overridden;
 the choice is remembered per vehicle. Touch and mouse users can rotate and
 zoom, reset the view, and switch between skeleton and solid shells; a flat map
-with the same model silhouette is the fallback when WebGL is unavailable. Selecting a point or its list entry
-shows the same status, history, and next due, with links to log the service or
-manage its reminder. The model is a guide, not an OEM workshop diagram, and the
-caption credits the model authors and tells owners to verify locations in their
+with the same model silhouette is the fallback when WebGL is unavailable.
+Points are tinted by urgency — red overdue, orange due soon or at least 75% of
+an interval used, green on track or completed, muted untracked — with a legend
+and counts beneath the map. Selecting a point or its list entry shows the same
+status, history, and next due, with links to log the service or manage its
+reminder. The model is a guide, not an OEM workshop diagram, and the caption
+credits the model authors and tells owners to verify locations in their
 manual. See [spec 0016](specs/0016-interactive-service-map.md).
 
 Every data screen should define: empty, loading, error, offline, saving, and
@@ -305,9 +311,10 @@ keyboard and screen-reader order. See
   the same service) stay in the local recovery copy and require an
   acknowledgement before the app switches to the account workspace. See
   [ADR 0019](decisions/0019-account-linking-local-workspace.md).
-- Settings shows the workspace type, persistent-storage status, sign-in
-  availability, and a local-only iOS install warning. CSV export reads the
-  local store, so it stays available as a manual backup.
+- Settings shows the workspace type (or the signed-in account's name and
+  email), persistent-storage status, sign-in availability, and a local-only
+  iOS install warning. CSV export reads the local store, so it stays available
+  as a manual backup.
 - The backend is an optional sync service: server revisions, a cursor, batched
   push/pull, and tombstones. See
   [ADR 0018](decisions/0018-server-issued-change-feed.md).

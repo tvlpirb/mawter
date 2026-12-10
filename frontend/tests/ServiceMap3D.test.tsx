@@ -108,7 +108,7 @@ describe('ServiceMapPage 3D mode', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Flat' }))
     expect(
-      screen.getByRole('button', { name: 'Oil & filter location' }),
+      screen.getByRole('button', { name: /Oil & filter location/ }),
     ).toBeInTheDocument()
     expect(screen.queryByText('3D scene mock')).not.toBeInTheDocument()
   })

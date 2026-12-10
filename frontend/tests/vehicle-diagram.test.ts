@@ -5,6 +5,7 @@ import type { ScheduleRow } from '../src/maintenance-schedule'
 import {
   buildDiagramPoints,
   defaultDiagramPoint,
+  diagramTone,
   type DiagramHotspot,
 } from '../src/vehicle-diagram'
 
@@ -50,6 +51,7 @@ describe('buildDiagramPoints', () => {
       totalCost: 120,
       hasCost: true,
       status: 'untracked',
+      tone: 'neutral',
     })
     expect(oil?.row?.serviceType).toBe('oil_change')
 
@@ -67,6 +69,25 @@ describe('buildDiagramPoints', () => {
       hasCost: false,
       row: null,
     })
+  })
+
+  it('maps each schedule state and 75% progress to a map tone', () => {
+    expect(diagramTone('overdue', 1)).toBe('overdue')
+    expect(diagramTone('due_soon', 0.9)).toBe('soon')
+    expect(diagramTone('upcoming', 0.75)).toBe('soon')
+    expect(diagramTone('upcoming', 0.74)).toBe('good')
+    expect(diagramTone('completed', 1)).toBe('good')
+    expect(diagramTone('not_started', null)).toBe('neutral')
+    expect(diagramTone('untracked', null)).toBe('neutral')
+  })
+
+  it('stores the tone on built points', () => {
+    const points = buildDiagramPoints(
+      [hotspots[0]!],
+      [row({ status: 'overdue' })],
+      [],
+    )
+    expect(points[0]?.tone).toBe('overdue')
   })
 
   it('defaults to the most urgent point, then the first', () => {

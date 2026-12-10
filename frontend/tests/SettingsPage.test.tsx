@@ -55,7 +55,7 @@ describe('Settings sign out', () => {
     const signOut = vi.fn().mockResolvedValue(undefined)
 
     render(
-      <AuthContextProvider value={{ signOut }}>
+      <AuthContextProvider value={{ signOut, account: null }}>
         <MemoryRouter>
           <SettingsPage />
         </MemoryRouter>
@@ -79,6 +79,59 @@ describe('Settings sign out', () => {
   })
 })
 
+
+describe('Settings account', () => {
+  it('shows the signed-in account name and email', () => {
+    render(
+      <AuthContextProvider
+        value={{
+          signOut: vi.fn(),
+          account: {
+            id: 'user-1',
+            name: 'Talhah Peerbhai',
+            email: 'talhah@example.com',
+          },
+        }}
+      >
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </AuthContextProvider>,
+    )
+
+    expect(screen.getByText('Signed in as')).toBeInTheDocument()
+    expect(screen.getByText('Talhah Peerbhai')).toBeInTheDocument()
+    expect(screen.getByText('talhah@example.com')).toBeInTheDocument()
+  })
+
+  it('falls back to the email when the account has no name', () => {
+    render(
+      <AuthContextProvider
+        value={{
+          signOut: vi.fn(),
+          account: { id: 'user-1', name: null, email: 'talhah@example.com' },
+        }}
+      >
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </AuthContextProvider>,
+    )
+
+    expect(screen.getByText('Signed in as')).toBeInTheDocument()
+    expect(screen.getByText('talhah@example.com')).toBeInTheDocument()
+  })
+
+  it('does not show account details without a signed-in account', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText('Signed in as')).not.toBeInTheDocument()
+  })
+})
 
 describe('Settings local workspace linking', () => {
   it('starts the link flow without changing the workspace mode', () => {

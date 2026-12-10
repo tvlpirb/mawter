@@ -41,7 +41,7 @@ type PendingImport = {
 export function SettingsPage() {
   const { units, setUnits } = useUnits()
   const { symbol, setSymbol } = useCurrency()
-  const { signOut } = useAppAuth()
+  const { signOut, account } = useAppAuth()
   const { installed, canInstall, ios, install } = usePwaInstall()
   const local = isLocalWorkspace()
   const storage = useStoragePersistence()
@@ -194,10 +194,23 @@ export function SettingsPage() {
               )}
             </>
           ) : (
-            <p className="muted">
-              Account workspace. After the first sync, reads and writes use the
-              on-device copy and sync in the background.
-            </p>
+            <>
+              {account ? (
+                <div className="account-summary">
+                  <p className="account-summary__label">Signed in as</p>
+                  <p className="account-summary__name">
+                    {account.name ?? account.email ?? 'Account'}
+                  </p>
+                  {account.name && account.email ? (
+                    <p className="account-summary__email">{account.email}</p>
+                  ) : null}
+                </div>
+              ) : null}
+              <p className="muted">
+                Account workspace. After the first sync, reads and writes use
+                the on-device copy and sync in the background.
+              </p>
+            </>
           )}
         </fieldset>
 

@@ -22,7 +22,6 @@ import { formatDateOnly } from '../dates'
 import {
   buildMaintenanceSchedule,
   nextServiceText,
-  type ScheduleStatus,
 } from '../maintenance-schedule'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
@@ -30,6 +29,10 @@ import {
   buildDiagramPoints,
   defaultDiagramPoint,
   DIAGRAM_HOTSPOTS,
+  DIAGRAM_TONE_LABEL,
+  DIAGRAM_TONES,
+  SCHEDULE_STATUS_LABEL,
+  type DiagramTone,
 } from '../vehicle-diagram'
 import {
   inferServiceMapModel,
@@ -41,15 +44,6 @@ import {
 import { supportsWebGL } from '../webgl'
 
 const VehicleScene = lazy(() => import('../components/VehicleScene'))
-
-const STATUS_LABEL: Record<ScheduleStatus, string> = {
-  overdue: 'Overdue',
-  due_soon: 'Due soon',
-  upcoming: 'Upcoming',
-  not_started: 'Not started',
-  completed: 'Completed',
-  untracked: 'Not tracked',
-}
 
 const EMPTY_RECORDS: MaintenanceRecord[] = []
 const EMPTY_REMINDERS: MaintenanceReminder[] = []
@@ -94,6 +88,18 @@ export function ServiceMapPage() {
     () => buildDiagramPoints(DIAGRAM_HOTSPOTS, rows, records),
     [rows, records],
   )
+  const toneCounts = useMemo(() => {
+    const counts: Record<DiagramTone, number> = {
+      overdue: 0,
+      soon: 0,
+      good: 0,
+      neutral: 0,
+    }
+    for (const point of points) {
+      counts[point.tone] += 1
+    }
+    return counts
+  }, [points])
   const selected =
     points.find((point) => point.id === selectedId) ??
     defaultDiagramPoint(points)
@@ -248,6 +254,17 @@ export function ServiceMapPage() {
               modelId={modelId}
             />
           )}
+          <ul className="service-map__legend" aria-label="Map status colors">
+            {DIAGRAM_TONES.map((tone) => (
+              <li key={tone}>
+                <span
+                  className={`service-map__legend-dot service-map__legend-dot--${tone}`}
+                  aria-hidden="true"
+                />
+                {DIAGRAM_TONE_LABEL[tone]} ({toneCounts[tone]})
+              </li>
+            ))}
+          </ul>
         </div>
 
         <aside className="service-map__detail" aria-live="polite">
@@ -256,9 +273,9 @@ export function ServiceMapPage() {
             <div>
               <h2>{selected.label}</h2>
               <span
-                className={`reminder-badge reminder-badge--${selected.status}`}
+                className={`reminder-badge reminder-badge--${selected.tone}`}
               >
-                {STATUS_LABEL[selected.status]}
+                {SCHEDULE_STATUS_LABEL[selected.status]}
               </span>
             </div>
           </div>
@@ -342,7 +359,7 @@ export function ServiceMapPage() {
               <button
                 type="button"
                 className={`diagram-service${point.id === selected.id ? ' is-selected' : ''}`}
-                aria-label={`Select ${point.label}`}
+                aria-label={`Select ${point.label}, ${SCHEDULE_STATUS_LABEL[point.status]}`}
                 aria-pressed={point.id === selected.id}
                 onClick={() => setSelectedId(point.id)}
               >
@@ -350,9 +367,9 @@ export function ServiceMapPage() {
                 <ServiceIcon serviceType={point.serviceType} inline />
                 <span className="diagram-service__name">{point.label}</span>
                 <span
-                  className={`diagram-service__status diagram-service__status--${point.status}`}
+                  className={`diagram-service__status diagram-service__status--${point.tone}`}
                 >
-                  {STATUS_LABEL[point.status]}
+                  {SCHEDULE_STATUS_LABEL[point.status]}
                 </span>
               </button>
             </li>
