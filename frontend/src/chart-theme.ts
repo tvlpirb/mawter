@@ -6,15 +6,15 @@ export type ChartTheme = {
 }
 
 const FALLBACK: ChartTheme = {
-  accent: '#ff7a1a',
-  text: '#d7dce2',
-  grid: '#2a2f36',
-  surface: '#161a1e',
+  accent: '#b4451f',
+  text: '#615a4f',
+  grid: '#d1c8b8',
+  surface: '#f8f4eb',
 }
 
 /**
  * Resolve the app's CSS custom properties to concrete colors for canvas/SVG
- * charts. Falls back to the Carbon palette when no document is available.
+ * charts. Falls back to the Workshop palette when no document is available.
  */
 export function readChartTheme(): ChartTheme {
   if (typeof document === 'undefined') {

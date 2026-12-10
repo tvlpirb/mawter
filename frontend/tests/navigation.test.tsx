@@ -205,6 +205,73 @@ describe('persistent tab navigation', () => {
     transition.mockRestore()
   })
 
+  it('scrolls to the mileage entries when opened from Home', async () => {
+    const fillUp = {
+      id: 'fill-1',
+      vehicle_id: VEHICLE.id,
+      filled_at: '2026-12-01T10:00:00',
+      odometer_km: 2000,
+      volume_l: 40,
+      price_per_liter: 1.5,
+      is_partial: false,
+      station: null,
+      notes: null,
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        const url = String(input)
+        if (url.includes('/health')) {
+          return jsonResponse({ status: 'ok', database: 'connected' })
+        }
+        if (url.includes('/fill-ups')) {
+          return jsonResponse({ items: [fillUp] })
+        }
+        if (url.endsWith(`/api/v1/vehicles/${VEHICLE.id}`)) {
+          return jsonResponse(VEHICLE)
+        }
+        if (url.includes('/api/v1/vehicles?')) {
+          return jsonResponse({ items: [VEHICLE] })
+        }
+        return jsonResponse({ items: [] })
+      }),
+    )
+
+    const scrolledTargets: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolledTargets.push(this.id)
+    } as typeof Element.prototype.scrollIntoView
+
+    try {
+      const router = renderApp('/')
+
+      await waitFor(() => {
+        const link = screen
+          .queryAllByRole('link', { name: 'View all' })
+          .find((item) => item.getAttribute('href')?.includes('?log=fuel'))
+        expect(link).toBeDefined()
+      })
+
+      const recentLink = screen
+        .getAllByRole('link', { name: 'View all' })
+        .find((item) => item.getAttribute('href')?.includes('?log=fuel'))
+      fireEvent.click(recentLink!)
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe(`/vehicles/${VEHICLE.id}`),
+      )
+      expect(router.state.location.search).toBe('?log=fuel')
+      await waitFor(() =>
+        expect(scrolledTargets).toContain('mileage-entries'),
+      )
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
   it('restores the previous scroll position when cancelling a form', async () => {
     const router = renderApp('/')
 

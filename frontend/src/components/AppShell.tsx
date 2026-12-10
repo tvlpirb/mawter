@@ -56,11 +56,41 @@ export function AppShell() {
     const sameTab = tabKeyFromPath(prevPath) === tabKeyFromPath(location.pathname)
     const samePath = prevPath === location.pathname
     const restore = direction === 'back' || !sameTab || samePath
+    const scrollTarget = (location.state as { scrollTo?: unknown } | null)
+      ?.scrollTo
     const element = scrollRef.current
     if (element) {
       element.scrollTop = restore
         ? (scrollPositions.current.get(location.pathname) ?? 0)
         : 0
+    }
+
+    if (typeof scrollTarget === 'string' && scrollTarget) {
+      let frame = 0
+      let cancelled = false
+      let attempts = 0
+      const scrollToTarget = () => {
+        if (cancelled) {
+          return
+        }
+        const target = document.getElementById(scrollTarget)
+        if (target) {
+          target.scrollIntoView({ block: 'start' })
+          return
+        }
+        // The target may appear only once its data resolves.
+        if (attempts < 30) {
+          attempts += 1
+          frame = requestAnimationFrame(scrollToTarget)
+        }
+      }
+      scrollToTarget()
+      return () => {
+        cancelled = true
+        if (frame) {
+          cancelAnimationFrame(frame)
+        }
+      }
     }
   }, [location.pathname, location.state, navigationType])
 
@@ -155,6 +185,10 @@ export function AppShell() {
     return () => element.removeEventListener('scroll', onScroll)
   }, [])
 
+  const activeIndex = Math.max(
+    0,
+    TABS.findIndex((tab) => tab.key === activeKey),
+  )
   const tabPaths = loadTabPaths()
   const navItems = TABS.map((tab) => {
     const active = tab.key === activeKey
@@ -213,7 +247,7 @@ export function AppShell() {
       <div className="shell__main">
         <main className="shell__content" ref={scrollRef}>
           <div className="tab-panel" hidden={!atHome}>
-            <HomePage />
+            <HomePage active={atHome} />
           </div>
           <div className="tab-panel" hidden={!atVehiclesRoot}>
             <VehiclesPage />
@@ -221,6 +255,11 @@ export function AppShell() {
           {atHome || atVehiclesRoot ? null : <Outlet />}
         </main>
         <nav className="tabbar" aria-label="Primary">
+          <span
+            className="tabbar__indicator"
+            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+            aria-hidden="true"
+          />
           {navItems.map((item) => (
             <Link
               key={item.key}

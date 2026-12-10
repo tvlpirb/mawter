@@ -193,8 +193,12 @@ export function FillUpList({ vehicle }: Props) {
         </div>
       ) : null}
 
-      {months.map((month) => (
-        <section className="log-month" key={month.key}>
+      {months.map((month, index) => (
+        <section
+          className="log-month"
+          key={month.key}
+          id={index === 0 ? 'mileage-entries' : undefined}
+        >
           <header className="log-month__header">
             <h3>{month.label}</h3>
             <span className="log-month__summary">

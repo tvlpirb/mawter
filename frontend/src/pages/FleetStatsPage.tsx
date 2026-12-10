@@ -141,7 +141,6 @@ export function FleetStatsPage() {
               variant="bar"
               formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
               formatValue={(value) => formatMoney(value, symbol)}
-              yUnit={symbol}
               showAverage
             />
           ) : null}

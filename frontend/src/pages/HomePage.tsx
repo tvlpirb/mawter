@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
@@ -48,7 +48,12 @@ function saveActiveVehicleId(id: string): void {
   }
 }
 
-export function HomePage() {
+type Props = {
+  /** False while the home tab is kept mounted behind another tab. */
+  active?: boolean
+}
+
+export function HomePage({ active = true }: Props) {
   const navigate = useNavigate()
   const { units } = useUnits()
   const { symbol } = useCurrency()
@@ -65,6 +70,49 @@ export function HomePage() {
       : savedId && vehicles.some((vehicle) => vehicle.id === savedId)
         ? savedId
         : (vehicles[0]?.id ?? null)
+
+  const switcherRef = useRef<HTMLDivElement>(null)
+  const [switcherIndicator, setSwitcherIndicator] = useState({
+    left: 0,
+    top: 0,
+    width: 0,
+  })
+  const [animateSwitcher, setAnimateSwitcher] = useState(false)
+
+  useLayoutEffect(() => {
+    if (!active) {
+      return
+    }
+    const container = switcherRef.current
+    if (!container) {
+      return
+    }
+    const measure = () => {
+      const box = container.getBoundingClientRect()
+      if (box.width === 0) {
+        return
+      }
+      const selected = container.querySelector<HTMLElement>(
+        '[role="tab"][aria-selected="true"]',
+      )
+      if (!selected) {
+        return
+      }
+      const rect = selected.getBoundingClientRect()
+      setSwitcherIndicator({
+        left: rect.left - box.left,
+        top: rect.bottom - box.top - 2,
+        width: rect.width,
+      })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [active, effectiveSelectedId, vehicles])
 
   const fillUpsQuery = useFillUps(effectiveSelectedId ?? undefined)
   const fillUps = fillUpsQuery.data ?? EMPTY_FILL_UPS
@@ -125,7 +173,14 @@ export function HomePage() {
       </header>
 
       {vehicles.length > 1 ? (
-        <div className="vehicle-switcher" role="tablist" aria-label="Vehicle">
+        <div
+          className={`vehicle-switcher${
+            animateSwitcher ? ' vehicle-switcher--animate' : ''
+          }`}
+          role="tablist"
+          aria-label="Vehicle"
+          ref={switcherRef}
+        >
           {vehicles.map((vehicle) => (
             <button
               key={vehicle.id}
@@ -135,12 +190,23 @@ export function HomePage() {
               className={`vehicle-switcher__item${
                 vehicle.id === effectiveSelectedId ? ' vehicle-switcher__item--active' : ''
               }`}
-              onClick={() => selectVehicle(vehicle.id)}
+              onClick={() => {
+                setAnimateSwitcher(true)
+                selectVehicle(vehicle.id)
+              }}
             >
               <VehicleAvatar vehicle={vehicle} size="sm" />
               {vehicle.name}
             </button>
           ))}
+          <span
+            className="vehicle-switcher__indicator"
+            style={{
+              width: switcherIndicator.width,
+              transform: `translate(${switcherIndicator.left}px, ${switcherIndicator.top}px)`,
+            }}
+            aria-hidden="true"
+          />
         </div>
       ) : null}
 
@@ -199,7 +265,7 @@ export function HomePage() {
                         formatValue={(value) =>
                           `${formatNumber(value, 1)} ${economyUnitLabel(economyUnit)}`
                         }
-                        yUnit={economyUnitLabel(economyUnit)}
+                        showAverage
                       />
                     </ChartSlide>
                   ) : null}
@@ -212,7 +278,6 @@ export function HomePage() {
                         variant="bar"
                         formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
                         formatValue={(value) => formatMoney(value, symbol)}
-                        yUnit={symbol}
                         showAverage
                       />
                     </ChartSlide>
@@ -228,7 +293,6 @@ export function HomePage() {
                         formatValue={(value) =>
                           `${formatPricePerUnit(value, symbol)}/${volumeUnitLabel(units)}`
                         }
-                        yUnit={`${symbol}/${volumeUnitLabel(units)}`}
                         showAverage
                       />
                     </ChartSlide>
@@ -247,7 +311,11 @@ export function HomePage() {
             <section className="home-section">
               <header className="home-section__header">
                 <h2>Recent</h2>
-                <Link to={`/vehicles/${effectiveSelectedId}`} viewTransition>
+                <Link
+                  to={`/vehicles/${effectiveSelectedId}?log=fuel`}
+                  state={{ scrollTo: 'mileage-entries' }}
+                  viewTransition
+                >
                   View all
                 </Link>
               </header>

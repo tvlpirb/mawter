@@ -151,7 +151,7 @@ export function StatsPage() {
               formatValue={(value) =>
                 `${formatNumber(value, 1)} ${economyUnitLabel(economyUnit)}`
               }
-              yUnit={economyUnitLabel(economyUnit)}
+              showAverage
             />
           ) : null}
 
@@ -161,7 +161,6 @@ export function StatsPage() {
             variant="bar"
             formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
             formatValue={(value) => formatMoney(value, symbol)}
-            yUnit={symbol}
             showAverage
           />
 
@@ -172,7 +171,6 @@ export function StatsPage() {
               variant="bar"
               formatTick={(value) => `${symbol}${formatNumber(value, 0)}`}
               formatValue={(value) => formatMoney(value, symbol)}
-              yUnit={symbol}
               showAverage
             />
           ) : null}
@@ -186,7 +184,6 @@ export function StatsPage() {
               formatValue={(value) =>
                 `${formatPricePerUnit(value, symbol)}/${volumeUnitLabel(units)}`
               }
-              yUnit={`${symbol}/${volumeUnitLabel(units)}`}
               showAverage
             />
           ) : null}
@@ -199,7 +196,6 @@ export function StatsPage() {
             formatValue={(value) =>
               `${formatNumber(value, 0)} ${odometerUnitLabel(units)}`
             }
-            yUnit={odometerUnitLabel(units)}
             showAverage
           />
         </>

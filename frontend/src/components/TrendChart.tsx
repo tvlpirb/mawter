@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 
 import { readChartTheme } from '../chart-theme'
+import { prefersReducedMotion } from '../hooks/usePresence'
 import type { TrendPoint } from '../stats'
 
 export type TrendPointType = TrendPoint
@@ -24,12 +25,8 @@ type Props = {
   formatTick: (value: number) => string
   /** Tooltip value formatter, including the unit. */
   formatValue: (value: number) => string
-  /** Unit shown beside the y-axis. */
-  yUnit: string
-  /** Draw a dashed reference line at the mean of the points. */
+  /** Draw a dotted reference line at the mean of the points. */
   showAverage?: boolean
-  /** Label shown beside the average line (defaults to the formatted mean). */
-  averageLabel?: string
 }
 
 type TooltipProps = {
@@ -62,11 +59,10 @@ export function TrendChart({
   variant,
   formatTick,
   formatValue,
-  yUnit,
   showAverage = false,
-  averageLabel,
 }: Props) {
   const theme = readChartTheme()
+  const reduceMotion = prefersReducedMotion()
 
   if (points.length === 0) {
     return null
@@ -81,45 +77,39 @@ export function TrendChart({
       y={average}
       stroke={theme.text}
       strokeDasharray="4 4"
-      strokeOpacity={0.6}
-      label={{
-        value: averageLabel ?? `Avg ${formatValue(average)}`,
-        position: 'insideTopRight',
-        fill: theme.text,
-        fontSize: 10,
-      }}
+      strokeOpacity={0.55}
     />
   ) : null
 
+  const tickText = {
+    fill: theme.text,
+    fontSize: 10,
+    fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+  }
+
   const axes = (
     <>
-      <CartesianGrid stroke={theme.grid} strokeDasharray="3 3" vertical={false} />
+      <CartesianGrid stroke={theme.grid} vertical={false} strokeOpacity={0.35} />
       <XAxis
         dataKey="label"
-        tick={{ fill: theme.text, fontSize: 11 }}
+        tick={tickText}
         tickLine={false}
         axisLine={{ stroke: theme.grid }}
         minTickGap={24}
       />
       <YAxis
-        tick={{ fill: theme.text, fontSize: 11 }}
+        tick={tickText}
         tickLine={false}
         axisLine={false}
         tickFormatter={formatTick}
         width={52}
-        label={{
-          value: yUnit,
-          angle: -90,
-          position: 'insideLeft',
-          style: { fill: theme.text, fontSize: 11, textAnchor: 'middle' },
-        }}
       />
       <Tooltip
         content={<ChartTooltip formatValue={formatValue} />}
         cursor={
           variant === 'line'
-            ? { stroke: theme.text, strokeDasharray: '3 3', strokeOpacity: 0.4 }
-            : { fill: theme.grid, fillOpacity: 0.3 }
+            ? { stroke: theme.text, strokeDasharray: '2 2', strokeOpacity: 0.35 }
+            : { fill: theme.grid, fillOpacity: 0.25 }
         }
       />
     </>
@@ -129,27 +119,48 @@ export function TrendChart({
     <div className="trend-chart">
       <div className="trend-chart__header">
         <h3>{title}</h3>
+        {showAverage ? (
+          <span className="trend-chart__average">
+            Avg {formatValue(average)}
+          </span>
+        ) : null}
       </div>
       <div className="trend-chart__plot">
         <ResponsiveContainer width="100%" height="100%">
           {variant === 'line' ? (
-            <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <LineChart data={data} margin={{ top: 8, right: 26, bottom: 0, left: 0 }}>
               {axes}
               {averageLine}
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="value"
                 stroke={theme.accent}
                 strokeWidth={2}
-                dot={false}
-                activeDot={{ r: 4, fill: theme.accent }}
+                dot={{
+                  r: 2.6,
+                  fill: theme.surface,
+                  stroke: theme.accent,
+                  strokeWidth: 1.6,
+                }}
+                activeDot={{ r: 4.5, fill: theme.accent, strokeWidth: 0 }}
+                isAnimationActive={!reduceMotion}
+                animationDuration={reduceMotion ? 0 : 550}
+                animationEasing="ease-out"
               />
             </LineChart>
           ) : (
-            <BarChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+            <BarChart data={data} margin={{ top: 8, right: 26, bottom: 0, left: 0 }}>
               {axes}
+              <Bar
+                dataKey="value"
+                fill={theme.accent}
+                radius={0}
+                maxBarSize={40}
+                isAnimationActive={!reduceMotion}
+                animationDuration={reduceMotion ? 0 : 500}
+                animationEasing="ease-out"
+              />
               {averageLine}
-              <Bar dataKey="value" fill={theme.accent} radius={[3, 3, 0, 0]} />
             </BarChart>
           )}
         </ResponsiveContainer>

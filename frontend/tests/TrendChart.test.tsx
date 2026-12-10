@@ -18,7 +18,6 @@ describe('TrendChart', () => {
         variant="bar"
         formatTick={(value) => `$${value}`}
         formatValue={(value) => `$${value}`}
-        yUnit="$"
       />,
     )
 
@@ -33,11 +32,25 @@ describe('TrendChart', () => {
         variant="line"
         formatTick={(value) => `${value}`}
         formatValue={(value) => `${value} l/100km`}
-        yUnit="l/100km"
       />,
     )
 
     expect(screen.getByText('Economy')).toBeInTheDocument()
+  })
+
+  it('shows the average beside the title', () => {
+    render(
+      <TrendChart
+        title="Economy"
+        points={points}
+        variant="line"
+        formatTick={(value) => `${value}`}
+        formatValue={(value) => `${value} l/100km`}
+        showAverage
+      />,
+    )
+
+    expect(screen.getByText('Avg 15 l/100km')).toBeInTheDocument()
   })
 
   it('renders nothing when there are no points', () => {
@@ -48,7 +61,6 @@ describe('TrendChart', () => {
         variant="line"
         formatTick={(value) => `${value}`}
         formatValue={(value) => `${value}`}
-        yUnit=""
       />,
     )
 
