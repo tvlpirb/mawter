@@ -4,16 +4,8 @@ import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.tsx'
 import { installNativeTransitionGuard } from './native-transitions'
-import {
-  applyDensity,
-  applyLanguage,
-  applyShape,
-  applyTheme,
-  loadDensity,
-  loadLanguage,
-  loadShape,
-  loadTheme,
-} from './theme'
+import { applyDensity, loadDensity } from './density'
+import { applyTheme, loadTheme } from './theme'
 
 // Native iOS back swipes already animate. Do not start a second author
 // transition for those POP navigations (see spec 0017).
@@ -27,8 +19,6 @@ if (import.meta.env.PROD) {
 
 applyTheme(loadTheme())
 applyDensity(loadDensity())
-applyShape(loadShape())
-applyLanguage(loadLanguage())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

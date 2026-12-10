@@ -11,8 +11,6 @@ afterEach(() => {
   const root = document.documentElement
   delete root.dataset.theme
   delete root.dataset.density
-  delete root.dataset.shape
-  delete root.dataset.language
 })
 
 describe('Settings install', () => {
@@ -97,26 +95,34 @@ describe('Settings about', () => {
 })
 
 describe('Settings appearance', () => {
-  it('applies theme, density, shape, and language choices', () => {
+  it('applies the Workshop and Night shift themes', () => {
     render(
       <MemoryRouter>
         <SettingsPage />
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByLabelText(/Paper/))
-    expect(document.documentElement.dataset.theme).toBe('paper')
-    expect(localStorage.getItem('driveiq.theme')).toBe('paper')
+    fireEvent.click(screen.getByLabelText(/Night shift/))
+    expect(document.documentElement.dataset.theme).toBe('carbon')
+    expect(localStorage.getItem('driveiq.theme')).toBe('carbon')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sharp' }))
-    expect(document.documentElement.dataset.shape).toBe('sharp')
+    fireEvent.click(screen.getByLabelText(/Workshop/))
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Comfortable' }))
-    expect(document.documentElement.hasAttribute('data-density')).toBe(false)
+  it('applies and remembers the density preference', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
 
-    fireEvent.change(screen.getByLabelText('Design language'), {
-      target: { value: 'flat' },
-    })
-    expect(document.documentElement.hasAttribute('data-language')).toBe(false)
+    fireEvent.click(screen.getByLabelText(/Comfortable/))
+    expect(document.documentElement.dataset.density).toBe('comfortable')
+    expect(localStorage.getItem('driveiq.density')).toBe('comfortable')
+
+    fireEvent.click(screen.getByLabelText(/Compact/))
+    expect(document.documentElement.dataset.density).toBe('compact')
+    expect(localStorage.getItem('driveiq.density')).toBe('compact')
   })
 })

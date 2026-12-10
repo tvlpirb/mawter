@@ -8,7 +8,6 @@ import { usePwaInstall } from '../pwa/install'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SearchLink } from '../components/SearchLink'
-import { SegmentedControl } from '../components/SegmentedControl'
 import { CURRENCY_OPTIONS } from '../currency'
 import { useCurrency } from '../currency-context'
 import {
@@ -20,22 +19,11 @@ import { parseCsv, serializeFullCsv, type ParsedVehicle } from '../import-export
 import { downloadTextFile } from '../import-export/download'
 import {
   applyDensity,
-  applyLanguage,
-  applyShape,
-  applyTheme,
-  DENSITY_OPTIONS,
-  LANGUAGE_OPTIONS,
   loadDensity,
-  loadLanguage,
-  loadShape,
-  loadTheme,
-  SHAPE_OPTIONS,
-  THEME_OPTIONS,
+  DENSITY_OPTIONS,
   type DensityId,
-  type LanguageId,
-  type ShapeId,
-  type ThemeId,
-} from '../theme'
+} from '../density'
+import { applyTheme, loadTheme, THEME_OPTIONS, type ThemeId } from '../theme'
 import { useUnits } from '../units-context'
 
 type PendingImport = {
@@ -55,8 +43,6 @@ export function SettingsPage() {
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
-  const [shape, setShape] = useState<ShapeId>(loadShape)
-  const [language, setLanguage] = useState<LanguageId>(loadLanguage)
 
   const chooseTheme = (id: ThemeId) => {
     setTheme(id)
@@ -66,16 +52,6 @@ export function SettingsPage() {
   const chooseDensity = (id: DensityId) => {
     setDensity(id)
     applyDensity(id)
-  }
-
-  const chooseShape = (id: ShapeId) => {
-    setShape(id)
-    applyShape(id)
-  }
-
-  const chooseLanguage = (id: LanguageId) => {
-    setLanguage(id)
-    applyLanguage(id)
   }
 
   const exportAll = async () => {
@@ -165,7 +141,7 @@ export function SettingsPage() {
       <div className="panel">
         <fieldset className="fieldset">
           <legend>Theme</legend>
-          <p className="muted">Colour palette for the whole app.</p>
+          <p className="muted">One workshop palette, or a warm night mode.</p>
           {THEME_OPTIONS.map((option) => (
             <label className="radio" key={option.id}>
               <input
@@ -187,48 +163,20 @@ export function SettingsPage() {
 
         <fieldset className="fieldset">
           <legend>Density</legend>
-          <SegmentedControl
-            role="group"
-            ariaLabel="Density"
-            value={density}
-            onChange={chooseDensity}
-            options={DENSITY_OPTIONS.map((option) => ({
-              value: option.id,
-              label: option.label,
-            }))}
-          />
-        </fieldset>
-
-        <fieldset className="fieldset">
-          <legend>Shape</legend>
-          <SegmentedControl
-            role="group"
-            ariaLabel="Shape"
-            value={shape}
-            onChange={chooseShape}
-            options={SHAPE_OPTIONS.map((option) => ({
-              value: option.id,
-              label: option.label,
-            }))}
-          />
-        </fieldset>
-
-        <fieldset className="fieldset">
-          <legend>Design language</legend>
-          <p className="muted">Experimental layout language.</p>
-          <select
-            aria-label="Design language"
-            value={language}
-            onChange={(event) =>
-              chooseLanguage(event.target.value as LanguageId)
-            }
-          >
-            {LANGUAGE_OPTIONS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <p className="muted">How much space each row and section takes.</p>
+          {DENSITY_OPTIONS.map((option) => (
+            <label className="radio" key={option.id}>
+              <input
+                type="radio"
+                name="density"
+                value={option.id}
+                checked={density === option.id}
+                onChange={() => chooseDensity(option.id)}
+              />
+              {option.label}
+              <span className="field__hint">— {option.hint}</span>
+            </label>
+          ))}
         </fieldset>
       </div>
 
