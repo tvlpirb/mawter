@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -787,6 +788,129 @@ def test_owner_isolation_rejects_another_accounts_record(
     )[0]
     assert result["status"] == "rejected"
     assert result["code"] == "access_revoked"
+
+
+def test_create_with_another_accounts_record_id_is_rejected_without_leaking(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    """A create id collision must not snapshot another account's record."""
+    alice_vehicle = _create_vehicle(client)
+    alice_fill_up = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "create",
+                str(uuid4()),
+                vehicle_id=alice_vehicle["id"],
+                payload=_fill_up_payload(notes="alice-secret"),
+            )
+        ],
+    )[0]["record"]
+
+    bob = _new_user(make_user, act_as, "bob-bola", "bob-bola@example.com")
+    bob_vehicle = _create_vehicle(client, name="Bob car")
+
+    result = _push(
+        client,
+        [
+            _op(
+                "fill_up",
+                "create",
+                alice_fill_up["id"],
+                vehicle_id=bob_vehicle["id"],
+                payload=_fill_up_payload(notes="bob-was-here"),
+            )
+        ],
+    )[0]
+
+    assert result["status"] == "rejected"
+    assert result["code"] == "access_revoked"
+    assert result["conflict"] is None
+    assert "alice-secret" not in json.dumps(result)
+
+    with app.state.session_factory() as session:
+        stored = session.get(FillUp, UUID(alice_fill_up["id"]))
+        assert stored is not None
+        assert stored.notes == "alice-secret"
+        assert session.scalar(select(SyncConflict).where(SyncConflict.user_id == bob.id)) is None
+
+
+def test_resolve_refuses_a_conflict_targeting_another_accounts_record(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    """Even a poisoned conflict row cannot authorize a cross-account write."""
+    alice_vehicle = _create_vehicle(client)
+    alice_fill_ups = [
+        _push(
+            client,
+            [
+                _op(
+                    "fill_up",
+                    "create",
+                    str(uuid4()),
+                    vehicle_id=alice_vehicle["id"],
+                    payload=_fill_up_payload(
+                        odometer_km=1000.0 + index, notes=f"alice-secret-{index}"
+                    ),
+                )
+            ],
+        )[0]["record"]
+        for index in range(2)
+    ]
+
+    bob = _new_user(make_user, act_as, "bob-poisoned", "bob-poisoned@example.com")
+    bob_vehicle = _create_vehicle(client, name="Bob car")
+
+    def add_conflict(fill_up: dict[str, Any], vehicle_id: str) -> UUID:
+        conflict_id = uuid4()
+        with app.state.session_factory() as session:
+            session.add(
+                SyncConflict(
+                    id=conflict_id,
+                    user_id=bob.id,
+                    entity="fill_up",
+                    entity_id=UUID(fill_up["id"]),
+                    vehicle_id=UUID(vehicle_id),
+                    action="create",
+                    base_revision=None,
+                    server_revision=fill_up["server_revision"],
+                    server_deleted=False,
+                    incoming_deleted=False,
+                    server_payload=_fill_up_payload(notes="leak"),
+                    incoming_payload=_fill_up_payload(notes="overwrite"),
+                )
+            )
+            session.commit()
+        return conflict_id
+
+    # The conflict claims Bob's own vehicle: rejected because the record lives
+    # under Alice's vehicle.
+    mismatch = client.post(
+        f"/api/v1/sync/conflicts/{add_conflict(alice_fill_ups[0], bob_vehicle['id'])}/resolve",
+        json={"choice": "local"},
+    )
+    assert mismatch.status_code == 409
+
+    # The conflict claims Alice's vehicle: authorization is checked against the
+    # real record's vehicle, so Bob has no write access.
+    forbidden = client.post(
+        f"/api/v1/sync/conflicts/{add_conflict(alice_fill_ups[1], alice_vehicle['id'])}/resolve",
+        json={"choice": "local"},
+    )
+    assert forbidden.status_code == 403
+
+    with app.state.session_factory() as session:
+        for index, fill_up in enumerate(alice_fill_ups):
+            stored = session.get(FillUp, UUID(fill_up["id"]))
+            assert stored is not None
+            assert stored.notes == f"alice-secret-{index}"
 
 
 # ---------------------------------------------------------------------------

@@ -290,20 +290,39 @@ def _vehicle_id_for(session: Session, user: User, op: SyncOperationRequest) -> U
 # ---------------------------------------------------------------------------
 
 
+def _server_record_visible(
+    session: Session, user: User, entity: SyncEntity, server: object
+) -> bool:
+    """Whether the caller may read the server row a conflict would snapshot."""
+    vehicle_id = server.id if entity is SyncEntity.vehicle else getattr(server, "vehicle_id", None)
+    if vehicle_id is None:
+        return False
+    vehicle = session.get(Vehicle, vehicle_id)
+    if vehicle is None:
+        return False
+    if vehicle.owner_id == user.id:
+        return True
+    return session.get(VehicleMember, (vehicle_id, user.id)) is not None
+
+
 def _store_conflict(
     session: Session,
     user: User,
     op: SyncOperationRequest,
     signal: _ConflictSignal,
 ) -> SyncConflict:
-    """Create or update the open conflict for this record."""
+    """Create or update the open conflict for this record.
+
+    Only rows the caller can already read are snapshotted. A conflict is
+    surfaced back through ``push`` and ``pull``, so copying an inaccessible
+    record into ``server_payload`` would leak another account's data.
+    """
     server = session.get(ENTITY_MODELS[op.entity], op.entity_id)
     vehicle_id = op.vehicle_id if op.entity is not SyncEntity.vehicle else op.entity_id
-    server_payload = (
-        _snapshot(op.entity, server) if server is not None and server.deleted_at is None else None
-    )
-    server_deleted = server is not None and server.deleted_at is not None
-    server_revision = server.revision if server is not None else None
+    visible = server is not None and _server_record_visible(session, user, op.entity, server)
+    server_payload = _snapshot(op.entity, server) if visible and server.deleted_at is None else None
+    server_deleted = bool(visible and server is not None and server.deleted_at is not None)
+    server_revision = server.revision if visible else None
 
     conflict = session.scalar(
         select(SyncConflict).where(
@@ -389,7 +408,10 @@ def _apply_create(session: Session, user: User, op: SyncOperationRequest) -> Syn
     existing = session.get(ENTITY_MODELS[op.entity], op.entity_id)
     if existing is not None:
         if existing.vehicle_id != vehicle_id:
-            raise _ConflictSignal(incoming_payload=incoming)
+            # The id belongs to a record under another vehicle. Never turn this
+            # into a conflict: a conflict snapshots the server row back to the
+            # caller, which would expose another account's data.
+            raise _Reject("access_revoked", "This id belongs to another record.")
         return _existing_result(session, op.entity, op.entity_id, incoming, op)
 
     data = payload.model_dump(exclude={"items", "service_types"})
@@ -945,15 +967,24 @@ def resolve_conflict(
     if conflict is None or conflict.user_id != user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conflict not found")
 
-    vehicle = _resolve_vehicle_for_write(
-        session,
-        user,
-        conflict.vehicle_id or conflict.entity_id,
-    )
+    entity = SyncEntity(conflict.entity)
+    current = session.get(ENTITY_MODELS[entity], conflict.entity_id)
+    if current is None:
+        return _stale_response(conflict, None)
+
+    # Authorize against the record's real vehicle. The stored vehicle id is
+    # client-influenced, so a mismatch means this conflict does not describe
+    # this record and must never be applied.
+    record_vehicle_id = current.id if entity is SyncEntity.vehicle else current.vehicle_id
+    if conflict.vehicle_id is not None and conflict.vehicle_id != record_vehicle_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This conflict no longer matches the stored record.",
+        )
+    _resolve_vehicle_for_write(session, user, record_vehicle_id)
 
     if conflict.status == "resolved":
-        current = session.get(ENTITY_MODELS[SyncEntity(conflict.entity)], conflict.entity_id)
-        deleted = current is None or current.deleted_at is not None
+        deleted = current.deleted_at is not None
         if conflict.resolution == request.choice.value:
             session.commit()
             return ConflictResolution(
@@ -974,9 +1005,7 @@ def resolve_conflict(
             },
         )
 
-    entity = SyncEntity(conflict.entity)
-    current = session.get(ENTITY_MODELS[entity], conflict.entity_id)
-    if current is None or current.revision != conflict.server_revision:
+    if current.revision != conflict.server_revision:
         return _stale_response(conflict, current)
 
     if request.choice is ConflictChoice.server:
@@ -993,8 +1022,6 @@ def resolve_conflict(
         )
 
     # Local choice: apply the stored incoming snapshot.
-    if entity is SyncEntity.vehicle:
-        _resolve_vehicle_for_write(session, user, vehicle.id)
     result, deleted = _apply_local_resolution(session, conflict, current)
     conflict.status = "resolved"
     conflict.resolution = "local"
