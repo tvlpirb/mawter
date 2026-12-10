@@ -7,6 +7,8 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-11
+
 ### Added
 
 - Settings shows the signed-in account's name and email address.
