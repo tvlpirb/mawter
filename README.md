@@ -33,6 +33,9 @@ docs/
 .github/workflows/  Path-filtered backend and frontend CI
 .env.example        Every supported environment variable
 CLAUDE.md           Agent-facing repo guide
+LICENSE             Source-available proprietary license
+CONTRIBUTING.md     Contribution terms and inbound rights grant
+THIRD_PARTY_NOTICES.md  Third-party asset and dependency licenses
 .gitignore          Ignored build, env, and local database files
 ```
 
@@ -233,3 +236,21 @@ edit is exercised.
 Because path-filtered workflows report "skipped" on unrelated pull requests,
 do not configure them as required status checks until an always-run aggregator
 job is added (see `docs/design.md`, "Existing decisions and conventions").
+
+## License
+
+Mawter is **source-available, not open source**. The repository is published
+so the code can be read and studied, and so individuals can run and modify it
+for their own personal, non-commercial use. It may not be redistributed,
+published, or used for commercial purposes, and modified versions must stay
+private. The copyright holder retains all commercial rights and may stop
+publishing the source or license future versions under different terms.
+
+See [`LICENSE`](LICENSE) for the binding terms. Commercial licensing is
+available from the copyright holder. External contributions require a prior
+written agreement; see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Third-party assets and dependencies remain under their own licenses, including
+the CC-BY-4.0 vehicle models. See
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and the license files beside
+the assets.

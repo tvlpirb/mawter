@@ -1,5 +1,9 @@
 # Third-party notices
 
+The items below are not covered by the Mawter Source-Available License in
+[`LICENSE`](LICENSE). They remain under the licenses stated here and in the
+license files beside them.
+
 ## Land Cruiser 200 Series 3D model
 
 The vehicle exterior in the 3D service map is based on **"Toyota Landcruiser

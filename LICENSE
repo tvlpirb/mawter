@@ -1,0 +1,173 @@
+Mawter Source-Available License, Version 1.0 (2026-12-10)
+
+Copyright (c) 2026 Talhah Peerbhai. All rights reserved.
+
+This is a source-available license, not an open-source license. The Software
+is made available so that you can read it and use it for personal,
+non-commercial purposes. You may not redistribute it, publish it, or use it
+for commercial gain. The Licensor keeps all commercial rights and may stop
+publishing the source or license future versions under different terms.
+
+By accessing, downloading, or using the Software, you agree to this License.
+If you do not agree, do not access, download, or use the Software.
+
+1. Definitions
+
+1.1 "Licensor" means Talhah Peerbhai, the copyright holder of the Software.
+
+1.2 "Software" means the Mawter source code, documentation, configuration,
+and other files made available in this repository, but excludes Third-Party
+Components.
+
+1.3 "Third-Party Components" means software, models, fonts, images, or other
+materials included with or referenced by the Software that are licensed under
+separate terms, including those identified in THIRD_PARTY_NOTICES.md and the
+license files accompanying those materials.
+
+1.4 "Personal Use" means use by you, or by members of your household on your
+behalf, for private, non-commercial purposes, on devices that you own or
+control, and not on behalf of, for the benefit of, or in connection with any
+business, employer, client, or other organization. Personal Use does not
+include providing the Software or any of its functionality to any third party
+outside your household.
+
+1.5 "Commercial Purpose" means any use that is intended for or directed
+toward commercial advantage or monetary compensation, including use in or for
+a business, trade, profession, or other organization; use to provide a
+product or service to others; use in advertising, ad-supported services,
+consulting, or paid work; and use to operate a hosted or managed service.
+Internal business use is a Commercial Purpose.
+
+1.6 "Modify" means to copy, adapt, translate, arrange, or otherwise create a
+derivative work of the Software.
+
+1.7 "Distribute" means to sell, rent, lease, lend, license, sublicense,
+publish, upload, post, transmit, make available, or otherwise provide the
+Software, or any copy or modification of it, to any third party, including
+through a repository, package registry, app store, container image, website,
+or hosted service.
+
+2. Grant of license
+
+Subject to your compliance with this License, the Licensor grants you a
+worldwide, royalty-free, non-exclusive, non-transferable, non-sublicensable
+license to:
+
+(a) read, view, and study the Software;
+
+(b) download, clone, install, and run the Software for Personal Use;
+
+(c) make a reasonable number of backup copies for Personal Use; and
+
+(d) Modify the Software solely for Personal Use, provided that every
+modification is kept private and is not Distributed or used for a Commercial
+Purpose.
+
+No other rights are granted. All rights not expressly granted in this License,
+including all commercial rights, are reserved by the Licensor. No trademark
+or patent license is granted.
+
+3. Conditions and restrictions
+
+You must not, and must not permit or help any third party to:
+
+(a) Distribute the Software or any modification of it, whether in source or
+compiled form, and whether or not for free;
+
+(b) use the Software or any modification of it for a Commercial Purpose;
+
+(c) sublicense, assign, transfer, or otherwise make the rights granted by this
+License available to any third party;
+
+(d) copy or incorporate the Software, or any part of it, into another project,
+product, or service, except as part of a modification used for Personal Use;
+
+(e) remove, obscure, or alter any copyright, license, attribution, or other
+proprietary notice in the Software;
+
+(f) use the Licensor's name, logo, or trademarks except to give truthful
+attribution or as required by law; or
+
+(g) represent that the Software is open source, that you are its author, or
+that the Licensor endorses you or your use.
+
+Publishing a modified version in a public repository, distributing an app,
+container, or package that contains the Software, and hosting the Software
+for others to use are all acts of Distribution and are not permitted.
+
+4. Ownership and contributions
+
+4.1 The Licensor owns the Software and all copies of it. This License does not
+transfer ownership of the Software or any copyright, patent, trademark, or
+other intellectual property right in it.
+
+4.2 You own any original expression you add in a modification, but your
+modification remains subject to this License. You may not Distribute it or use
+it for a Commercial Purpose.
+
+4.3 You may submit a contribution, including code, documentation, or feedback,
+to the Licensor for possible inclusion in the Software. By submitting it, you
+grant the Licensor a perpetual, irrevocable, worldwide, royalty-free, fully
+paid-up, sublicensable, and transferable license to use, reproduce, modify,
+prepare derivative works of, distribute, publicly display, and commercialize
+the contribution, under any license, without restriction or compensation. Do
+not submit anything you do not have the right to license on these terms.
+
+4.4 This License does not claim ownership of, or grant any rights in, data
+that you create or store using the Software.
+
+5. Third-Party Components
+
+Third-Party Components are governed by their own licenses. Nothing in this
+License limits your rights under those licenses or imposes additional
+restrictions on Third-Party Components. If a Third-Party Component's license
+conflicts with this License, that license controls for that component. The
+rights and restrictions in this License apply only to the Software.
+
+6. Commercial licensing; no obligation to continue
+
+The Licensor retains the unrestricted right to use, license, distribute, and
+commercialize the Software, including under separate commercial terms. The
+Licensor may change, suspend, or stop distributing the Software or its source
+code at any time, and has no obligation to provide updates, support, source
+code, or new versions. This License applies only to the copy of the Software
+that you lawfully obtained under it and gives you no right to any future
+version or to any particular future licensing terms.
+
+7. Term and termination
+
+This License is effective until terminated. It terminates automatically if
+you breach any term. On termination, you must stop using the Software and
+delete all copies and modifications of it in your possession or control.
+
+Sections 3, 4, 5, 8, 9, and 10 survive termination.
+
+8. Disclaimer of warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, TITLE, NON-INFRINGEMENT, ACCURACY, AND UNINTERRUPTED OR ERROR-FREE
+OPERATION. THE LICENSOR DOES NOT WARRANT THAT THE SOFTWARE IS SECURE, FREE OF
+DEFECTS, OR SUITABLE FOR ANY PARTICULAR VEHICLE, ROAD, OR SAFETY PURPOSE. YOU
+USE THE SOFTWARE AT YOUR OWN RISK, AND YOU ARE RESPONSIBLE FOR MAINTAINING
+YOUR OWN BACKUPS AND RECORDS.
+
+9. Limitation of liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE LICENSOR WILL NOT BE LIABLE FOR
+ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE
+DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, REVENUE, OR GOODWILL, ARISING OUT
+OF OR RELATING TO THE SOFTWARE OR THIS LICENSE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGES. THE LICENSOR'S TOTAL AGGREGATE LIABILITY UNDER
+THIS LICENSE WILL NOT EXCEED THE AMOUNT YOU PAID TO THE LICENSOR FOR THE
+SOFTWARE, IF ANY.
+
+10. General
+
+This License is the entire agreement between you and the Licensor about the
+Software and supersedes any prior or contemporaneous understandings about it.
+If any provision is held unenforceable, it will be limited to the minimum
+extent necessary, and the remaining provisions will remain in effect. A
+waiver by the Licensor is effective only if in writing. You may not assign
+this License. The Licensor may assign it. No failure to enforce a provision is
+a waiver.

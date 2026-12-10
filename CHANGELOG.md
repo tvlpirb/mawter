@@ -9,6 +9,9 @@ All notable changes to Mawter are recorded here. The format follows
 
 ### Added
 
+- A source-available proprietary license: reading and personal, non-commercial
+  use are permitted, local modifications must stay private, and redistribution
+  and commercial use are reserved to the copyright holder.
 - An optional local workspace: first launch offers **Use on this device** or
   **Sign in to sync**, and the choice is remembered.
 - An IndexedDB entity store for vehicles, fill-ups, maintenance, and reminders,
