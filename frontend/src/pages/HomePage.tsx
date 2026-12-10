@@ -8,6 +8,7 @@ import type { MaintenanceRecord } from '../api/maintenance'
 import { ChartCarousel, ChartSlide } from '../components/ChartCarousel'
 import { ConnectivityBadge } from '../components/ConnectivityBadge'
 import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
+import { NextUpCard } from '../components/NextUpCard'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { SearchLink } from '../components/SearchLink'
 import { ServiceIcon } from '../components/ServiceIcon'
@@ -284,6 +285,7 @@ export function HomePage({ active = true }: Props) {
       ) : null}
 
       <SyncReviewBanner />
+      <NextUpCard selectedVehicleId={effectiveSelectedId} />
 
       {loading ? <LoadingState label="Loading…" /> : null}
 

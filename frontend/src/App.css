@@ -7314,3 +7314,105 @@ a.sync-status {
   font-weight: 400;
   line-height: 1.25;
 }
+
+/* Fleet-wide companion card */
+.next-up {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--accent-border);
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+}
+
+.next-up--empty {
+  border-color: var(--border);
+  border-left-color: var(--border);
+}
+
+.next-up__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.next-up h2 {
+  margin: 0.1rem 0 0;
+  font-size: 1.1rem;
+}
+
+.next-up__summary,
+.next-up__empty-copy,
+.next-up__due {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.next-up__summary {
+  margin-top: 0.15rem;
+}
+
+.next-up__list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-up__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.next-up__row:first-child {
+  border-top: 0;
+}
+
+.next-up__body {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.next-up__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+}
+
+.next-up__title a {
+  color: var(--text-h);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.next-up__title a:hover {
+  text-decoration: underline;
+}
+
+.next-up__vehicle {
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
+.next-up__row--overdue .next-up__due {
+  color: var(--danger);
+}
+
+.next-up__row--due_soon .next-up__due {
+  color: var(--accent);
+}
+
+.next-up__row > .button {
+  margin-left: auto;
+}

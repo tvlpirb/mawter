@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import type { Vehicle } from '../src/api/vehicles'
+import { todayISO } from '../src/dates'
 import { HomePage } from '../src/pages/HomePage'
+import { addDays } from '../src/reminders'
 import { TestQueryProvider } from './test-utils'
 
 function makeVehicle(id: string, name: string): Vehicle {
@@ -174,8 +176,97 @@ describe('HomePage maintenance', () => {
     expect(
       screen.getByRole('link', { name: 'View all' }),
     ).toHaveAttribute('href', '/reminders?vehicle=v1')
+
+    const nextUp = screen.getByRole('region', { name: 'Next up' })
     expect(
-      screen.getByRole('link', { name: 'Log service' }),
-    ).toHaveAttribute('href', '/vehicles/v1/maintenance/new')
+      within(nextUp).getByRole('link', { name: 'Log service' }),
+    ).toHaveAttribute(
+      'href',
+      '/vehicles/v1/maintenance/new?service_type=oil_change',
+    )
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Log service' })
+        .some(
+          (logLink) =>
+            logLink.getAttribute('href') === '/vehicles/v1/maintenance/new',
+        ),
+    ).toBe(true)
+  })
+
+  it('prompts for starter reminders when the fleet has none', async () => {
+    stubFetch([makeVehicle('v1', 'Daily driver')])
+
+    renderHome()
+
+    expect(
+      await screen.findByText(/No service reminders yet/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Set up reminders' }),
+    ).toHaveAttribute('href', '/vehicles/v1/templates')
+  })
+
+  it('ranks the most urgent service across vehicles first', async () => {
+    const today = todayISO()
+    const reminder = (
+      id: string,
+      vehicleId: string,
+      serviceType: string,
+      baselineAt: string,
+      intervalDays: number,
+    ) => ({
+      id,
+      vehicle_id: vehicleId,
+      service_type: serviceType,
+      interval_days: intervalDays,
+      interval_km: null,
+      due_on: null,
+      baseline_at: baselineAt,
+      baseline_odometer_km: 1000,
+      created_at: `${baselineAt}T00:00:00Z`,
+      updated_at: `${baselineAt}T00:00:00Z`,
+    })
+    const remindersByVehicle: Record<string, unknown[]> = {
+      v1: [reminder('r1', 'v1', 'oil_change', addDays(today, -40), 30)],
+      v2: [reminder('r2', 'v2', 'tires', addDays(today, -10), 14)],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: unknown) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          const vehicleId = url.includes('/vehicles/v1/') ? 'v1' : 'v2'
+          return jsonResponse({ items: remindersByVehicle[vehicleId] })
+        }
+        if (url.includes('/maintenance')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/fill-ups')) {
+          return jsonResponse({ items: [] })
+        }
+        if (url.includes('/api/v1/vehicles')) {
+          return jsonResponse({
+            items: [
+              makeVehicle('v1', 'Daily driver'),
+              makeVehicle('v2', 'Weekend'),
+            ],
+          })
+        }
+        return jsonResponse({})
+      }),
+    )
+
+    renderHome()
+
+    const nextUp = await screen.findByRole('region', { name: 'Next up' })
+    expect(
+      within(nextUp).getByText('1 overdue · 1 due soon'),
+    ).toBeInTheDocument()
+    const rows = within(nextUp).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Oil change')
+    expect(rows[0]).toHaveTextContent('Daily driver')
+    expect(rows[1]).toHaveTextContent('Tires')
+    expect(rows[1]).toHaveTextContent('Weekend')
   })
 })

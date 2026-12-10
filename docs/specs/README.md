@@ -63,3 +63,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0024](0024-production-deployment.md) | In progress | Production deployment |
 | [0025](0025-first-run-onboarding-and-permissions.md) | Shipped | First-run onboarding and permission repair |
 | [0026](0026-maintenance-quick-add-and-defaults.md) | Shipped | Maintenance quick add and defaults |
+| [0027](0027-next-up-fleet-card.md) | Shipped | Next up fleet card |

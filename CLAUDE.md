@@ -126,11 +126,12 @@ cp .env.example .env
   tombstoned subject so an unexpired token cannot recreate the account. Never
   trust profile fields supplied by the browser (ADR 0028, spec 0023).
 - **Maintenance entry points.** Home's floating add button opens a chooser for
-  **Refuel** and **Log service**; the Home **Service & reminders** card and
-  vehicle screens use a primary **Log service** action. Keep the label
-  consistent rather than reverting to “Add maintenance”. Starter templates
-  preselect oil change, oil filter, tires, and inspection; do not silently add
-  an oil filter to every oil-change record (spec 0026).
+  **Refuel** and **Log service**; the **Next up** card ranks urgent services
+  across active vehicles, and the Home **Service & reminders** card and vehicle
+  screens use a primary **Log service** action. Keep the label consistent
+  rather than reverting to “Add maintenance”. Starter templates preselect oil
+  change, oil filter, tires, and inspection; do not silently add an oil filter
+  to every oil-change record (spec 0026, spec 0027).
 - **Health semantics.** `GET /health` runs `SELECT 1` per request and returns
   200 `{"status":"ok","database":"connected"}` or 503
   `{"status":"unhealthy","database":"disconnected"}`.

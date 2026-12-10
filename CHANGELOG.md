@@ -67,6 +67,9 @@ All notable changes to Mawter are recorded here. The format follows
 
 ### Changed
 
+- Home opens with a fleet-wide **Next up** card that ranks overdue, due-soon,
+  upcoming, and not-started services across vehicles, with direct Log service
+  actions and a starter-reminder prompt when the garage has none.
 - The Home floating add button now asks whether you are adding a refuel or a
   service log, with keyboard focus, Escape, and backdrop dismissal.
 - Maintenance is more prominent: Home shows a Service & reminders card with a
