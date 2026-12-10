@@ -2,7 +2,13 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { useDeleteFillUp, useFillUps } from '../api/queries'
+import {
+  useDeleteFillUp,
+  useFillUps,
+  useVehicleAttachments,
+} from '../api/queries'
+import { AttachmentsDialog } from '../attachments/AttachmentsDialog'
+import { AttachmentIcon } from '../attachments/AttachmentIcon'
 import { usePresence } from '../hooks/usePresence'
 import type { FillUp } from '../api/fill-ups'
 import type { Vehicle } from '../api/vehicles'
@@ -56,10 +62,20 @@ export function FillUpList({ vehicle }: Props) {
   const { mounted: menuMounted, closing: menuClosing } = usePresence(menuId !== null, 120)
   const retainedMenuId = menuId ?? lastMenuId
   const [pendingDelete, setPendingDelete] = useState<FillUp | null>(null)
+  const [attachmentTarget, setAttachmentTarget] = useState<FillUp | null>(null)
 
   const query = useFillUps(vehicle.id)
   const fillUps = query.data ?? EMPTY_FILL_UPS
   const deleteMutation = useDeleteFillUp(vehicle.id)
+  const attachmentsQuery = useVehicleAttachments(vehicle.id)
+  const attachmentCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const attachment of attachmentsQuery.data ?? []) {
+      const key = `${attachment.entity_type}:${attachment.entity_id}`
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [attachmentsQuery.data])
 
   const months = useMemo(() => buildFillUpLog(fillUps), [fillUps])
   const summary = useMemo(() => buildFillUpSummary(fillUps), [fillUps])
@@ -228,6 +244,8 @@ export function FillUpList({ vehicle }: Props) {
                 economyKmPerL !== null && economyKmPerL === bestWorst.best
               const isWorst =
                 economyKmPerL !== null && economyKmPerL === bestWorst.worst
+              const attachmentCount =
+                attachmentCounts.get(`fill_up:${fillUp.id}`) ?? 0
 
               return (
                 <li className="log-card log-card--swipe" key={fillUp.id}>
@@ -274,6 +292,22 @@ export function FillUpList({ vehicle }: Props) {
                     <span className="log-card__odometer">
                       {formatOdometer(fillUp.odometer_km, units)}
                     </span>
+
+                    <button
+                      type="button"
+                      className="log-card__files"
+                      aria-label={`Files for ${formatDateShort(fillUp.filled_at)}${
+                        attachmentCount > 0
+                          ? `, ${attachmentCount} attached`
+                          : ''
+                      }`}
+                      onClick={() => setAttachmentTarget(fillUp)}
+                    >
+                      <AttachmentIcon />
+                      {attachmentCount > 0 ? (
+                        <span>{attachmentCount}</span>
+                      ) : null}
+                    </button>
 
                     <div className="log-menu">
                       <button
@@ -396,6 +430,21 @@ export function FillUpList({ vehicle }: Props) {
         destructive
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <AttachmentsDialog
+        open={attachmentTarget !== null}
+        onClose={() => setAttachmentTarget(null)}
+        vehicleId={vehicle.id}
+        entityType="fill_up"
+        entityId={attachmentTarget?.id ?? ''}
+        entityLabel={
+          attachmentTarget
+            ? `Fill-up ${formatDateShort(attachmentTarget.filled_at)}`
+            : 'Fill-up'
+        }
+        defaultKind="receipt"
+        readOnly={Boolean(vehicle.archived_at)}
       />
     </div>
   )

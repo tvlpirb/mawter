@@ -6,6 +6,7 @@ import { ConflictPage } from './pages/ConflictPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
 import { MaintenanceFormPage } from './pages/MaintenanceFormPage'
 import { ReminderFormPage } from './pages/ReminderFormPage'
+import { RecordsPage } from './pages/RecordsPage'
 import { RemindersPage } from './pages/RemindersPage'
 import { SearchPage } from './pages/SearchPage'
 import { ServiceHistoryPage } from './pages/ServiceHistoryPage'
@@ -67,6 +68,7 @@ export const appRoutes = (
     <Route path="activity" element={<ActivityPage />} />
     <Route path="reminders" element={<RemindersPage />} />
     <Route path="search" element={<SearchPage />} />
+    <Route path="records" element={<RecordsPage />} />
     <Route path="settings" element={<SettingsPage />} />
     <Route path="sync" element={<SyncPage />} />
     <Route

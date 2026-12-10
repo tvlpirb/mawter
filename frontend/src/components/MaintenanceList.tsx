@@ -1,8 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { useDeleteMaintenance, useMaintenance } from '../api/queries'
+import {
+  useDeleteMaintenance,
+  useMaintenance,
+  useVehicleAttachments,
+} from '../api/queries'
+import { AttachmentsDialog } from '../attachments/AttachmentsDialog'
 import type { MaintenanceRecord } from '../api/maintenance'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -28,6 +33,17 @@ export function MaintenanceList({ vehicle }: Props) {
   const query = useMaintenance(vehicle.id)
   const records = query.data ?? []
   const deleteMutation = useDeleteMaintenance(vehicle.id)
+  const attachmentsQuery = useVehicleAttachments(vehicle.id)
+  const [attachmentTarget, setAttachmentTarget] =
+    useState<MaintenanceRecord | null>(null)
+  const attachmentCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const attachment of attachmentsQuery.data ?? []) {
+      const key = `${attachment.entity_type}:${attachment.entity_id}`
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [attachmentsQuery.data])
 
   const [pendingDelete, setPendingDelete] = useState<MaintenanceRecord | null>(null)
   const [selecting, setSelecting] = useState(false)
@@ -222,6 +238,8 @@ export function MaintenanceList({ vehicle }: Props) {
           {filtered.map((record) => {
             const label = maintenanceTypeLabel(record.service_type)
             const historyPath = `/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(record.service_type)}`
+            const attachmentCount =
+              attachmentCounts.get(`maintenance:${record.id}`) ?? 0
             return (
               <li className="maintenance-entry" key={record.id}>
                 <span className="maintenance-entry__marker">
@@ -324,6 +342,12 @@ export function MaintenanceList({ vehicle }: Props) {
                   ) : null}
                   {!vehicle.archived_at && !selecting ? (
                     <span className="maintenance-entry__actions">
+                      <button
+                        type="button"
+                        onClick={() => setAttachmentTarget(record)}
+                      >
+                        Files{attachmentCount > 0 ? ` (${attachmentCount})` : ''}
+                      </button>
                       <Link
                         to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(record.service_type)}`}
                         viewTransition
@@ -372,6 +396,21 @@ export function MaintenanceList({ vehicle }: Props) {
         destructive
         onConfirm={() => void confirmBulkDelete()}
         onCancel={() => setBulkConfirm(false)}
+      />
+
+      <AttachmentsDialog
+        open={attachmentTarget !== null}
+        onClose={() => setAttachmentTarget(null)}
+        vehicleId={vehicle.id}
+        entityType="maintenance"
+        entityId={attachmentTarget?.id ?? ''}
+        entityLabel={
+          attachmentTarget
+            ? `${maintenanceTypeLabel(attachmentTarget.service_type)} · ${formatDateOnly(attachmentTarget.performed_at)}`
+            : 'Maintenance record'
+        }
+        defaultKind="invoice"
+        readOnly={Boolean(vehicle.archived_at)}
       />
     </div>
   )

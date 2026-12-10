@@ -8,7 +8,10 @@ import {
   useDeleteVehicle,
   useRestoreVehicle,
   useVehicle,
+  useVehicleAttachments,
 } from '../api/queries'
+import { AttachmentsDialog } from '../attachments/AttachmentsDialog'
+import { formatBytes } from '../attachments/storage'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { FillUpList } from '../components/FillUpList'
@@ -72,6 +75,13 @@ export function VehicleDetailPage() {
   })
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
+  const [documentsOpen, setDocumentsOpen] = useState(false)
+  const attachmentsQuery = useVehicleAttachments(vehicleId)
+  const vehicleDocuments = (attachmentsQuery.data ?? []).filter(
+    (attachment) =>
+      attachment.entity_type === 'vehicle' &&
+      attachment.entity_id === vehicleId,
+  )
 
   const busy =
     archiveMutation.isPending ||
@@ -264,6 +274,56 @@ export function VehicleDetailPage() {
         </div>
       </dl>
 
+      <section className="panel vehicle-documents">
+        <header className="vehicle-documents__header">
+          <h2>Documents</h2>
+          <div className="header-actions">
+            <Link
+              className="button button--ghost button--sm"
+              to="/records"
+              viewTransition
+            >
+              All records
+            </Link>
+            <button
+              type="button"
+              className="button button--ghost button--sm"
+              onClick={() => setDocumentsOpen(true)}
+            >
+              {vehicle.archived_at ? 'View documents' : 'Add or manage'}
+            </button>
+          </div>
+        </header>
+        <p className="muted">
+          Registration, insurance, inspection, and other vehicle files. Stored
+          on this device only and included in a backup.
+        </p>
+        {vehicleDocuments.length === 0 ? (
+          <p className="muted">No vehicle documents yet.</p>
+        ) : (
+          <ul className="attachment-list">
+            {vehicleDocuments.map((attachment) => (
+              <li className="attachment-row" key={attachment.id}>
+                <button
+                  type="button"
+                  className="attachment-row__open"
+                  onClick={() => setDocumentsOpen(true)}
+                >
+                  <span className="attachment-row__text">
+                    <span className="attachment-row__title">
+                      {attachment.caption ?? attachment.filename}
+                    </span>
+                    <span className="muted">
+                      {attachment.kind} · {formatBytes(attachment.size_bytes)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <VehicleReminderSummary vehicle={vehicle} />
 
       <SegmentedControl
@@ -310,6 +370,17 @@ export function VehicleDetailPage() {
         destructive
         onConfirm={confirmDelete}
         onCancel={() => setDialog(null)}
+      />
+
+      <AttachmentsDialog
+        open={documentsOpen}
+        onClose={() => setDocumentsOpen(false)}
+        vehicleId={vehicle.id}
+        entityType="vehicle"
+        entityId={vehicle.id}
+        entityLabel={vehicle.name}
+        defaultKind="document"
+        readOnly={Boolean(vehicle.archived_at)}
       />
     </section>
   )
