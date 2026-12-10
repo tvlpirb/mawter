@@ -1,7 +1,7 @@
 # driveIQ — design overview
 
 - Status: Draft
-- Last updated: 2026-12-09
+- Last updated: 2026-12-10
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -21,16 +21,17 @@ Labels used below:
 
 **Known**
 
-- driveIQ is a single-user car logger.
-- It tracks fuel fill-ups, maintenance, and trips.
-- It supports one or more vehicles.
+- driveIQ is a multi-user car logger.
+- It tracks fuel fill-ups and maintenance. Trips are planned but not
+  implemented yet.
+- It supports one or more vehicles per account.
 - It runs as an installable PWA on mobile and desktop, backed by the API.
 
 **Open**
 
-- Is cost tracking (fuel price, maintenance cost) a v1 requirement?
-- Is fuel-economy calculation a v1 requirement?
-- Which units and currencies must be supported?
+- Whether trips are entered manually or derived from fill-ups and odometer
+  readings (section 3).
+- Which unit system is the default, and which currencies are required.
 
 ## 2. Users and contexts
 
@@ -69,8 +70,6 @@ Labels used below:
 **Open**
 
 - Are trips entered manually, or derived from fill-ups and odometer readings?
-- Are maintenance reminders part of v1?
-- Does a fill-up capture price per unit, total price, or both?
 
 ## 4. Information architecture and screen inventory
 
@@ -84,7 +83,7 @@ Labels used below:
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
-| Settings | Account-wide appearance (theme, density, shape, design language), units, currency, data export, install help, version, sign out |
+| Settings | Account-wide theme, density, units, currency, data export, install help, version, sign out |
 | Sign-in | Sign in with email + password or passkeys through the managed provider; shown before the app when signed out |
 
 Activity is one destination with type filters or tabs for fill-ups,
@@ -118,7 +117,7 @@ content area and denser tables/lists.
 - Tablet and desktop: persistent left rail with the same destinations. Desktop
   gets a true wide layout with denser lists and tables, not a stretched mobile
   column.
-- Content is capped at roughly 1120px on large screens.
+- Content is capped at roughly 1040px on large screens.
 - Breakpoints: mobile under 768px, tablet 768–1023px, desktop 1024px and up.
 - Create/edit forms use full-screen pages on mobile and side panels on
   desktop. They remain URL-addressable for deep linking and browser back.
@@ -144,25 +143,37 @@ Structural routing changes should be recorded in an ADR and reflected here.
 
 **Known**
 
-- **Carbon theme**: a dark instrument-cluster palette — background `#0e1114`,
-  surface `#161a1e`, signal-orange accent `#ff7a1a`, and semantic success and
-  danger colors for states.
-- **Instrument language**: monospace readouts for figures, a subtle accent
-  frame on surfaces, and accent separators.
-- **Compact density** with **rounded** corners is the default.
-- Design tokens are applied via `data-theme`, `data-language`, `data-density`,
-  and `data-shape` attributes on `<html>`, backed by CSS custom properties.
-  Nine languages exist (Flat, Material, Skeuomorphic, Neumorphic, Neobrutal,
-  Bento, Ledger, Instrument, Swiss); Instrument is the default.
-- Automotive cues kept restrained: a gauge brand mark, plate-style tags,
-  tabular odometer readouts, and dashed lane dividers.
-- System font stack, tabular numerals, a visible focus ring, and WCAG AA
-  contrast.
+- **Workshop ledger**: a printed-logbook direction built on warm paper
+  (`#efeae0`), soft surface (`#f8f4eb`), ink (`#1b1814`), muted body text
+  (`#615a4f`), a rust accent (`#b4451f`), and hairline rules (`#d1c8b8`).
+- **Night shift** is the dark counterpart, applied with
+  `data-theme="carbon"` on `<html>`: warm near-black surfaces, light ink, and
+  a brighter rust accent.
+- Typography pairs a serif display face for headings with the system sans
+  for body copy and monospace tabular figures for odometers, money, and
+  durations.
+- Surfaces are flat: no gradients, blur, or ambient elevation. Dialogs and
+  menus use a hard offset shadow; the rest is separated by hairlines.
+  Controls are square (2px radius) with uppercase micro-labels.
+- Lists read as ledger rules rather than nested cards. Statistics are
+  label/value rows. Service icons are square and category-tinted; status
+  colour is reserved for due state.
+- A **Compact / Comfortable** density preference adjusts row and section
+  rhythm; Compact is the default and tightens mobile spacing further.
+- Motion is functional and brief: quick fades, short directional page
+  transitions, sliding segmented-control, bottom-tab, and vehicle indicators,
+  swipe snap, restrained press and dialog scale, and animated chart entry.
+  There is no bounce or staggered choreography, and `prefers-reduced-motion`
+  removes all of it.
+- Design tokens are CSS custom properties on `:root`, overridden by the
+  theme and density attributes; the active background also updates the PWA
+  `theme-color`.
+- Automotive cues stay restrained: plate-style tags, service icons, tabular
+  readouts, and rule lines instead of decorative gauge motifs.
 
 **Open**
 
-- A dedicated numeric/display font for readouts.
-- Motion and elevation details.
+- Whether to self-host a display face instead of relying on the system serif.
 - Component-library decision (plain CSS and custom properties for now).
 
 ## 7. Components and states
@@ -174,14 +185,14 @@ input, number/unit input, button, empty state, error state, loading skeleton,
 offline banner, toast, confirmation dialog, vehicle avatar, plate badge, and
 odometer readout.
 
-Vehicle avatars are generated locally from initials and a deterministic color
-derived from the vehicle ID; there is no image upload.
+Vehicle avatars are monogram tiles generated locally from the vehicle name;
+there is no image upload.
 
-Maintenance service types carry a small line icon in a circular tile
-(`ServiceIcon`), mapped by type with a wrench fallback for custom services.
-Icons are colour-coded by category — routine, engine, tires, fluids, chassis,
-electrical, admin, other — through theme tokens, while status colours remain
-reserved for due state. Service history is drawn as a timeline: icon markers
+Maintenance service types carry a small line icon in a square, paper-backed
+tile (`ServiceIcon`), mapped by type with a wrench fallback for custom
+services. Icons are colour-coded by category — routine, engine, tires,
+fluids, chassis, electrical, admin, other — through muted theme tokens, while
+status colours remain reserved for due state. Service history is drawn as a timeline: icon markers
 on a vertical rule with content cards beside them, filtered by a search field.
 A record shows its primary service plus any additional services it covered.
 Clicking a service opens its own history with a summary of count, spend, last
@@ -244,8 +255,9 @@ keyboard and screen-reader order. See
 
 - The app is installable and opens in a standalone window.
 - The app shell is precached; API requests stay network-only.
-- Appearance is chosen in Settings (theme, density, shape, design language) and
-  applies immediately; the theme also updates the PWA `theme-color`.
+- Appearance is chosen in Settings (Workshop or Night shift, plus
+  Compact or Comfortable density) and applies immediately; the theme also
+  updates the PWA `theme-color`.
 - The connectivity indicator reports **Disconnected** when the API is
   unreachable. It is also a button: tapping it replays queued writes,
   refreshes cached data, and re-checks health, showing *Syncing…* then
@@ -307,19 +319,22 @@ keyboard and screen-reader order. See
 | [0006](decisions/0006-canonical-metric-storage.md) | Accepted | Canonical metric measurement storage |
 | [0007](decisions/0007-client-side-routing.md) | Accepted | Client-side routing with React Router |
 | [0008](decisions/0008-currency-display-symbol.md) | Accepted | Currency as a display symbol |
+| [0009](decisions/0009-persistent-tab-navigation.md) | Accepted | Persistent tab navigation |
+| [0010](decisions/0010-server-state-caching.md) | Accepted | Server-state caching with TanStack Query |
+| [0011](decisions/0011-local-first-offline-sync.md) | Accepted | Local-first offline sync |
+| [0012](decisions/0012-authentication-and-data-isolation.md) | Accepted | Authentication, accounts, and data isolation |
+| [0013](decisions/0013-derived-maintenance-reminders.md) | Accepted | Maintenance reminders are derived |
+| [0014](decisions/0014-semantic-versioning.md) | Accepted | Semantic versioning and releases |
 
 Pending ADR candidates:
 
-- Offline reads/writes beyond v1.
-- Authentication and hosting stance.
-- Domain model and relationships.
+- Trips domain model and derivation.
+- Hosting and deployment stance.
 
 ## 13. Open questions
 
 1. Which unit system is the default, and which currencies are required?
-2. Is driveIQ local-only, or will it eventually be hosted and need auth?
-3. Which final visual identity — palette, type, iconography — should replace
-   the provisional purple/neutral direction?
-4. Which date and number pickers are acceptable without heavy dependencies?
-5. Should trips be entered manually, or derived from fill-ups and odometer
+2. Which date and number pickers are acceptable without heavy dependencies?
+3. Should trips be entered manually, or derived from fill-ups and odometer
    readings?
+4. Should the Workshop look adopt a self-hosted display face?
