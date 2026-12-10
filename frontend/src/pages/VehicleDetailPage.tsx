@@ -16,6 +16,7 @@ import { MaintenanceList } from '../components/MaintenanceList'
 import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { BackLink } from '../components/BackLink'
+import { SyncReviewBanner } from '../components/SyncReviewBanner'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { VehicleReminderSummary } from '../components/VehicleReminderSummary'
 import { serializeVehicleCsv } from '../import-export/csv'
@@ -237,6 +238,8 @@ export function VehicleDetailPage() {
           )}
         </div>
       </header>
+
+      <SyncReviewBanner vehicleId={vehicle.id} />
 
       <dl className="detail-grid">
         <div>

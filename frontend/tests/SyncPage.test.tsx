@@ -18,6 +18,7 @@ import {
 import {
   resetSyncReadyCache,
   SYNC_READY_KEY,
+  SYNC_RETENTION_CUTOFF_KEY,
   writeSyncMeta,
 } from '../src/local/sync-meta'
 import type { LocalFillUp, LocalVehicle } from '../src/local/types'
@@ -41,6 +42,10 @@ function renderPage() {
         <MemoryRouter initialEntries={['/sync']}>
           <Routes>
             <Route path="/sync" element={<SyncPage />} />
+            <Route
+              path="/sync/conflicts/:conflictId"
+              element={<div>Conflict detail screen</div>}
+            />
             <Route path="/settings" element={<div>Settings screen</div>} />
           </Routes>
         </MemoryRouter>
@@ -157,6 +162,7 @@ describe('SyncPage', () => {
     expect(screen.getAllByText('Edit Vehicle').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Failed changes')).toBeInTheDocument()
     expect(screen.getByText(/Edit Fill-up — access_revoked/)).toBeInTheDocument()
+    expect(screen.queryByText(/Recently resolved/)).toBeNull()
   })
 
   it('shows conflict and quarantine counts', async () => {
@@ -186,5 +192,71 @@ describe('SyncPage', () => {
     })
     const db = await openLocalDatabase(DB_NAME)
     expect(await db.count('outbox')).toBe(1)
+  })
+
+  it('links each open conflict to its detail screen', async () => {
+    renderPage()
+
+    const link = await screen.findByRole('link', { name: /Edit Vehicle/ })
+    expect(link).toHaveAttribute('href', '/sync/conflicts/conflict-1')
+    fireEvent.click(link)
+
+    expect(await screen.findByText('Conflict detail screen')).toBeInTheDocument()
+  })
+
+  it('shows resolved history inside the retention window only', async () => {
+    const now = Date.now()
+    const day = 24 * 60 * 60 * 1000
+    await writeSyncMeta(
+      SYNC_RETENTION_CUTOFF_KEY,
+      new Date(now - 5 * day).toISOString(),
+      DB_NAME,
+    )
+    const db = await openLocalDatabase(DB_NAME)
+    await db.put('conflicts', {
+      id: 'resolved-recent',
+      entity: 'fill_up',
+      entity_id: FILL_UP_ID,
+      vehicle_id: VEHICLE_ID,
+      action: 'update',
+      base_revision: 3,
+      server_revision: 4,
+      server_deleted: false,
+      incoming_deleted: false,
+      server_payload: null,
+      incoming_payload: null,
+      status: 'resolved',
+      resolution: 'local',
+      resolved_at: new Date(now - 60 * 60 * 1000).toISOString(),
+      created_at: new Date(now).toISOString(),
+    })
+    await db.put('conflicts', {
+      id: 'resolved-expired',
+      entity: 'vehicle',
+      entity_id: VEHICLE_ID,
+      vehicle_id: VEHICLE_ID,
+      action: 'update',
+      base_revision: 1,
+      server_revision: 2,
+      server_deleted: false,
+      incoming_deleted: false,
+      server_payload: null,
+      incoming_payload: null,
+      status: 'resolved',
+      resolution: 'server',
+      resolved_at: new Date(now - 10 * day).toISOString(),
+      created_at: new Date(now).toISOString(),
+    })
+
+    renderPage()
+
+    expect(
+      await screen.findByText('Recently resolved (1)'),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Kept this device/)).toBeInTheDocument()
+    expect(screen.queryByText(/Kept server/)).toBeNull()
+    await waitFor(async () => {
+      expect(await db.get('conflicts', 'resolved-expired')).toBeUndefined()
+    })
   })
 })

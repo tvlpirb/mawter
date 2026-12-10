@@ -3,10 +3,17 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { formatDateShort } from '../dates'
 import {
+  ENTITY_LABELS,
+  ACTION_LABELS,
+  conflictLabel,
+  resolutionLabel,
+} from '../data/conflict-diff'
+import {
   discardOutboxOperation,
   readAllQuarantinedFillUps,
   readLocalConflicts,
   readOutboxRecords,
+  readResolvedConflicts,
   retryFailedOperations,
 } from '../data/repository'
 import { syncNow, refreshDefaultSyncStatus } from '../data/sync-engine'
@@ -26,30 +33,9 @@ import { useStoragePersistence } from '../pwa/storage'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
-const ENTITY_LABELS: Record<SyncConflict['entity'], string> = {
-  vehicle: 'Vehicle',
-  fill_up: 'Fill-up',
-  maintenance: 'Maintenance',
-  reminder: 'Reminder',
-}
-
-const ACTION_LABELS: Record<string, string> = {
-  create: 'Add',
-  update: 'Edit',
-  delete: 'Delete',
-  archive: 'Archive',
-  restore: 'Restore',
-}
-
 function operationLabel(record: OutboxRecord): string {
   return `${ACTION_LABELS[record.action] ?? record.action} ${
     ENTITY_LABELS[record.entity] ?? record.entity
-  }`
-}
-
-function conflictLabel(conflict: SyncConflict): string {
-  return `${ACTION_LABELS[conflict.action] ?? conflict.action} ${
-    ENTITY_LABELS[conflict.entity] ?? conflict.entity
   }`
 }
 
@@ -67,20 +53,23 @@ export function SyncPage() {
   const [busy, setBusy] = useState(false)
   const [outbox, setOutbox] = useState<OutboxRecord[]>([])
   const [conflicts, setConflicts] = useState<SyncConflict[]>([])
+  const [resolved, setResolved] = useState<SyncConflict[]>([])
   const [quarantined, setQuarantined] = useState<LocalFillUp[]>([])
   const [vehicles, setVehicles] = useState<LocalVehicle[]>([])
 
   const load = async () => {
     try {
-      const [ops, conflictRows, quarantinedRows, vehicleRows] =
+      const [ops, conflictRows, resolvedRows, quarantinedRows, vehicleRows] =
         await Promise.all([
           readOutboxRecords(),
           readLocalConflicts(),
+          readResolvedConflicts(),
           readAllQuarantinedFillUps(),
           listVehicles('all') as Promise<LocalVehicle[]>,
         ])
       setOutbox(ops)
       setConflicts(conflictRows)
+      setResolved(resolvedRows)
       setQuarantined(quarantinedRows)
       setVehicles(vehicleRows)
       setError('')
@@ -281,22 +270,49 @@ export function SyncPage() {
             <ul className="sync-page__list">
               {openConflicts.map((conflict) => (
                 <li key={conflict.id} className="sync-page__row">
-                  <span>{conflictLabel(conflict)}</span>
-                  <span className="muted">
-                    {vehicleName(conflict.vehicle_id)} ·{' '}
-                    {formatDateShort(conflict.created_at)}
-                  </span>
+                  <Link
+                    className="sync-page__row-link"
+                    to={`/sync/conflicts/${conflict.id}`}
+                    viewTransition
+                  >
+                    <span>{conflictLabel(conflict)}</span>
+                    <span className="muted">
+                      {vehicleName(conflict.vehicle_id)} ·{' '}
+                      {formatDateShort(conflict.created_at)}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
           {openConflicts.length > 0 ? (
             <p className="muted">
-              Both versions are kept on the server and on this device. The
-              side-by-side review screen arrives in the next sync update.
+              Both versions are kept until you choose one. Open a record to
+              compare the fields and resolve it.
             </p>
           ) : null}
         </fieldset>
+
+        {resolved.length > 0 ? (
+          <fieldset className="fieldset">
+            <legend>Recently resolved ({resolved.length})</legend>
+            <ul className="sync-page__list">
+              {resolved.map((conflict) => (
+                <li key={conflict.id} className="sync-page__row">
+                  <span>{conflictLabel(conflict)}</span>
+                  <span className="muted">
+                    {resolutionLabel(conflict.resolution)} ·{' '}
+                    {formatDateShort(conflict.resolved_at ?? '')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="muted">
+              Resolved history is read-only and kept for 30 days after the
+              choice.
+            </p>
+          </fieldset>
+        ) : null}
 
         <fieldset className="fieldset">
           <legend>Quarantined fill-ups ({quarantined.length})</legend>

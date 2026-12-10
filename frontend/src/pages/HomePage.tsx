@@ -11,6 +11,7 @@ import { MaintenanceSchedule } from '../components/MaintenanceSchedule'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { SearchLink } from '../components/SearchLink'
 import { StatCards } from '../components/StatCards'
+import { SyncReviewBanner } from '../components/SyncReviewBanner'
 import { TrendChart } from '../components/TrendChart'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { formatMoney, formatPricePerUnit } from '../currency'
@@ -209,6 +210,8 @@ export function HomePage({ active = true }: Props) {
           />
         </div>
       ) : null}
+
+      <SyncReviewBanner />
 
       {loading ? <LoadingState label="Loading…" /> : null}
 
