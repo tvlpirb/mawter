@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { listFillUps } from '../api/fill-ups'
+import { listFillUps } from '../data/repository'
 import {
   useArchiveVehicle,
   useDeleteVehicle,

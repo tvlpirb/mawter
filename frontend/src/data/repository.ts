@@ -1,0 +1,893 @@
+import { ApiError } from '../api/client'
+import * as fillUpApi from '../api/fill-ups'
+import * as maintenanceApi from '../api/maintenance'
+import * as reminderApi from '../api/reminders'
+import * as vehicleApi from '../api/vehicles'
+import type { FillUp, FillUpInput, FillUpUpdate } from '../api/fill-ups'
+import type {
+  MaintenanceInput,
+  MaintenanceRecord,
+  MaintenanceUpdate,
+} from '../api/maintenance'
+import type {
+  MaintenanceReminder,
+  ReminderInput,
+  ReminderUpdate,
+} from '../api/reminders'
+import type {
+  Vehicle,
+  VehicleInput,
+  VehicleStatus,
+  VehicleUpdate,
+} from '../api/vehicles'
+import { todayISO } from '../dates'
+import { openLocalDatabase } from '../local/db'
+import type {
+  LocalFillUp,
+  LocalMaintenanceRecord,
+  LocalReminder,
+  LocalVehicle,
+  SyncState,
+} from '../local/types'
+import { isLocalWorkspace } from '../local/workspace'
+import { orderedServiceTypes, recordServiceTypes } from '../maintenance-types'
+import { newId } from '../offline/id'
+import { isOnline } from '../offline/connectivity'
+import { enqueueOp } from '../offline/queue'
+import { noteMeaningfulWrite } from '../pwa/storage'
+
+/**
+ * The repository is the one data entry point for queries and mutations.
+ *
+ * - Local workspace: every read and write stays in IndexedDB. No API call is
+ *   made, and writes append to the outbox for a future account link.
+ * - Account workspace, online: reads and writes use the existing REST API so
+ *   signed-in behaviour and server validation are unchanged; successful
+ *   responses are mirrored into the local store.
+ * - Account workspace, offline: reads fall back to the local mirror and writes
+ *   update the mirror and outbox immediately for replay.
+ *
+ * Fill-up quantities stay canonical (km, litres, price per litre) in every
+ * path, so the existing statistics derivation is unaffected.
+ */
+
+function nowISO(): string {
+  return new Date().toISOString()
+}
+
+function definedOnly<T extends object>(value: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined),
+  ) as Partial<T>
+}
+
+function stripId<T extends object>(value: T): T {
+  const copy = { ...value } as T & { id?: unknown }
+  delete copy.id
+  return copy
+}
+
+function localNotFound(entity: string): ApiError {
+  return new ApiError(404, `This ${entity} no longer exists.`)
+}
+
+function localState(): SyncState {
+  return isLocalWorkspace() ? 'local' : 'pending'
+}
+
+/** Use the REST API only for account workspaces that are online. */
+function apiEnabled(): boolean {
+  return !isLocalWorkspace() && isOnline()
+}
+
+function afterLocalWrite(): void {
+  noteMeaningfulWrite()
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('driveiq:local-write'))
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reading                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function readLocalVehicles(
+  status: VehicleStatus = 'active',
+): Promise<LocalVehicle[]> {
+  const db = await openLocalDatabase()
+  const vehicles = await db.getAll('vehicles')
+  return vehicles
+    .filter((vehicle) =>
+      status === 'all'
+        ? true
+        : status === 'archived'
+          ? vehicle.archived_at !== null
+          : vehicle.archived_at === null,
+    )
+    .sort((a, b) =>
+      a.updated_at === b.updated_at
+        ? a.name.localeCompare(b.name)
+        : a.updated_at < b.updated_at
+          ? 1
+          : -1,
+    )
+}
+
+export async function readLocalVehicle(
+  vehicleId: string,
+): Promise<LocalVehicle | undefined> {
+  const db = await openLocalDatabase()
+  return db.get('vehicles', vehicleId)
+}
+
+export async function readLocalFillUps(
+  vehicleId: string,
+): Promise<LocalFillUp[]> {
+  const db = await openLocalDatabase()
+  const fillUps = await db.getAllFromIndex('fill_ups', 'by_vehicle', vehicleId)
+  return fillUps.sort((a, b) =>
+    a.filled_at === b.filled_at
+      ? a.odometer_km - b.odometer_km
+      : a.filled_at < b.filled_at
+        ? -1
+        : 1,
+  )
+}
+
+export async function readLocalMaintenance(
+  vehicleId: string,
+): Promise<LocalMaintenanceRecord[]> {
+  const db = await openLocalDatabase()
+  const records = await db.getAllFromIndex('maintenance', 'by_vehicle', vehicleId)
+  return records.sort((a, b) =>
+    a.performed_at === b.performed_at
+      ? a.odometer_km === b.odometer_km
+        ? a.created_at < b.created_at
+          ? 1
+          : -1
+        : b.odometer_km - a.odometer_km
+      : a.performed_at < b.performed_at
+        ? 1
+        : -1,
+  )
+}
+
+export async function readLocalReminders(
+  vehicleId: string,
+): Promise<LocalReminder[]> {
+  const db = await openLocalDatabase()
+  const reminders = await db.getAllFromIndex(
+    'reminders',
+    'by_vehicle',
+    vehicleId,
+  )
+  return reminders.sort((a, b) => a.service_type.localeCompare(b.service_type))
+}
+
+export async function listVehicles(
+  status: VehicleStatus = 'active',
+): Promise<Vehicle[]> {
+  if (isLocalWorkspace()) {
+    return readLocalVehicles(status)
+  }
+  try {
+    const items = await vehicleApi.listVehicles(status)
+    await mirrorVehicles(items)
+    return items
+  } catch (error) {
+    const local = await readLocalVehicles(status).catch(() => [])
+    if (local.length > 0) {
+      return local
+    }
+    throw error
+  }
+}
+
+export async function getVehicle(vehicleId: string): Promise<Vehicle> {
+  if (isLocalWorkspace()) {
+    const local = await readLocalVehicle(vehicleId)
+    if (!local) {
+      throw localNotFound('vehicle')
+    }
+    return local
+  }
+  try {
+    const vehicle = await vehicleApi.getVehicle(vehicleId)
+    await mirrorVehicle(vehicle)
+    return vehicle
+  } catch (error) {
+    const local = await readLocalVehicle(vehicleId).catch(() => undefined)
+    if (local) {
+      return local
+    }
+    throw error
+  }
+}
+
+export async function listFillUps(vehicleId: string): Promise<FillUp[]> {
+  if (isLocalWorkspace()) {
+    return readLocalFillUps(vehicleId)
+  }
+  try {
+    const items = await fillUpApi.listFillUps(vehicleId)
+    await mirrorFillUps(items)
+    return items
+  } catch (error) {
+    const local = await readLocalFillUps(vehicleId).catch(() => [])
+    if (local.length > 0) {
+      return local
+    }
+    throw error
+  }
+}
+
+export async function listMaintenance(
+  vehicleId: string,
+): Promise<MaintenanceRecord[]> {
+  if (isLocalWorkspace()) {
+    return readLocalMaintenance(vehicleId)
+  }
+  try {
+    const items = await maintenanceApi.listMaintenance(vehicleId)
+    await mirrorMaintenance(items)
+    return items
+  } catch (error) {
+    const local = await readLocalMaintenance(vehicleId).catch(() => [])
+    if (local.length > 0) {
+      return local
+    }
+    throw error
+  }
+}
+
+export async function listReminders(
+  vehicleId: string,
+): Promise<MaintenanceReminder[]> {
+  if (isLocalWorkspace()) {
+    return readLocalReminders(vehicleId)
+  }
+  try {
+    const items = await reminderApi.listReminders(vehicleId)
+    await mirrorReminder(items)
+    return items
+  } catch (error) {
+    const local = await readLocalReminders(vehicleId).catch(() => [])
+    if (local.length > 0) {
+      return local
+    }
+    throw error
+  }
+}
+
+/** Whether this workspace has records (used to retry storage persistence). */
+export async function hasLocalData(): Promise<boolean> {
+  try {
+    const db = await openLocalDatabase()
+    return (
+      (await db.count('vehicles')) +
+        (await db.count('fill_ups')) +
+        (await db.count('maintenance')) +
+        (await db.count('reminders')) >
+      0
+    )
+  } catch {
+    return false
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mirroring server responses                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Mirroring is a cache for account mode. A blocked or full IndexedDB must not
+ * turn a successful API read or write into a failure.
+ */
+async function bestEffort(work: () => Promise<void>): Promise<void> {
+  try {
+    await work()
+  } catch {
+    // Account mode still works from the server response.
+  }
+}
+
+export async function mirrorVehicle(vehicle: Vehicle): Promise<void> {
+  if (!vehicle || typeof vehicle.id !== 'string') {
+    return
+  }
+  await bestEffort(async () => {
+    const db = await openLocalDatabase()
+    await db.put('vehicles', { ...vehicle, sync_state: 'synced' })
+  })
+}
+
+export async function mirrorVehicles(vehicles: Vehicle[]): Promise<void> {
+  const valid = vehicles.filter(
+    (vehicle) => vehicle && typeof vehicle.id === 'string',
+  )
+  if (valid.length === 0) {
+    return
+  }
+  await bestEffort(async () => {
+    const db = await openLocalDatabase()
+    const transaction = db.transaction('vehicles', 'readwrite')
+    await Promise.all(
+      valid.map((vehicle) =>
+        transaction.store.put({ ...vehicle, sync_state: 'synced' }),
+      ),
+    )
+    await transaction.done
+  })
+}
+
+export async function mirrorFillUp(fillUp: FillUp): Promise<void> {
+  if (!fillUp || typeof fillUp.id !== 'string') {
+    return
+  }
+  await bestEffort(async () => {
+    const db = await openLocalDatabase()
+    await db.put('fill_ups', { ...fillUp, sync_state: 'synced' })
+  })
+}
+
+export async function mirrorFillUps(fillUps: FillUp[]): Promise<void> {
+  const valid = fillUps.filter((fillUp) => fillUp && typeof fillUp.id === 'string')
+  if (valid.length === 0) {
+    return
+  }
+  await bestEffort(async () => {
+    const db = await openLocalDatabase()
+    const transaction = db.transaction('fill_ups', 'readwrite')
+    await Promise.all(
+      valid.map((fillUp) =>
+        transaction.store.put({ ...fillUp, sync_state: 'synced' }),
+      ),
+    )
+    await transaction.done
+  })
+}
+
+export async function mirrorMaintenance(
+  record: MaintenanceRecord | MaintenanceRecord[],
+): Promise<void> {
+  const records = (Array.isArray(record) ? record : [record]).filter(
+    (entry) => entry && typeof entry.id === 'string',
+  )
+  if (records.length === 0) {
+    return
+  }
+  await bestEffort(async () => {
+    const db = await openLocalDatabase()
+    const transaction = db.transaction('maintenance', 'readwrite')
+    await Promise.all(
+      records.map((entry) =>
+        transaction.store.put({ ...entry, sync_state: 'synced' }),
+      ),
+    )
+    await transaction.done
+  })
+}
+
+export async function mirrorReminder(
+  reminder: MaintenanceReminder | MaintenanceReminder[],
+): Promise<void> {
+  const reminders = (Array.isArray(reminder) ? reminder : [reminder]).filter(
+    (entry) => entry && typeof entry.id === 'string',
+  )
+  if (reminders.length === 0) {
+    return
+  }
+  await bestEffort(async () => {
+    const db = await openLocalDatabase()
+    const transaction = db.transaction('reminders', 'readwrite')
+    await Promise.all(
+      reminders.map((entry) =>
+        transaction.store.put({ ...entry, sync_state: 'synced' }),
+      ),
+    )
+    await transaction.done
+  })
+}
+
+/* -------------------------------------------------------------------------- */
+/* Vehicles                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function vehicleFromInput(input: VehicleInput & { id: string }): LocalVehicle {
+  const now = nowISO()
+  return {
+    id: input.id,
+    name: input.name,
+    make: input.make,
+    model: input.model,
+    year: input.year,
+    license_plate: input.license_plate ?? null,
+    starting_odometer_km: input.starting_odometer_km ?? null,
+    notes: input.notes ?? null,
+    archived_at: null,
+    created_at: now,
+    updated_at: now,
+    sync_state: localState(),
+  }
+}
+
+async function putLocalVehicle(vehicle: LocalVehicle): Promise<void> {
+  const db = await openLocalDatabase()
+  await db.put('vehicles', vehicle)
+}
+
+export async function createVehicle(input: VehicleInput): Promise<Vehicle> {
+  const id = input.id ?? newId()
+  const body: VehicleInput & { id: string } = { ...input, id }
+  if (apiEnabled()) {
+    const created = await vehicleApi.createVehicle(body)
+    await mirrorVehicle(created)
+    return created
+  }
+
+  const vehicle = vehicleFromInput(body)
+  await putLocalVehicle(vehicle)
+  await enqueueOp({ id: newId(), kind: 'create-vehicle', body })
+  afterLocalWrite()
+  return vehicle
+}
+
+export async function updateVehicle(
+  vehicleId: string,
+  input: VehicleUpdate,
+): Promise<Vehicle> {
+  if (apiEnabled()) {
+    const updated = await vehicleApi.updateVehicle(vehicleId, input)
+    await mirrorVehicle(updated)
+    return updated
+  }
+
+  const current = await readLocalVehicle(vehicleId)
+  if (!current) {
+    throw localNotFound('vehicle')
+  }
+  const patch = definedOnly(stripId(input))
+  const updated: LocalVehicle = {
+    ...current,
+    ...patch,
+    updated_at: nowISO(),
+    sync_state: localState(),
+  }
+  await putLocalVehicle(updated)
+  await enqueueOp({
+    id: newId(),
+    kind: 'update-vehicle',
+    vehicleId,
+    body: patch,
+  })
+  afterLocalWrite()
+  return updated
+}
+
+export async function archiveVehicle(vehicleId: string): Promise<Vehicle> {
+  if (apiEnabled()) {
+    const updated = await vehicleApi.archiveVehicle(vehicleId)
+    await mirrorVehicle(updated)
+    return updated
+  }
+  const current = await readLocalVehicle(vehicleId)
+  if (!current) {
+    throw localNotFound('vehicle')
+  }
+  const updated: LocalVehicle = {
+    ...current,
+    archived_at: nowISO(),
+    updated_at: nowISO(),
+    sync_state: localState(),
+  }
+  await putLocalVehicle(updated)
+  await enqueueOp({ id: newId(), kind: 'archive-vehicle', vehicleId })
+  afterLocalWrite()
+  return updated
+}
+
+export async function restoreVehicle(vehicleId: string): Promise<Vehicle> {
+  if (apiEnabled()) {
+    const updated = await vehicleApi.restoreVehicle(vehicleId)
+    await mirrorVehicle(updated)
+    return updated
+  }
+  const current = await readLocalVehicle(vehicleId)
+  if (!current) {
+    throw localNotFound('vehicle')
+  }
+  const updated: LocalVehicle = {
+    ...current,
+    archived_at: null,
+    updated_at: nowISO(),
+    sync_state: localState(),
+  }
+  await putLocalVehicle(updated)
+  await enqueueOp({ id: newId(), kind: 'restore-vehicle', vehicleId })
+  afterLocalWrite()
+  return updated
+}
+
+/**
+ * Remove a vehicle and its child records locally. This mirrors the server's
+ * cascade without making an API call.
+ */
+export async function removeLocalVehicle(vehicleId: string): Promise<void> {
+  const db = await openLocalDatabase()
+  const [fillUpKeys, maintenanceKeys, reminderKeys] = await Promise.all([
+    db.getAllKeysFromIndex('fill_ups', 'by_vehicle', vehicleId),
+    db.getAllKeysFromIndex('maintenance', 'by_vehicle', vehicleId),
+    db.getAllKeysFromIndex('reminders', 'by_vehicle', vehicleId),
+  ])
+  const transaction = db.transaction(
+    ['vehicles', 'fill_ups', 'maintenance', 'reminders'],
+    'readwrite',
+  )
+  await Promise.all([
+    transaction.objectStore('vehicles').delete(vehicleId),
+    ...fillUpKeys.map((key) => transaction.objectStore('fill_ups').delete(key)),
+    ...maintenanceKeys.map((key) =>
+      transaction.objectStore('maintenance').delete(key),
+    ),
+    ...reminderKeys.map((key) =>
+      transaction.objectStore('reminders').delete(key),
+    ),
+  ])
+  await transaction.done
+}
+
+export async function deleteVehicle(vehicleId: string): Promise<void> {
+  if (apiEnabled()) {
+    await vehicleApi.deleteVehicle(vehicleId)
+    await removeLocalVehicle(vehicleId)
+    return
+  }
+  await removeLocalVehicle(vehicleId)
+  await enqueueOp({ id: newId(), kind: 'delete-vehicle', vehicleId })
+  afterLocalWrite()
+}
+
+/* -------------------------------------------------------------------------- */
+/* Fill-ups                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function fillUpFromInput(
+  vehicleId: string,
+  input: FillUpInput & { id: string },
+): LocalFillUp {
+  const now = nowISO()
+  return {
+    id: input.id,
+    vehicle_id: vehicleId,
+    filled_at: input.filled_at,
+    odometer_km: input.odometer_km,
+    volume_l: input.volume_l,
+    price_per_liter: input.price_per_liter,
+    is_partial: input.is_partial,
+    station: input.station ?? null,
+    notes: input.notes ?? null,
+    created_at: now,
+    updated_at: now,
+    sync_state: localState(),
+  }
+}
+
+export async function createFillUp(
+  vehicleId: string,
+  input: FillUpInput,
+): Promise<FillUp> {
+  const id = input.id ?? newId()
+  const body: FillUpInput & { id: string } = { ...input, id }
+  if (apiEnabled()) {
+    const created = await fillUpApi.createFillUp(vehicleId, body)
+    await mirrorFillUp(created)
+    return created
+  }
+  const fillUp = fillUpFromInput(vehicleId, body)
+  const db = await openLocalDatabase()
+  await db.put('fill_ups', fillUp)
+  await enqueueOp({ id: newId(), kind: 'create-fill-up', vehicleId, body })
+  afterLocalWrite()
+  return fillUp
+}
+
+export async function updateFillUp(
+  vehicleId: string,
+  fillUpId: string,
+  input: FillUpUpdate,
+): Promise<FillUp> {
+  if (apiEnabled()) {
+    const updated = await fillUpApi.updateFillUp(vehicleId, fillUpId, input)
+    await mirrorFillUp(updated)
+    return updated
+  }
+  const db = await openLocalDatabase()
+  const current = await db.get('fill_ups', fillUpId)
+  if (!current || current.vehicle_id !== vehicleId) {
+    throw localNotFound('fill-up')
+  }
+  const patch = definedOnly(stripId(input))
+  const updated: LocalFillUp = {
+    ...current,
+    ...patch,
+    updated_at: nowISO(),
+    sync_state: localState(),
+  }
+  await db.put('fill_ups', updated)
+  await enqueueOp({
+    id: newId(),
+    kind: 'update-fill-up',
+    vehicleId,
+    fillUpId,
+    body: patch,
+  })
+  afterLocalWrite()
+  return updated
+}
+
+export async function removeLocalFillUp(fillUpId: string): Promise<void> {
+  const db = await openLocalDatabase()
+  await db.delete('fill_ups', fillUpId)
+}
+
+export async function deleteFillUp(
+  vehicleId: string,
+  fillUpId: string,
+): Promise<void> {
+  if (apiEnabled()) {
+    await fillUpApi.deleteFillUp(vehicleId, fillUpId)
+    await removeLocalFillUp(fillUpId)
+    return
+  }
+  await removeLocalFillUp(fillUpId)
+  await enqueueOp({
+    id: newId(),
+    kind: 'delete-fill-up',
+    vehicleId,
+    fillUpId,
+  })
+  afterLocalWrite()
+}
+
+/* -------------------------------------------------------------------------- */
+/* Maintenance                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function maintenanceItems(
+  recordId: string,
+  items: MaintenanceInput['items'],
+): MaintenanceRecord['items'] {
+  return (items ?? []).map((item, index) => ({
+    id: `${recordId}-item-${index}`,
+    name: item.name,
+    cost: item.cost,
+  }))
+}
+
+function maintenanceFromInput(
+  vehicleId: string,
+  input: MaintenanceInput & { id: string },
+): LocalMaintenanceRecord {
+  const now = nowISO()
+  return {
+    id: input.id,
+    vehicle_id: vehicleId,
+    service_type: input.service_type,
+    service_types: orderedServiceTypes(input.service_type, input.service_types),
+    performed_at: input.performed_at,
+    odometer_km: input.odometer_km,
+    cost: input.cost ?? null,
+    vendor: input.vendor ?? null,
+    notes: input.notes ?? null,
+    items: maintenanceItems(input.id, input.items),
+    created_at: now,
+    updated_at: now,
+    sync_state: localState(),
+  }
+}
+
+export async function createMaintenance(
+  vehicleId: string,
+  input: MaintenanceInput,
+): Promise<MaintenanceRecord> {
+  const id = input.id ?? newId()
+  const body: MaintenanceInput & { id: string } = { ...input, id }
+  if (apiEnabled()) {
+    const created = await maintenanceApi.createMaintenance(vehicleId, body)
+    await mirrorMaintenance(created)
+    return created
+  }
+  const record = maintenanceFromInput(vehicleId, body)
+  const db = await openLocalDatabase()
+  await db.put('maintenance', record)
+  await enqueueOp({
+    id: newId(),
+    kind: 'create-maintenance',
+    vehicleId,
+    body,
+  })
+  afterLocalWrite()
+  return record
+}
+
+export async function updateMaintenance(
+  vehicleId: string,
+  recordId: string,
+  input: MaintenanceUpdate,
+): Promise<MaintenanceRecord> {
+  if (apiEnabled()) {
+    const updated = await maintenanceApi.updateMaintenance(
+      vehicleId,
+      recordId,
+      input,
+    )
+    await mirrorMaintenance(updated)
+    return updated
+  }
+  const db = await openLocalDatabase()
+  const current = await db.get('maintenance', recordId)
+  if (!current || current.vehicle_id !== vehicleId) {
+    throw localNotFound('maintenance record')
+  }
+  const patch = definedOnly(stripId(input))
+  const serviceType = patch.service_type ?? current.service_type
+  const serviceTypes =
+    patch.service_type !== undefined || patch.service_types !== undefined
+      ? orderedServiceTypes(
+          serviceType,
+          patch.service_types ?? recordServiceTypes(current),
+        )
+      : current.service_types
+  const updated: LocalMaintenanceRecord = {
+    ...current,
+    ...patch,
+    service_type: serviceType,
+    service_types: serviceTypes,
+    items:
+      patch.items !== undefined
+        ? maintenanceItems(current.id, patch.items)
+        : current.items,
+    updated_at: nowISO(),
+    sync_state: localState(),
+  }
+  await db.put('maintenance', updated)
+  await enqueueOp({
+    id: newId(),
+    kind: 'update-maintenance',
+    vehicleId,
+    recordId,
+    body: patch,
+  })
+  afterLocalWrite()
+  return updated
+}
+
+export async function removeLocalMaintenance(recordId: string): Promise<void> {
+  const db = await openLocalDatabase()
+  await db.delete('maintenance', recordId)
+}
+
+export async function deleteMaintenance(
+  vehicleId: string,
+  recordId: string,
+): Promise<void> {
+  if (apiEnabled()) {
+    await maintenanceApi.deleteMaintenance(vehicleId, recordId)
+    await removeLocalMaintenance(recordId)
+    return
+  }
+  await removeLocalMaintenance(recordId)
+  await enqueueOp({
+    id: newId(),
+    kind: 'delete-maintenance',
+    vehicleId,
+    recordId,
+  })
+  afterLocalWrite()
+}
+
+/* -------------------------------------------------------------------------- */
+/* Reminders                                                                   */
+/* -------------------------------------------------------------------------- */
+
+function reminderFromInput(
+  vehicleId: string,
+  input: ReminderInput & { id: string },
+): LocalReminder {
+  const now = nowISO()
+  return {
+    id: input.id,
+    vehicle_id: vehicleId,
+    service_type: input.service_type,
+    interval_days: input.interval_days ?? null,
+    interval_km: input.interval_km ?? null,
+    due_on: input.due_on ?? null,
+    baseline_at: input.baseline_at ?? todayISO(),
+    baseline_odometer_km: input.baseline_odometer_km ?? null,
+    created_at: now,
+    updated_at: now,
+    sync_state: localState(),
+  }
+}
+
+export async function createReminder(
+  vehicleId: string,
+  input: ReminderInput,
+): Promise<MaintenanceReminder> {
+  const id = input.id ?? newId()
+  const body: ReminderInput & { id: string } = { ...input, id }
+  if (apiEnabled()) {
+    const created = await reminderApi.createReminder(vehicleId, body)
+    await mirrorReminder(created)
+    return created
+  }
+  const reminder = reminderFromInput(vehicleId, body)
+  const db = await openLocalDatabase()
+  await db.put('reminders', reminder)
+  await enqueueOp({ id: newId(), kind: 'create-reminder', vehicleId, body })
+  afterLocalWrite()
+  return reminder
+}
+
+export async function updateReminder(
+  vehicleId: string,
+  reminderId: string,
+  input: ReminderUpdate,
+): Promise<MaintenanceReminder> {
+  if (apiEnabled()) {
+    const updated = await reminderApi.updateReminder(
+      vehicleId,
+      reminderId,
+      input,
+    )
+    await mirrorReminder(updated)
+    return updated
+  }
+  const db = await openLocalDatabase()
+  const current = await db.get('reminders', reminderId)
+  if (!current || current.vehicle_id !== vehicleId) {
+    throw localNotFound('reminder')
+  }
+  const patch = definedOnly(stripId(input))
+  const updated: LocalReminder = {
+    ...current,
+    ...patch,
+    baseline_at: patch.baseline_at ?? current.baseline_at,
+    updated_at: nowISO(),
+    sync_state: localState(),
+  }
+  await db.put('reminders', updated)
+  await enqueueOp({
+    id: newId(),
+    kind: 'update-reminder',
+    vehicleId,
+    reminderId,
+    body: patch,
+  })
+  afterLocalWrite()
+  return updated
+}
+
+export async function removeLocalReminder(reminderId: string): Promise<void> {
+  const db = await openLocalDatabase()
+  await db.delete('reminders', reminderId)
+}
+
+export async function deleteReminder(
+  vehicleId: string,
+  reminderId: string,
+): Promise<void> {
+  if (apiEnabled()) {
+    await reminderApi.deleteReminder(vehicleId, reminderId)
+    await removeLocalReminder(reminderId)
+    return
+  }
+  await removeLocalReminder(reminderId)
+  await enqueueOp({
+    id: newId(),
+    kind: 'delete-reminder',
+    vehicleId,
+    reminderId,
+  })
+  afterLocalWrite()
+}

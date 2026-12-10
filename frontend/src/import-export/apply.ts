@@ -1,18 +1,16 @@
 import { errorMessage } from '../api/client'
-import {
-  createFillUp,
-  listFillUps,
-  updateFillUp,
-  type FillUpInput,
-} from '../api/fill-ups'
+import type { FillUpInput } from '../api/fill-ups'
+import type { Vehicle } from '../api/vehicles'
 import {
   archiveVehicle,
+  createFillUp,
   createVehicle,
+  listFillUps,
   listVehicles,
   restoreVehicle,
+  updateFillUp,
   updateVehicle,
-  type Vehicle,
-} from '../api/vehicles'
+} from '../data/repository'
 import { queryClient } from '../query-client'
 import type { ParsedFillUp, ParsedVehicle } from './csv'
 

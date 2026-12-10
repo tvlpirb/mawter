@@ -1,23 +1,28 @@
 import { useEffect } from 'react'
 
-import { listFillUps } from '../api/fill-ups'
-import { getVehicle, listVehicles } from '../api/vehicles'
-import { listMaintenance } from '../api/maintenance'
-import { listReminders } from '../api/reminders'
 import { queryKeys } from '../api/queries'
+import {
+  getVehicle,
+  listFillUps,
+  listMaintenance,
+  listReminders,
+  listVehicles,
+} from '../data/repository'
+import { isLocalWorkspace } from '../local/workspace'
 import { queryClient } from '../query-client'
 import { useOnline } from './connectivity'
 
 /**
- * Warms the cache with every active vehicle and its fill-ups so the app is
+ * Warms the read layer with every active vehicle and its logs so the app is
  * fully usable offline after a brief online moment. Runs on startup and again
- * whenever the device comes back online.
+ * whenever the device comes back online. Local workspaces already read from
+ * IndexedDB, so they skip this entirely and never call the API.
  */
 export function DataPrefetch() {
   const online = useOnline()
 
   useEffect(() => {
-    if (!online) {
+    if (!online || isLocalWorkspace()) {
       return
     }
     let cancelled = false

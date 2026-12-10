@@ -1,0 +1,262 @@
+import {
+  deleteDB,
+  openDB,
+  type DBSchema,
+  type IDBPDatabase,
+} from 'idb'
+
+import { getCurrentUserId } from '../auth/session'
+import type {
+  LocalFillUp,
+  LocalMaintenanceRecord,
+  LocalReminder,
+  LocalVehicle,
+  OutboxRecord,
+  QuarantinedRecord,
+  SyncConflict,
+} from './types'
+import { loadWorkspaceMode } from './workspace'
+
+/** Bump when an object store or index changes; add a migration below. */
+export const LOCAL_DB_VERSION = 1
+
+export const LOCAL_DB_PREFIX = 'driveiq.workspace'
+
+export type LocalStoreName =
+  | 'vehicles'
+  | 'fill_ups'
+  | 'maintenance'
+  | 'reminders'
+  | 'outbox'
+  | 'meta'
+  | 'conflicts'
+  | 'quarantine'
+
+export type MetaRecord = {
+  key: string
+  value: unknown
+}
+
+export interface DriveIqDB extends DBSchema {
+  vehicles: {
+    key: string
+    value: LocalVehicle
+    indexes: { 'by_updated': string }
+  }
+  fill_ups: {
+    key: string
+    value: LocalFillUp
+    indexes: { 'by_vehicle': string }
+  }
+  maintenance: {
+    key: string
+    value: LocalMaintenanceRecord
+    indexes: { 'by_vehicle': string }
+  }
+  reminders: {
+    key: string
+    value: LocalReminder
+    indexes: { 'by_vehicle': string }
+  }
+  outbox: {
+    key: number
+    value: OutboxRecord
+    indexes: { 'by_created': string }
+  }
+  meta: {
+    key: string
+    value: MetaRecord
+  }
+  conflicts: {
+    key: string
+    value: SyncConflict
+  }
+  quarantine: {
+    key: string
+    value: QuarantinedRecord
+  }
+}
+
+export const ENTITY_STORES = [
+  'vehicles',
+  'fill_ups',
+  'maintenance',
+  'reminders',
+] as const
+
+export const ALL_STORES: LocalStoreName[] = [
+  ...ENTITY_STORES,
+  'outbox',
+  'meta',
+  'conflicts',
+  'quarantine',
+]
+
+type Upgrade = (db: IDBPDatabase<DriveIqDB>, oldVersion: number) => void
+
+/**
+ * Explicit, ordered migrations. Version 1 creates every store the local
+ * workspace needs, including the sync-facing stores that stay empty until the
+ * server sync phases land.
+ */
+const MIGRATIONS: Upgrade[] = [
+  (db, oldVersion) => {
+    if (oldVersion >= 1) {
+      return
+    }
+    const vehicles = db.createObjectStore('vehicles', { keyPath: 'id' })
+    vehicles.createIndex('by_updated', 'updated_at')
+
+    const fillUps = db.createObjectStore('fill_ups', { keyPath: 'id' })
+    fillUps.createIndex('by_vehicle', 'vehicle_id')
+
+    const maintenance = db.createObjectStore('maintenance', { keyPath: 'id' })
+    maintenance.createIndex('by_vehicle', 'vehicle_id')
+
+    const reminders = db.createObjectStore('reminders', { keyPath: 'id' })
+    reminders.createIndex('by_vehicle', 'vehicle_id')
+
+    const outbox = db.createObjectStore('outbox', {
+      keyPath: 'seq',
+      autoIncrement: true,
+    })
+    outbox.createIndex('by_created', 'created_at')
+
+    db.createObjectStore('meta', { keyPath: 'key' })
+    db.createObjectStore('conflicts', { keyPath: 'id' })
+    db.createObjectStore('quarantine', { keyPath: 'id' })
+  },
+]
+
+function upgrade(
+  db: IDBPDatabase<DriveIqDB>,
+  oldVersion: number,
+): void {
+  for (const migrate of MIGRATIONS) {
+    migrate(db, oldVersion)
+  }
+}
+
+/** The account database for a user id, also used when clearing on sign-out. */
+export function accountDatabaseName(userId: string | null): string {
+  return userId
+    ? `${LOCAL_DB_PREFIX}.account.${userId}`
+    : `${LOCAL_DB_PREFIX}.account.anonymous`
+}
+
+/**
+ * Local-only workspaces and account workspaces never share tables, so a
+ * sign-out or account switch cannot expose another user's records. The
+ * workspace mode is read at call time to follow the first-launch choice and
+ * test setup.
+ */
+export function currentDatabaseName(): string {
+  if (loadWorkspaceMode() === 'local') {
+    return `${LOCAL_DB_PREFIX}.local`
+  }
+  return accountDatabaseName(getCurrentUserId())
+}
+
+const connections = new Map<string, Promise<IDBPDatabase<DriveIqDB>>>()
+
+/** Open (or reuse) the IndexedDB database for the current workspace. */
+export function openLocalDatabase(
+  name: string = currentDatabaseName(),
+): Promise<IDBPDatabase<DriveIqDB>> {
+  const existing = connections.get(name)
+  if (existing) {
+    return existing
+  }
+  const promise = openDB<DriveIqDB>(name, LOCAL_DB_VERSION, {
+    upgrade,
+    blocked() {
+      // A stale connection in another tab must not wedge writes here.
+    },
+    blocking() {
+      // Close this connection so another tab's schema upgrade can proceed.
+      void closeLocalDatabase(name)
+    },
+    terminated() {
+      connections.delete(name)
+    },
+  })
+  connections.set(name, promise)
+  return promise
+}
+
+/** Close the cached connection for a database name. */
+export async function closeLocalDatabase(
+  name: string = currentDatabaseName(),
+): Promise<void> {
+  const promise = connections.get(name)
+  if (!promise) {
+    return
+  }
+  connections.delete(name)
+  try {
+    const db = await promise
+    db.close()
+  } catch {
+    // A failed open has nothing to close.
+  }
+}
+
+/** Delete one workspace database (used by the sign-out delete choice). */
+export async function deleteLocalDatabase(
+  name: string = currentDatabaseName(),
+): Promise<void> {
+  await closeLocalDatabase(name)
+  try {
+    await deleteDB(name)
+  } catch {
+    // Deleting a database that does not exist is a no-op.
+  }
+}
+
+/** Remove every record from a workspace without removing the schema. */
+export async function clearLocalDatabase(
+  name: string = currentDatabaseName(),
+): Promise<void> {
+  const db = await openLocalDatabase(name)
+  const transaction = db.transaction(ALL_STORES, 'readwrite')
+  await Promise.all(
+    ALL_STORES.map((store) => transaction.objectStore(store).clear()),
+  )
+  await transaction.done
+}
+
+/**
+ * Test helper: close and delete every driveIQ workspace database. Browser
+ * tests use fake-indexeddb, whose `databases()` support mirrors the web API.
+ */
+export async function deleteAllLocalDatabases(): Promise<void> {
+  for (const promise of Array.from(connections.values())) {
+    try {
+      const db = await promise
+      db.close()
+    } catch {
+      // Ignore databases that failed to open.
+    }
+  }
+  connections.clear()
+
+  if (
+    typeof indexedDB === 'undefined' ||
+    typeof (indexedDB as IDBFactory & {
+      databases?: () => Promise<IDBDatabaseInfo[]>
+    }).databases !== 'function'
+  ) {
+    return
+  }
+
+  const databases = await (
+    indexedDB as IDBFactory & {
+      databases: () => Promise<IDBDatabaseInfo[]>
+    }
+  ).databases()
+  await Promise.all(
+    databases
+      .filter((database) => database.name?.startsWith(LOCAL_DB_PREFIX))
+      .map((database) => deleteDB(database.name as string)),
+  )
+}

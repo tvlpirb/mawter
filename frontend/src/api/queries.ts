@@ -1,51 +1,16 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import {
-  archiveVehicle,
-  createVehicle,
-  deleteVehicle,
-  getVehicle,
-  listVehicles,
-  restoreVehicle,
-  updateVehicle,
-  type Vehicle,
-  type VehicleInput,
-  type VehicleStatus,
-  type VehicleUpdate,
+import type {
+  Vehicle,
+  VehicleInput,
+  VehicleStatus,
+  VehicleUpdate,
 } from './vehicles'
-import {
-  createReminder,
-  deleteReminder,
-  listReminders,
-  updateReminder,
-  type MaintenanceReminder,
-  type ReminderInput,
-  type ReminderUpdate,
-} from './reminders'
-import {
-  createMaintenance,
-  deleteMaintenance,
-  listMaintenance,
-  updateMaintenance,
-  type MaintenanceInput,
-  type MaintenanceRecord,
-  type MaintenanceUpdate,
-} from './maintenance'
-import {
-  createFillUp,
-  deleteFillUp,
-  listFillUps,
-  updateFillUp,
-  type FillUp,
-  type FillUpInput,
-  type FillUpUpdate,
-} from './fill-ups'
+import type { FillUpInput, FillUpUpdate } from './fill-ups'
+import type { MaintenanceInput, MaintenanceUpdate } from './maintenance'
+import type { ReminderInput, ReminderUpdate } from './reminders'
 import { ApiError } from './client'
-import { isOnline } from '../offline/connectivity'
-import { newId } from '../offline/id'
-import { enqueueOp } from '../offline/queue'
-import { todayISO } from '../dates'
-import { orderedServiceTypes, recordServiceTypes } from '../maintenance-types'
+import * as repo from '../data/repository'
 
 export const queryKeys = {
   vehicles: {
@@ -71,14 +36,14 @@ export const queryKeys = {
 export function useVehicles(status: VehicleStatus = 'active') {
   return useQuery({
     queryKey: queryKeys.vehicles.list(status),
-    queryFn: () => listVehicles(status),
+    queryFn: () => repo.listVehicles(status),
   })
 }
 
 export function useVehicle(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.vehicles.detail(id ?? ''),
-    queryFn: () => getVehicle(id ?? ''),
+    queryFn: () => repo.getVehicle(id ?? ''),
     enabled: Boolean(id),
   })
 }
@@ -86,7 +51,7 @@ export function useVehicle(id: string | undefined) {
 export function useFillUps(vehicleId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.fillUps.list(vehicleId ?? ''),
-    queryFn: () => listFillUps(vehicleId ?? ''),
+    queryFn: () => repo.listFillUps(vehicleId ?? ''),
     enabled: Boolean(vehicleId),
   })
 }
@@ -98,19 +63,19 @@ export function useFleetData(status: VehicleStatus = 'active') {
   const fillUpsQueries = useQueries({
     queries: vehicles.map((vehicle) => ({
       queryKey: queryKeys.fillUps.list(vehicle.id),
-      queryFn: () => listFillUps(vehicle.id),
+      queryFn: () => repo.listFillUps(vehicle.id),
     })),
   })
   const maintenanceQueries = useQueries({
     queries: vehicles.map((vehicle) => ({
       queryKey: queryKeys.maintenance.list(vehicle.id),
-      queryFn: () => listMaintenance(vehicle.id),
+      queryFn: () => repo.listMaintenance(vehicle.id),
     })),
   })
   const reminderQueries = useQueries({
     queries: vehicles.map((vehicle) => ({
       queryKey: queryKeys.reminders.list(vehicle.id),
-      queryFn: () => listReminders(vehicle.id),
+      queryFn: () => repo.listReminders(vehicle.id),
     })),
   })
 
@@ -143,10 +108,6 @@ function invalidateFillUps(queryClient: ReturnType<typeof useQueryClient>) {
   return queryClient.invalidateQueries({ queryKey: queryKeys.fillUps.all })
 }
 
-function nowISO(): string {
-  return new Date().toISOString()
-}
-
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404
 }
@@ -161,34 +122,9 @@ function goneMessage(what: string): ApiError {
 export function useCreateVehicle() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: VehicleInput) => {
-      const id = input.id ?? newId()
-      const body: VehicleInput & { id: string } = { ...input, id }
-      if (isOnline()) {
-        const created = await createVehicle(body)
-        await invalidateVehicleLists(queryClient)
-        return created
-      }
-      const now = nowISO()
-      const optimistic: Vehicle = {
-        id,
-        name: body.name,
-        make: body.make,
-        model: body.model,
-        year: body.year,
-        license_plate: body.license_plate ?? null,
-        starting_odometer_km: body.starting_odometer_km ?? null,
-        notes: body.notes ?? null,
-        archived_at: null,
-        created_at: now,
-        updated_at: now,
-      }
-      queryClient.setQueryData<Vehicle[]>(queryKeys.vehicles.list('active'), (prev = []) => [
-        optimistic,
-        ...prev,
-      ])
-      await enqueueOp({ id, kind: 'create-vehicle', body })
-      return optimistic
+    mutationFn: (input: VehicleInput) => repo.createVehicle(input),
+    onSuccess: async () => {
+      await invalidateVehicleLists(queryClient)
     },
   })
 }
@@ -196,22 +132,10 @@ export function useCreateVehicle() {
 export function useUpdateVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: VehicleUpdate) => {
-      if (isOnline()) {
-        const updated = await updateVehicle(vehicleId, input)
-        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
-        await invalidateVehicleLists(queryClient)
-        return updated
-      }
-      const current = queryClient.getQueryData<Vehicle>(queryKeys.vehicles.detail(vehicleId))
-      const optimistic: Vehicle | null = current
-        ? { ...current, ...input, updated_at: nowISO() }
-        : null
-      if (optimistic) {
-        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), optimistic)
-      }
-      await enqueueOp({ id: newId(), kind: 'update-vehicle', vehicleId, body: input })
-      return optimistic ?? { ...(current ?? ({} as Vehicle)), ...input }
+    mutationFn: (input: VehicleUpdate) => repo.updateVehicle(vehicleId, input),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
+      await invalidateVehicleLists(queryClient)
     },
   })
 }
@@ -219,20 +143,10 @@ export function useUpdateVehicle(vehicleId: string) {
 export function useArchiveVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      if (isOnline()) {
-        const updated = await archiveVehicle(vehicleId)
-        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
-        await invalidateVehicleLists(queryClient)
-        return updated
-      }
-      const current = queryClient.getQueryData<Vehicle>(queryKeys.vehicles.detail(vehicleId))
-      if (current) {
-        const optimistic: Vehicle = { ...current, archived_at: nowISO(), updated_at: nowISO() }
-        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), optimistic)
-      }
-      await enqueueOp({ id: newId(), kind: 'archive-vehicle', vehicleId })
-      return current
+    mutationFn: () => repo.archiveVehicle(vehicleId),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
+      await invalidateVehicleLists(queryClient)
     },
   })
 }
@@ -240,20 +154,10 @@ export function useArchiveVehicle(vehicleId: string) {
 export function useRestoreVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      if (isOnline()) {
-        const updated = await restoreVehicle(vehicleId)
-        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
-        await invalidateVehicleLists(queryClient)
-        return updated
-      }
-      const current = queryClient.getQueryData<Vehicle>(queryKeys.vehicles.detail(vehicleId))
-      if (current) {
-        const optimistic: Vehicle = { ...current, archived_at: null, updated_at: nowISO() }
-        queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), optimistic)
-      }
-      await enqueueOp({ id: newId(), kind: 'restore-vehicle', vehicleId })
-      return current
+    mutationFn: () => repo.restoreVehicle(vehicleId),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(queryKeys.vehicles.detail(vehicleId), updated)
+      await invalidateVehicleLists(queryClient)
     },
   })
 }
@@ -262,24 +166,26 @@ export function useDeleteVehicle(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      if (isOnline()) {
-        try {
-          await deleteVehicle(vehicleId)
-        } catch (error) {
-          if (!isNotFound(error)) {
-            throw error
-          }
+      try {
+        await repo.deleteVehicle(vehicleId)
+      } catch (error) {
+        if (!isNotFound(error)) {
+          throw error
         }
-        await invalidateVehicleLists(queryClient)
-        await invalidateFillUps(queryClient)
-        return
       }
+    },
+    onSuccess: async () => {
       for (const status of ['active', 'archived'] as const) {
-        queryClient.setQueryData<Vehicle[]>(queryKeys.vehicles.list(status), (prev = []) =>
-          prev.filter((vehicle) => vehicle.id !== vehicleId),
+        queryClient.setQueryData<Vehicle[]>(
+          queryKeys.vehicles.list(status),
+          (previous = []) =>
+            previous.filter((vehicle) => vehicle.id !== vehicleId),
         )
       }
-      await enqueueOp({ id: newId(), kind: 'delete-vehicle', vehicleId })
+      await invalidateVehicleLists(queryClient)
+      await invalidateFillUps(queryClient)
+      await queryClient.invalidateQueries({ queryKey: queryKeys.maintenance.all })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all })
     },
   })
 }
@@ -287,34 +193,9 @@ export function useDeleteVehicle(vehicleId: string) {
 export function useCreateFillUp(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: FillUpInput) => {
-      const id = input.id ?? newId()
-      const body: FillUpInput & { id: string } = { ...input, id }
-      if (isOnline()) {
-        const created = await createFillUp(vehicleId, body)
-        await invalidateFillUps(queryClient)
-        return created
-      }
-      const now = nowISO()
-      const optimistic: FillUp = {
-        id,
-        vehicle_id: vehicleId,
-        filled_at: body.filled_at,
-        odometer_km: body.odometer_km,
-        volume_l: body.volume_l,
-        price_per_liter: body.price_per_liter,
-        is_partial: body.is_partial,
-        station: body.station ?? null,
-        notes: body.notes ?? null,
-        created_at: now,
-        updated_at: now,
-      }
-      queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) => [
-        ...prev,
-        optimistic,
-      ])
-      await enqueueOp({ id, kind: 'create-fill-up', vehicleId, body })
-      return optimistic
+    mutationFn: (input: FillUpInput) => repo.createFillUp(vehicleId, input),
+    onSuccess: async () => {
+      await invalidateFillUps(queryClient)
     },
   })
 }
@@ -323,26 +204,18 @@ export function useUpdateFillUp(vehicleId: string, fillUpId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (input: FillUpUpdate) => {
-      if (isOnline()) {
-        try {
-          const updated = await updateFillUp(vehicleId, fillUpId, input)
+      try {
+        return await repo.updateFillUp(vehicleId, fillUpId, input)
+      } catch (error) {
+        if (isNotFound(error)) {
           await invalidateFillUps(queryClient)
-          return updated
-        } catch (error) {
-          if (isNotFound(error)) {
-            await invalidateFillUps(queryClient)
-            throw goneMessage('fill-up')
-          }
-          throw error
+          throw goneMessage('fill-up')
         }
+        throw error
       }
-      queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) =>
-        prev.map((entry) =>
-          entry.id === fillUpId ? { ...entry, ...input, updated_at: nowISO() } : entry,
-        ),
-      )
-      await enqueueOp({ id: newId(), kind: 'update-fill-up', vehicleId, fillUpId, body: input })
-      return null
+    },
+    onSuccess: async () => {
+      await invalidateFillUps(queryClient)
     },
   })
 }
@@ -351,30 +224,24 @@ export function useDeleteFillUp(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (fillUpId: string) => {
-      if (isOnline()) {
-        try {
-          await deleteFillUp(vehicleId, fillUpId)
-        } catch (error) {
-          if (!isNotFound(error)) {
-            throw error
-          }
+      try {
+        await repo.deleteFillUp(vehicleId, fillUpId)
+      } catch (error) {
+        if (!isNotFound(error)) {
+          throw error
         }
-        await invalidateFillUps(queryClient)
-        return
       }
-      queryClient.setQueryData<FillUp[]>(queryKeys.fillUps.list(vehicleId), (prev = []) =>
-        prev.filter((entry) => entry.id !== fillUpId),
-      )
-      await enqueueOp({ id: newId(), kind: 'delete-fill-up', vehicleId, fillUpId })
+    },
+    onSuccess: async () => {
+      await invalidateFillUps(queryClient)
     },
   })
 }
 
-
 export function useMaintenance(vehicleId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.maintenance.list(vehicleId ?? ''),
-    queryFn: () => listMaintenance(vehicleId ?? ''),
+    queryFn: () => repo.listMaintenance(vehicleId ?? ''),
     enabled: Boolean(vehicleId),
   })
 }
@@ -386,42 +253,10 @@ function invalidateMaintenance(queryClient: ReturnType<typeof useQueryClient>) {
 export function useCreateMaintenance(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: MaintenanceInput) => {
-      const id = input.id ?? newId()
-      const body: MaintenanceInput & { id: string } = { ...input, id }
-      if (isOnline()) {
-        const created = await createMaintenance(vehicleId, body)
-        await invalidateMaintenance(queryClient)
-        return created
-      }
-      const now = nowISO()
-      const optimistic: MaintenanceRecord = {
-        id,
-        vehicle_id: vehicleId,
-        service_type: body.service_type,
-        service_types: orderedServiceTypes(
-          body.service_type,
-          body.service_types,
-        ),
-        performed_at: body.performed_at,
-        odometer_km: body.odometer_km,
-        cost: body.cost,
-        vendor: body.vendor,
-        notes: body.notes,
-        items: (body.items ?? []).map((item, index) => ({
-          id: `${id}-item-${index}`,
-          name: item.name,
-          cost: item.cost,
-        })),
-        created_at: now,
-        updated_at: now,
-      }
-      queryClient.setQueryData<MaintenanceRecord[]>(
-        queryKeys.maintenance.list(vehicleId),
-        (prev = []) => [optimistic, ...prev],
-      )
-      await enqueueOp({ id, kind: 'create-maintenance', vehicleId, body })
-      return optimistic
+    mutationFn: (input: MaintenanceInput) =>
+      repo.createMaintenance(vehicleId, input),
+    onSuccess: async () => {
+      await invalidateMaintenance(queryClient)
     },
   })
 }
@@ -436,52 +271,18 @@ export function useUpdateMaintenance(vehicleId: string) {
       recordId: string
       input: MaintenanceUpdate
     }) => {
-      if (isOnline()) {
-        try {
-          const updated = await updateMaintenance(vehicleId, recordId, input)
+      try {
+        return await repo.updateMaintenance(vehicleId, recordId, input)
+      } catch (error) {
+        if (isNotFound(error)) {
           await invalidateMaintenance(queryClient)
-          return updated
-        } catch (error) {
-          if (isNotFound(error)) {
-            await invalidateMaintenance(queryClient)
-            throw goneMessage('maintenance record')
-          }
-          throw error
+          throw goneMessage('maintenance record')
         }
+        throw error
       }
-      queryClient.setQueryData<MaintenanceRecord[]>(
-        queryKeys.maintenance.list(vehicleId),
-        (prev = []) =>
-          prev.map((entry) =>
-            entry.id === recordId
-              ? {
-                  ...entry,
-                  ...input,
-                  service_type: input.service_type ?? entry.service_type,
-                  service_types: orderedServiceTypes(
-                    input.service_type ?? entry.service_type,
-                    input.service_types ?? recordServiceTypes(entry),
-                  ),
-                  items: input.items
-                    ? input.items.map((item, index) => ({
-                        id: `${entry.id}-item-${index}`,
-                        name: item.name,
-                        cost: item.cost,
-                      }))
-                    : entry.items,
-                  updated_at: nowISO(),
-                }
-              : entry,
-          ),
-      )
-      await enqueueOp({
-        id: newId(),
-        kind: 'update-maintenance',
-        vehicleId,
-        recordId,
-        body: input,
-      })
-      return null
+    },
+    onSuccess: async () => {
+      await invalidateMaintenance(queryClient)
     },
   })
 }
@@ -490,36 +291,24 @@ export function useDeleteMaintenance(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (recordId: string) => {
-      if (isOnline()) {
-        try {
-          await deleteMaintenance(vehicleId, recordId)
-        } catch (error) {
-          if (!isNotFound(error)) {
-            throw error
-          }
+      try {
+        await repo.deleteMaintenance(vehicleId, recordId)
+      } catch (error) {
+        if (!isNotFound(error)) {
+          throw error
         }
-        await invalidateMaintenance(queryClient)
-        return
       }
-      queryClient.setQueryData<MaintenanceRecord[]>(
-        queryKeys.maintenance.list(vehicleId),
-        (prev = []) => prev.filter((entry) => entry.id !== recordId),
-      )
-      await enqueueOp({
-        id: newId(),
-        kind: 'delete-maintenance',
-        vehicleId,
-        recordId,
-      })
+    },
+    onSuccess: async () => {
+      await invalidateMaintenance(queryClient)
     },
   })
 }
 
-
 export function useReminders(vehicleId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.reminders.list(vehicleId ?? ''),
-    queryFn: () => listReminders(vehicleId ?? ''),
+    queryFn: () => repo.listReminders(vehicleId ?? ''),
     enabled: Boolean(vehicleId),
   })
 }
@@ -531,33 +320,10 @@ function invalidateReminders(queryClient: ReturnType<typeof useQueryClient>) {
 export function useCreateReminder(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (input: ReminderInput) => {
-      const id = input.id ?? newId()
-      const body: ReminderInput & { id: string } = { ...input, id }
-      if (isOnline()) {
-        const created = await createReminder(vehicleId, body)
-        await invalidateReminders(queryClient)
-        return created
-      }
-      const now = nowISO()
-      const optimistic: MaintenanceReminder = {
-        id,
-        vehicle_id: vehicleId,
-        service_type: body.service_type,
-        interval_days: body.interval_days,
-        interval_km: body.interval_km,
-        due_on: body.due_on ?? null,
-        baseline_at: body.baseline_at ?? todayISO(),
-        baseline_odometer_km: body.baseline_odometer_km ?? null,
-        created_at: now,
-        updated_at: now,
-      }
-      queryClient.setQueryData<MaintenanceReminder[]>(
-        queryKeys.reminders.list(vehicleId),
-        (prev = []) => [...prev, optimistic],
-      )
-      await enqueueOp({ id, kind: 'create-reminder', vehicleId, body })
-      return optimistic
+    mutationFn: (input: ReminderInput) =>
+      repo.createReminder(vehicleId, input),
+    onSuccess: async () => {
+      await invalidateReminders(queryClient)
     },
   })
 }
@@ -565,40 +331,15 @@ export function useCreateReminder(vehicleId: string) {
 export function useUpdateReminder(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       reminderId,
       input,
     }: {
       reminderId: string
       input: ReminderUpdate
-    }) => {
-      if (isOnline()) {
-        const updated = await updateReminder(vehicleId, reminderId, input)
-        await invalidateReminders(queryClient)
-        return updated
-      }
-      queryClient.setQueryData<MaintenanceReminder[]>(
-        queryKeys.reminders.list(vehicleId),
-        (prev = []) =>
-          prev.map((entry) =>
-            entry.id === reminderId
-              ? {
-                  ...entry,
-                  ...input,
-                  baseline_at: input.baseline_at ?? entry.baseline_at,
-                  updated_at: nowISO(),
-                }
-              : entry,
-          ),
-      )
-      await enqueueOp({
-        id: newId(),
-        kind: 'update-reminder',
-        vehicleId,
-        reminderId,
-        body: input,
-      })
-      return null
+    }) => repo.updateReminder(vehicleId, reminderId, input),
+    onSuccess: async () => {
+      await invalidateReminders(queryClient)
     },
   })
 }
@@ -607,27 +348,16 @@ export function useDeleteReminder(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (reminderId: string) => {
-      if (isOnline()) {
-        try {
-          await deleteReminder(vehicleId, reminderId)
-        } catch (error) {
-          if (!isNotFound(error)) {
-            throw error
-          }
+      try {
+        await repo.deleteReminder(vehicleId, reminderId)
+      } catch (error) {
+        if (!isNotFound(error)) {
+          throw error
         }
-        await invalidateReminders(queryClient)
-        return
       }
-      queryClient.setQueryData<MaintenanceReminder[]>(
-        queryKeys.reminders.list(vehicleId),
-        (prev = []) => prev.filter((entry) => entry.id !== reminderId),
-      )
-      await enqueueOp({
-        id: newId(),
-        kind: 'delete-reminder',
-        vehicleId,
-        reminderId,
-      })
+    },
+    onSuccess: async () => {
+      await invalidateReminders(queryClient)
     },
   })
 }

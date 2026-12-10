@@ -5,15 +5,15 @@ import { clear, del, get, set } from 'idb-keyval'
 import { getCurrentUserId } from './auth/session'
 
 /**
- * Server data is cached by query key. Reads are instant after the first fetch;
- * mutations invalidate the keys they touch. The cache is persisted to
- * IndexedDB per account so it survives restarts and is available offline.
+ * TanStack Query is the UI read layer. The IndexedDB entity store is the
+ * working source of truth; the persisted query cache is an additional
+ * restart-speed cache covering every entity type, not the only local copy.
  */
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Keep data for offline use, but refresh in the background when the app
-      // regains focus or reconnects so another device's changes appear.
+      // Refresh in the background when the app regains focus or reconnects.
+      // In local mode the query function reads IndexedDB instead.
       staleTime: 30_000,
       gcTime: 24 * 60 * 60 * 1000,
       refetchOnWindowFocus: true,
@@ -43,20 +43,54 @@ function makePersister(key: string) {
   })
 }
 
-export function makePersistOptions(userId: string | null) {
+/** Persisted cache keys are scoped per workspace so accounts never mix. */
+export function queryCacheKey(userId: string | null): string {
+  return `driveiq.queryCache.${userId ?? 'anonymous'}`
+}
+
+export const LOCAL_QUERY_CACHE_KEY = 'driveiq.queryCache.local'
+
+const PERSISTED_QUERY_ROOTS = new Set([
+  'vehicles',
+  'fill-ups',
+  'maintenance',
+  'reminders',
+])
+
+function makePersistOptionsForKey(key: string) {
   return {
-    persister: makePersister(`driveiq.queryCache.${userId ?? 'anonymous'}`),
+    persister: makePersister(key),
     maxAge: Infinity,
     dehydrateOptions: {
-      shouldDehydrateQuery: (query: { queryKey: readonly unknown[] }) => {
-        const root = query.queryKey[0]
-        return root === 'vehicles' || root === 'fill-ups'
-      },
+      shouldDehydrateQuery: (query: { queryKey: readonly unknown[] }) =>
+        PERSISTED_QUERY_ROOTS.has(String(query.queryKey[0])),
     },
   }
 }
 
-/** Remove all locally cached data (used on sign-out). */
+export function makePersistOptions(userId: string | null) {
+  return makePersistOptionsForKey(queryCacheKey(userId))
+}
+
+/** The local workspace gets its own cache key, separate from any account. */
+export function makeLocalPersistOptions() {
+  return makePersistOptionsForKey(LOCAL_QUERY_CACHE_KEY)
+}
+
+/** Remove one account's persisted cache (the delete-on-sign-out choice). */
+export async function clearPersistedQueryCache(
+  userId: string | null,
+): Promise<void> {
+  try {
+    if (typeof indexedDB !== 'undefined') {
+      await del(queryCacheKey(userId))
+    }
+  } catch {
+    // A blocked storage API must not block sign-out.
+  }
+}
+
+/** Remove all locally cached query data (kept for compatibility). */
 export async function clearLocalData(): Promise<void> {
   queryClient.clear()
   try {

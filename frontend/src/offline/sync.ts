@@ -21,8 +21,19 @@ import {
   deleteReminder,
   updateReminder,
 } from '../api/reminders'
+import {
+  mirrorFillUp,
+  mirrorMaintenance,
+  mirrorReminder,
+  mirrorVehicle,
+  removeLocalFillUp,
+  removeLocalMaintenance,
+  removeLocalReminder,
+  removeLocalVehicle,
+} from '../data/repository'
+import { isLocalWorkspace } from '../local/workspace'
 import { queryClient } from '../query-client'
-import { listOps, removeOp, type OfflineOp } from './queue'
+import { listOutbox, removeOp, type OfflineOp } from './queue'
 
 /** A delete replay is already satisfied if the record is gone. */
 function ignoreNotFound(error: unknown): void {
@@ -35,54 +46,73 @@ function ignoreNotFound(error: unknown): void {
 async function replay(op: OfflineOp): Promise<void> {
   switch (op.kind) {
     case 'create-vehicle':
-      await createVehicle(op.body)
+      await mirrorVehicle(await createVehicle(op.body))
       return
     case 'update-vehicle':
-      await updateVehicle(op.vehicleId, op.body)
+      await mirrorVehicle(await updateVehicle(op.vehicleId, op.body))
       return
     case 'archive-vehicle':
-      await archiveVehicle(op.vehicleId)
+      await mirrorVehicle(await archiveVehicle(op.vehicleId))
       return
     case 'restore-vehicle':
-      await restoreVehicle(op.vehicleId)
+      await mirrorVehicle(await restoreVehicle(op.vehicleId))
       return
     case 'delete-vehicle':
       await deleteVehicle(op.vehicleId).catch(ignoreNotFound)
+      await removeLocalVehicle(op.vehicleId)
       return
     case 'create-fill-up':
-      await createFillUp(op.vehicleId, op.body)
+      await mirrorFillUp(await createFillUp(op.vehicleId, op.body))
       return
     case 'update-fill-up':
-      await updateFillUp(op.vehicleId, op.fillUpId, op.body)
+      await mirrorFillUp(
+        await updateFillUp(op.vehicleId, op.fillUpId, op.body),
+      )
       return
     case 'delete-fill-up':
       await deleteFillUp(op.vehicleId, op.fillUpId).catch(ignoreNotFound)
+      await removeLocalFillUp(op.fillUpId)
       return
     case 'create-maintenance':
-      await createMaintenance(op.vehicleId, op.body)
+      await mirrorMaintenance(
+        await createMaintenance(op.vehicleId, op.body),
+      )
       return
     case 'update-maintenance':
-      await updateMaintenance(op.vehicleId, op.recordId, op.body)
+      await mirrorMaintenance(
+        await updateMaintenance(op.vehicleId, op.recordId, op.body),
+      )
       return
     case 'delete-maintenance':
       await deleteMaintenance(op.vehicleId, op.recordId).catch(ignoreNotFound)
+      await removeLocalMaintenance(op.recordId)
       return
     case 'create-reminder':
-      await createReminder(op.vehicleId, op.body)
+      await mirrorReminder(await createReminder(op.vehicleId, op.body))
       return
     case 'update-reminder':
-      await updateReminder(op.vehicleId, op.reminderId, op.body)
+      await mirrorReminder(
+        await updateReminder(op.vehicleId, op.reminderId, op.body),
+      )
       return
     case 'delete-reminder':
       await deleteReminder(op.vehicleId, op.reminderId).catch(ignoreNotFound)
+      await removeLocalReminder(op.reminderId)
       return
   }
 }
 
 let inFlight: Promise<number> | null = null
 
-/** Replay queued writes in order; stops at the first failure. */
+/**
+ * Replay queued account writes in order; stops at the first failure.
+ * Local-only workspaces never call the API, so their outbox is left untouched
+ * for the later account-linking phase.
+ */
 export function runSync(): Promise<number> {
+  if (isLocalWorkspace()) {
+    return Promise.resolve(0)
+  }
   if (inFlight) {
     return inFlight
   }
@@ -93,12 +123,12 @@ export function runSync(): Promise<number> {
 }
 
 async function doSync(): Promise<number> {
-  const ops = await listOps()
+  const records = (await listOutbox()).filter((record) => record.syncable)
   let synced = 0
-  for (const op of ops) {
+  for (const record of records) {
     try {
-      await replay(op)
-      await removeOp(op.id)
+      await replay(record.op)
+      await removeOp(record.id)
       synced += 1
     } catch {
       break

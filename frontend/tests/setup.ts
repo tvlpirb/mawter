@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest'
+import 'fake-indexeddb/auto'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
-afterEach(() => {
+import { deleteAllLocalDatabases } from '../src/local/db'
+
+afterEach(async () => {
   cleanup()
+  await deleteAllLocalDatabases()
 })
 
 // jsdom's scrollTo only logs "Not implemented"; replace it with a real stub.

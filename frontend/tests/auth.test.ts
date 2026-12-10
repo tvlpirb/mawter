@@ -5,24 +5,6 @@ import { setCurrentUserId } from '../src/auth/session'
 import { setAuthTokenGetter } from '../src/auth/token'
 import { enqueueOp, pendingCount } from '../src/offline/queue'
 
-const store = vi.hoisted(() => new Map<string, unknown>())
-
-vi.mock('idb-keyval', () => ({
-  get: (key: string) => Promise.resolve(store.get(key)),
-  set: (key: string, value: unknown) => {
-    store.set(key, value)
-    return Promise.resolve()
-  },
-  del: (key: string) => {
-    store.delete(key)
-    return Promise.resolve()
-  },
-  clear: () => {
-    store.clear()
-    return Promise.resolve()
-  },
-}))
-
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -31,7 +13,6 @@ function jsonResponse(body: unknown): Response {
 }
 
 beforeEach(() => {
-  store.clear()
   window.dispatchEvent(new Event('online'))
 })
 

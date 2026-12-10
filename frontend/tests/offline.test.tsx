@@ -7,22 +7,9 @@ import { queryKeys } from '../src/api/queries'
 import { VehicleFormPage } from '../src/pages/VehicleFormPage'
 import { FillUpFormPage } from '../src/pages/FillUpFormPage'
 import { TestQueryProvider } from './test-utils'
+import { clearLocalDatabase } from '../src/local/db'
 import { enqueueOp, listOps, pendingCount, removeOp } from '../src/offline/queue'
 import { runSync } from '../src/offline/sync'
-
-const store = vi.hoisted(() => new Map<string, unknown>())
-
-vi.mock('idb-keyval', () => ({
-  get: (key: string) => Promise.resolve(store.get(key)),
-  set: (key: string, value: unknown) => {
-    store.set(key, value)
-    return Promise.resolve()
-  },
-  del: (key: string) => {
-    store.delete(key)
-    return Promise.resolve()
-  },
-}))
 
 const vehicleBody = {
   id: 'v2',
@@ -60,8 +47,8 @@ function renderCreate() {
   )
 }
 
-beforeEach(() => {
-  store.clear()
+beforeEach(async () => {
+  await clearLocalDatabase()
   window.dispatchEvent(new Event('online'))
 })
 
