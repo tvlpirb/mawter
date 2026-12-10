@@ -687,6 +687,25 @@ def test_archive_is_idempotent_without_a_revision_bump(client: TestClient) -> No
     assert second["revision"] == first["revision"]
 
 
+def test_archive_conflict_retains_the_incoming_snapshot(client: TestClient) -> None:
+    vehicle = _create_vehicle(client, name="Archive me")
+    result = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "archive",
+                vehicle["id"],
+                payload=_vehicle_payload(name="Archive me"),
+                base_revision=max(vehicle["server_revision"] - 1, 0),
+            )
+        ],
+    )[0]
+    assert result["status"] == "conflict"
+    assert result["conflict"]["incoming_payload"]["name"] == "Archive me"
+    assert result["conflict"]["server_deleted"] is False
+
+
 def test_operation_replay_returns_the_stored_result(client: TestClient) -> None:
     operation_id = str(uuid4())
     vehicle_id = str(uuid4())

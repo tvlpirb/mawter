@@ -952,7 +952,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         return { handled: true }
       }
       const message = errorMessage(error)
-      await writeSyncMeta(LAST_SYNC_ERROR_KEY, message, databaseName)
+      try {
+        await writeSyncMeta(LAST_SYNC_ERROR_KEY, message, databaseName)
+      } catch {
+        // The database is blocked or gone; keep the in-memory error instead.
+      }
       emit({ lastError: message })
       if (error instanceof ApiError && error.status === 401) {
         stop()

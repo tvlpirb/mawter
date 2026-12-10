@@ -486,17 +486,20 @@ def _apply_update(session: Session, user: User, op: SyncOperationRequest) -> Syn
 def _apply_archive(session: Session, user: User, op: SyncOperationRequest) -> SyncOperationResult:
     if op.entity is not SyncEntity.vehicle:
         raise _Reject("validation_failed", "Only vehicles can be archived or restored.")
+    incoming = None
+    if op.payload is not None:
+        incoming = _validate_payload(op.entity, op.payload).model_dump(mode="json")
     vehicle = session.get(Vehicle, op.entity_id)
     if vehicle is None:
         raise _Reject("missing_record", "The record no longer exists.")
     if vehicle.deleted_at is not None:
-        raise _ConflictSignal(incoming_payload=None)
+        raise _ConflictSignal(incoming_payload=incoming)
     vehicle = _vehicle_for_write(session, user, op.entity_id)
     archive = op.action is SyncAction.archive
     if (vehicle.archived_at is not None) == archive:
         return _duplicate(op, vehicle)
     if op.base_revision != vehicle.revision:
-        raise _ConflictSignal(incoming_payload=None)
+        raise _ConflictSignal(incoming_payload=incoming)
     vehicle.archived_at = utcnow() if archive else None
     vehicle.updated_at = utcnow()
     vehicle.revision = next_revision(session)
