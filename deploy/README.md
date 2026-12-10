@@ -88,11 +88,46 @@ instance for `mawter.skrollr.com`. Users and keys do not transfer between them.
    (typically `clerk.mawter.skrollr.com`) and show DNS records. Add every CNAME
    and mail record Clerk lists at your DNS provider, then wait for Clerk to
    verify the domain.
+
+   Clerk shows record names relative to the DNS zone. For the app at
+   `mawter.skrollr.com` in the `skrollr.com` zone, the records are:
+
+   | Name in Clerk | Full hostname | Type | Value |
+   | --- | --- | --- | --- |
+   | `clerk.mawter` | `clerk.mawter.skrollr.com` | CNAME | `frontend-api.clerk.services` |
+   | `accounts.mawter` | `accounts.mawter.skrollr.com` | CNAME | `accounts.clerk.services` |
+   | `clkmail.mawter` | `clkmail.mawter.skrollr.com` | CNAME | Copy `mail.<instance>.clerk.services` from Clerk |
+   | `clk._domainkey.mawter` | `clk._domainkey.mawter.skrollr.com` | CNAME | Copy the DKIM value from Clerk |
+   | `clk2._domainkey.mawter` | `clk2._domainkey.mawter.skrollr.com` | CNAME | Copy the second DKIM value from Clerk |
+   | `_dmarc.mawter` | `_dmarc.mawter.skrollr.com` | TXT | Copy the full DMARC value from Clerk |
+
+   In Cloudflare or another provider that appends the zone, enter the Name
+   exactly as shown above. If the provider asks for a fully qualified name,
+   use the **Full hostname** column. Set every Clerk CNAME to **DNS only**
+   (grey cloud); proxying breaks Clerk's verification and email records. Do
+   not create a duplicate DMARC TXT record at the same name. If the zone has
+   CAA records, allow Clerk's certificate authority or verification will fail.
 2. **Configure sign-in.** Choose the providers you want (email/password,
    Google, etc.) and complete any email verification or sender-domain setup
    Clerk requests. Keep Clerk sign-ups available: Mawter's registration toggle
    and invite codes are enforced by the app, but a person still needs a Clerk
    identity before they can reach the invite screen.
+
+   After adding the records, verify each section in Clerk. Useful checks:
+
+   ```bash
+   dig +short CNAME clerk.mawter.skrollr.com
+   dig +short CNAME accounts.mawter.skrollr.com
+   dig +short CNAME clkmail.mawter.skrollr.com
+   dig +short CNAME clk._domainkey.mawter.skrollr.com
+   dig +short CNAME clk2._domainkey.mawter.skrollr.com
+   dig +short TXT _dmarc.mawter.skrollr.com
+   ```
+
+   If verification stalls, check for a proxied Cloudflare record, a CAA
+   restriction, the wrong DNS zone, or a duplicate DMARC record. Propagation
+   can take up to 48 hours, though the frontend and account records usually
+   verify first.
 3. **Add the app origin.** Add `https://mawter.skrollr.com` as an allowed
    origin/redirect URL. Add social/OAuth callback URLs if Clerk asks for them.
    Do not point the production instance at `localhost`.
