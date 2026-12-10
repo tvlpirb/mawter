@@ -2,6 +2,7 @@ import { Route } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
 import { ActivityPage } from './pages/ActivityPage'
+import { ConflictPage } from './pages/ConflictPage'
 import { FillUpFormPage } from './pages/FillUpFormPage'
 import { MaintenanceFormPage } from './pages/MaintenanceFormPage'
 import { ReminderFormPage } from './pages/ReminderFormPage'
@@ -68,6 +69,10 @@ export const appRoutes = (
     <Route path="search" element={<SearchPage />} />
     <Route path="settings" element={<SettingsPage />} />
     <Route path="sync" element={<SyncPage />} />
+    <Route
+      path="sync/conflicts/:conflictId"
+      element={<ConflictPage />}
+    />
     <Route path="stats" element={<FleetStatsPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </Route>

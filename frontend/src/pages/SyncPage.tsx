@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { formatDateShort } from '../dates'
 import {
@@ -54,11 +54,13 @@ function conflictLabel(conflict: SyncConflict): string {
 }
 
 export function SyncPage() {
+  const location = useLocation()
   const local = isLocalWorkspace()
   const online = useOnline()
   const status = useSyncStatus()
   const storage = useStoragePersistence()
   const { units } = useUnits()
+  const notice = (location.state as { syncNotice?: unknown } | null)?.syncNotice
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -161,6 +163,12 @@ export function SyncPage() {
           </button>
         )}
       </header>
+
+      {typeof notice === 'string' && notice ? (
+        <p className="sync-page__notice" role="status">
+          {notice}
+        </p>
+      ) : null}
 
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
 

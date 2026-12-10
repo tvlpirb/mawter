@@ -8,17 +8,21 @@ export class ApiError extends Error {
   readonly status: number
   readonly detail: string
   readonly fieldErrors: Record<string, string>
+  /** Raw JSON body, for handlers that need structured error details. */
+  readonly body: unknown
 
   constructor(
     status: number,
     detail: string,
     fieldErrors: Record<string, string> = {},
+    body: unknown = null,
   ) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
     this.fieldErrors = fieldErrors
+    this.body = body
   }
 }
 
@@ -106,7 +110,12 @@ export async function apiRequest<T>(
         // Non-JSON error bodies fall back to the status message.
       }
       const parsed = parseErrorBody(response.status, body)
-      throw new ApiError(response.status, parsed.detail, parsed.fieldErrors)
+      throw new ApiError(
+        response.status,
+        parsed.detail,
+        parsed.fieldErrors,
+        body,
+      )
     }
 
     if (response.status === 204) {
