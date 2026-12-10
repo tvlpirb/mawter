@@ -28,6 +28,14 @@ All notable changes to Mawter are recorded here. The format follows
   and quota, persistent-storage status, and soft/hard caps.
 - Multiple services can be added in one pass from the maintenance form's
   Also done picker, which stays open until Done.
+- An administrator account list at `/admin`, limited to emails in
+  `ADMIN_EMAILS`, with each account's last sync, vehicle and attachment usage,
+  and an editable attachment quota (50 MiB by default). Settings links to it
+  only for admins.
+- `GET /api/v1/me` reports `is_admin`, `attachment_quota_bytes`, and
+  `last_sync_at`; successful pulls and pushes record the sync time.
+- Server-side attachment metadata, quota, and timestamp columns behind
+  migration 0012, ready for the content-transfer phase.
 
 ### Changed
 

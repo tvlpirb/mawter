@@ -22,7 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -704,6 +704,7 @@ def push(
         session.flush()
         results.append(outcome)
 
+    session.execute(update(User).where(User.id == user.id).values(last_sync_at=utcnow()))
     session.commit()
     return SyncPushResponse(results=results)
 
@@ -784,6 +785,7 @@ def pull(
     )
     scope_ids = _scope_ids(session, user)
     scope = sorted(scope_ids, key=str)
+    session.execute(update(User).where(User.id == user.id).values(last_sync_at=utcnow()))
 
     if reset_required:
         session.commit()

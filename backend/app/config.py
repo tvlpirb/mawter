@@ -33,14 +33,28 @@ class Settings(BaseSettings):
     # The frontend's publishable key (`pk_test_…`/`pk_live_…`). Its base64
     # payload contains the instance host, which is the token issuer.
     vite_clerk_publishable_key: str = ""
+    # Comma-separated account emails allowed to use /api/v1/admin. This is the
+    # bootstrap path for the first administrator (ADR 0025).
+    admin_emails: Annotated[list[str], NoDecode] = []
+    # Per-user attachment quota. Admins can change individual quotas through
+    # the admin API; this is the value new accounts receive.
+    default_attachment_quota_bytes: int = 50 * 1024 * 1024
+    # Where content-addressed attachment files are stored. Relative paths are
+    # resolved from the backend working directory.
+    attachment_storage_dir: str = "var/attachments"
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "admin_emails", mode="before")
     @classmethod
-    def _split_origins(cls, value: object) -> object:
+    def _split_list(cls, value: object) -> object:
         """Accept a comma-separated string (as used in ``.env``) or a list."""
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            return [item.strip() for item in value.split(",") if item.strip()]
         return value
+
+    def is_admin_email(self, email: str) -> bool:
+        """Whether an account email is on the admin allowlist."""
+        normalized = email.strip().lower()
+        return any(admin.lower() == normalized for admin in self.admin_emails)
 
     def resolved_issuer(self) -> str:
         """Return the token issuer, deriving it from the publishable key."""

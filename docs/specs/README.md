@@ -57,3 +57,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0018](0018-better-reminder-ui.md) | In progress | Better reminder UI |
 | [0019](0019-local-first-optional-sync.md) | Shipped | Local-first workspace and optional sync |
 | [0020](0020-local-attachments-and-records.md) | Shipped | Local attachments and vehicle records (stage 1) |
+| [0021](0021-server-attachment-sync-and-admin-quotas.md) | In progress | Server attachment sync and admin quotas |

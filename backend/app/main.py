@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app._version import __version__
+from app.admin import router as admin_router
 from app.auth import router as account_router
 from app.config import Settings, get_settings
 from app.db import build_engine, build_session_factory, lifespan
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(maintenance_router)
     app.include_router(maintenance_reminders_router)
     app.include_router(sync_router)
+    app.include_router(admin_router)
     return app
 
 

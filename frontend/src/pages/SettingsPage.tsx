@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
+import { getCurrentAccount } from '../api/account'
 import { errorMessage } from '../api/client'
 import type { Vehicle } from '../api/vehicles'
 import { useAppAuth } from '../auth/useAppAuth'
@@ -76,6 +77,7 @@ export function SettingsPage() {
   const [backupError, setBackupError] = useState('')
   const [restoreCandidate, setRestoreCandidate] = useState<File | null>(null)
   const [restoring, setRestoring] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const restoreRef = useRef<HTMLInputElement>(null)
 
   const loadStorage = async () => {
@@ -91,12 +93,35 @@ export function SettingsPage() {
     void loadStorage()
   }, [])
   const accountAvailable = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
+  const accountId = account?.id ?? null
 
   useEffect(() => {
     if (!local) {
       void refreshDefaultSyncStatus()
     }
   }, [local])
+
+  useEffect(() => {
+    if (local || !accountAvailable || !accountId) {
+      setIsAdmin(false)
+      return
+    }
+    let cancelled = false
+    void getCurrentAccount()
+      .then((me) => {
+        if (!cancelled) {
+          setIsAdmin(me.is_admin)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setIsAdmin(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [local, accountAvailable, accountId])
 
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -337,6 +362,11 @@ export function SettingsPage() {
                 Account workspace. After the first sync, reads and writes use
                 the on-device copy and sync in the background.
               </p>
+              {isAdmin ? (
+                <Link className="button button--ghost" to="/admin" viewTransition>
+                  Administration
+                </Link>
+              ) : null}
             </>
           )}
         </fieldset>

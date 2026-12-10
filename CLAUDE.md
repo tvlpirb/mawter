@@ -92,6 +92,13 @@ cp .env.example .env
   queries through `app/access.py` (`owner_id` or `vehicle_members`); never
   trust a client-supplied owner. Sharing roles are owner / editor / viewer
   (ADR 0012). `/health` stays public.
+- **Administration.** `ADMIN_EMAILS` is a comma-separated, case-insensitive
+  allowlist that gates `/api/v1/admin/*` and surfaces `is_admin` on
+  `/api/v1/me`; no admin flag is stored. `GET /api/v1/admin/users` lists every
+  account with sync activity, vehicle and attachment counts, usage, and quota;
+  `PATCH /api/v1/admin/users/{user_id}` edits `attachment_quota_bytes`
+  (default 50 MiB). The `/admin` PWA screen is not a tab and is linked from
+  Settings only for admins (ADR 0025).
 - **Health semantics.** `GET /health` runs `SELECT 1` per request and returns
   200 `{"status":"ok","database":"connected"}` or 503
   `{"status":"unhealthy","database":"disconnected"}`.
@@ -172,10 +179,10 @@ cp .env.example .env
 - **Frontend shell.** `react-router-dom` routes `/`, `/vehicles`,
   `/vehicles/new`, `/vehicles/:vehicleId`, `/vehicles/:vehicleId/edit`,
   `/vehicles/:vehicleId/diagram`, `/activity`, `/records`, `/reminders`,
-  `/search`, `/settings`, `/sync`, and `/sync/conflicts/:conflictId`.
-  The shell is a bottom tab bar on mobile and a left rail on desktop. `/sync`
-  is not a tab. Keep API calls under `src/api/` and format measurements through
-  `src/units.ts`.
+  `/search`, `/settings`, `/admin`, `/sync`, and
+  `/sync/conflicts/:conflictId`. The shell is a bottom tab bar on mobile and a
+  left rail on desktop. `/sync` and `/admin` are not tabs. Keep API calls under
+  `src/api/` and format measurements through `src/units.ts`.
 
 ## Design, spec, and ADR workflow
 

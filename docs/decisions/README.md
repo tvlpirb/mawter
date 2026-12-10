@@ -60,3 +60,4 @@ record over a long discussion.
 | [0022](0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
 | [0023](0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |
 | [0024](0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |
+| [0025](0025-server-attachment-storage-and-admin-quotas.md) | Accepted | Server attachment storage and admin quotas |

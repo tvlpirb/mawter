@@ -87,6 +87,7 @@ Labels used below:
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
 | Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status, install help, version, sign out |
+| Admin | Administrator-only account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
@@ -134,7 +135,7 @@ content area and denser tables/lists.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
   `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
-  `/records`, `/search`, `/settings`, `/sync`, and
+  `/records`, `/search`, `/settings`, `/admin`, `/sync`, and
   `/sync/conflicts/:conflictId`. Client-side routing uses React Router (see
   [ADR 0007](decisions/0007-client-side-routing.md)).
 - Search is a top-level screen, opened from a control on every tab or with
@@ -225,8 +226,11 @@ Identical files are deduplicated by SHA-256. Images open in a zoomable viewer;
 PDFs render through a lazy `pdf.js` canvas with scripting and external links
 disabled. A `/records` library lists every attachment with filters and parent
 links. Stage 1 is device-only: Settings shows attachment and quota warnings and
-offers ZIP backup/restore, while cross-device attachment sync is stage 2. See
-[spec 0020](specs/0020-local-attachments-and-records.md).
+offers ZIP backup/restore. Stage 2 begins with server-side metadata, a default
+50 MiB per-user quota, and an admin account list with editable quotas at
+`/admin`; cross-device content transfer follows. See
+[spec 0020](specs/0020-local-attachments-and-records.md) and
+[spec 0021](specs/0021-server-attachment-sync-and-admin-quotas.md).
 
 Reminders have a status-first overview at `/reminders` with a vehicle filter;
 vehicle schedules and Home show counts and links into it. Rows explain the
@@ -259,7 +263,11 @@ first sync. The entry stays out of totals and charts until the server accepts
 it. While signed in, a small shell control reports syncing and review states;
 the *Synced* confirmation clears after a few seconds or when the screen
 changes, while pending, failed, conflicted, and offline states stay visible.
-See [spec 0019](specs/0019-local-first-optional-sync.md).
+Administrators named in `ADMIN_EMAILS` get an Administration link in Settings
+to `/admin`, which lists every account's last sync, vehicles, attachment usage,
+and editable quota; non-admins get a clear forbidden state. See
+[spec 0019](specs/0019-local-first-optional-sync.md) and
+[spec 0021](specs/0021-server-attachment-sync-and-admin-quotas.md).
 
 A prototype **service map** on the vehicle screen shows a licensed glTF
 exterior with numbered service points, a translucent skeleton mode, and engine,
@@ -436,6 +444,7 @@ keyboard and screen-reader order. See
 | [0022](decisions/0022-local-first-account-mode-sync-ready-bootstrap.md) | Accepted | Local-first account mode with a sync-ready bootstrap |
 | [0023](decisions/0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |
 | [0024](decisions/0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |
+| [0025](decisions/0025-server-attachment-storage-and-admin-quotas.md) | Accepted | Server attachment storage and admin quotas |
 
 Pending ADR candidates:
 

@@ -6771,3 +6771,57 @@ a.sync-status {
 .records-row .attachment-row__open {
   flex: 1 1 16rem;
 }
+
+/* Administrator account list (ADR 0025) */
+.admin-users {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-user {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.admin-user__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+}
+
+.admin-user__identity strong {
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.admin-user__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.admin-user__quota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.admin-user__quota .field {
+  flex: 0 1 9rem;
+  margin: 0;
+}
+
+.admin-user > .field__error {
+  grid-column: 1 / -1;
+}

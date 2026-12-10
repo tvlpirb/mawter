@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -52,6 +53,15 @@ class User(Base):
     access_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Server-side attachment quota and the last successful pull/push time,
+    # used by the admin user list (ADR 0025).
+    attachment_quota_bytes: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+        default=50 * 1024 * 1024,
+        server_default=str(50 * 1024 * 1024),
+    )
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -423,3 +433,61 @@ class SyncConflict(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
+
+
+class Attachment(Base):
+    """A server-stored file attached to a vehicle, fill-up, or service.
+
+    Metadata lives in SQLite; bytes are content-addressed on disk by SHA-256
+    (ADR 0025). The revision/tombstone columns let attachments join the sync
+    change feed in the client-queue phase.
+    """
+
+    __tablename__ = "attachments"
+    __table_args__ = (
+        CheckConstraint("size_bytes >= 0", name="ck_attachments_size_non_negative"),
+        CheckConstraint(
+            "entity_type IN ('vehicle', 'fill_up', 'maintenance')",
+            name="ck_attachments_entity_type",
+        ),
+        CheckConstraint(
+            "kind IN ('receipt', 'invoice', 'document', 'photo')",
+            name="ck_attachments_kind",
+        ),
+        Index("ix_attachments_owner_id", "owner_id"),
+        Index("ix_attachments_vehicle_id", "vehicle_id"),
+        Index("ix_attachments_entity", "entity_type", "entity_id"),
+        Index("ix_attachments_sha256", "sha256"),
+        Index("ix_attachments_revision", "revision"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    vehicle_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), nullable=False
+    )
+    entity_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    caption: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    @property
+    def server_revision(self) -> int:
+        """Revision under the name exposed by the API contract."""
+        return self.revision

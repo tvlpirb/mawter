@@ -117,6 +117,13 @@ CurrentUserDependency = Annotated[User, Depends(get_current_user)]
 
 
 @router.get("/me", response_model=CurrentUser)
-def read_current_user(user: CurrentUserDependency) -> User:
-    """Return the signed-in account."""
-    return user
+def read_current_user(user: CurrentUserDependency, settings: SettingsDependency) -> CurrentUser:
+    """Return the signed-in account and its quota/admin status."""
+    return CurrentUser(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        is_admin=settings.is_admin_email(user.email),
+        attachment_quota_bytes=user.attachment_quota_bytes,
+        last_sync_at=user.last_sync_at,
+    )

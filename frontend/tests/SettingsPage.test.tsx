@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { AuthContextProvider } from '../src/auth/AuthContextProvider'
@@ -130,6 +130,67 @@ describe('Settings account', () => {
     )
 
     expect(screen.queryByText('Signed in as')).not.toBeInTheDocument()
+  })
+})
+
+describe('Settings administration', () => {
+  function stubAccount(isAdmin: boolean) {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: 'user-1',
+            email: 'talhah@example.com',
+            display_name: 'Talhah Peerbhai',
+            is_admin: isAdmin,
+            attachment_quota_bytes: 50 * 1024 * 1024,
+            last_sync_at: null,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function renderAccountSettings() {
+    return render(
+      <AuthContextProvider
+        value={{
+          signOut: vi.fn(),
+          account: {
+            id: 'user-1',
+            name: 'Talhah Peerbhai',
+            email: 'talhah@example.com',
+          },
+        }}
+      >
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </AuthContextProvider>,
+    )
+  }
+
+  it('shows an administration link to admins', async () => {
+    vi.stubEnv('VITE_CLERK_PUBLISHABLE_KEY', 'pk_test_settings')
+    stubAccount(true)
+    renderAccountSettings()
+
+    const link = await screen.findByRole('link', { name: 'Administration' })
+    expect(link).toHaveAttribute('href', '/admin')
+  })
+
+  it('hides the administration link from non-admins', async () => {
+    vi.stubEnv('VITE_CLERK_PUBLISHABLE_KEY', 'pk_test_settings')
+    const fetchMock = stubAccount(false)
+    renderAccountSettings()
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('link', { name: 'Administration' }),
+    ).not.toBeInTheDocument()
   })
 })
 

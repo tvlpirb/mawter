@@ -14,6 +14,7 @@ security:
 tags:
   - name: health
   - name: account
+  - name: admin
   - name: vehicles
   - name: fill-ups
   - name: maintenance
@@ -59,6 +60,56 @@ paths:
                 $ref: "#/components/schemas/CurrentUser"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/users:
+    get:
+      operationId: adminListUsers
+      summary: List accounts and attachment usage
+      description: |
+        Administrator only. Returns every account with its sync activity,
+        vehicle and attachment counts, usage, and quota.
+      tags:
+        - admin
+      responses:
+        "200":
+          description: All accounts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/users/{user_id}:
+    patch:
+      operationId: adminUpdateUser
+      summary: Update an account's attachment quota
+      description: Administrator only. Only the quota is mutable here.
+      tags:
+        - admin
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdate"
+      responses:
+        "200":
+          description: The updated account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/v1/vehicles:
     get:
       operationId: listVehicles
@@ -614,6 +665,14 @@ components:
       schema:
         type: string
         format: uuid
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      description: Account UUID.
+      schema:
+        type: string
+        format: uuid
     FillUpId:
       name: fill_up_id
       in: path
@@ -677,6 +736,9 @@ components:
         - id
         - email
         - display_name
+        - is_admin
+        - attachment_quota_bytes
+        - last_sync_at
       properties:
         id:
           type: string
@@ -686,6 +748,76 @@ components:
           format: email
         display_name:
           type: [string, "null"]
+        is_admin:
+          type: boolean
+        attachment_quota_bytes:
+          type: integer
+          minimum: 0
+        last_sync_at:
+          type: [string, "null"]
+          format: date-time
+    AdminUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - display_name
+        - created_at
+        - last_sync_at
+        - access_version
+        - vehicle_count
+        - attachment_count
+        - attachment_usage_bytes
+        - attachment_quota_bytes
+        - is_admin
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        display_name:
+          type: [string, "null"]
+        created_at:
+          type: string
+          format: date-time
+        last_sync_at:
+          type: [string, "null"]
+          format: date-time
+        access_version:
+          type: integer
+        vehicle_count:
+          type: integer
+        attachment_count:
+          type: integer
+        attachment_usage_bytes:
+          type: integer
+        attachment_quota_bytes:
+          type: integer
+          minimum: 0
+        is_admin:
+          type: boolean
+    AdminUserList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUser"
+    AdminUserUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - attachment_quota_bytes
+      properties:
+        attachment_quota_bytes:
+          type: integer
+          minimum: 0
     HealthOk:
       type: object
       additionalProperties: false

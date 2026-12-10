@@ -366,3 +366,37 @@ def test_sync_payloads_match_contract(client: TestClient) -> None:
             "200",
         ),
     )
+
+
+def test_account_and_admin_payloads_match_contract(app, client: TestClient) -> None:
+    contract = _load_contract()
+
+    me = client.get("/api/v1/me")
+    assert me.status_code == 200
+    jsonschema.validate(
+        me.json(),
+        _schema_for(contract, "/api/v1/me", "get", "200"),
+    )
+
+    app.state.settings.admin_emails = [me.json()["email"]]
+    users = client.get("/api/v1/admin/users")
+    assert users.status_code == 200
+    jsonschema.validate(
+        users.json(),
+        _schema_for(contract, "/api/v1/admin/users", "get", "200"),
+    )
+
+    patched = client.patch(
+        f"/api/v1/admin/users/{me.json()['id']}",
+        json={"attachment_quota_bytes": 1024},
+    )
+    assert patched.status_code == 200
+    jsonschema.validate(
+        patched.json(),
+        _schema_for(
+            contract,
+            "/api/v1/admin/users/{user_id}",
+            "patch",
+            "200",
+        ),
+    )

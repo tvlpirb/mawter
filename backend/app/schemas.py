@@ -243,6 +243,41 @@ class CurrentUser(BaseModel):
     id: UUID
     email: str
     display_name: str | None
+    is_admin: bool = False
+    attachment_quota_bytes: int = 50 * 1024 * 1024
+    last_sync_at: datetime | None = None
+
+
+class AdminUserRead(BaseModel):
+    """One account in the administrator's user list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    email: str
+    display_name: str | None
+    created_at: datetime
+    last_sync_at: datetime | None
+    access_version: int
+    vehicle_count: int
+    attachment_count: int
+    attachment_usage_bytes: int
+    attachment_quota_bytes: int
+    is_admin: bool
+
+
+class AdminUserList(BaseModel):
+    """Envelope for the admin user list."""
+
+    items: list[AdminUserRead]
+
+
+class AdminUserUpdate(BaseModel):
+    """Fields an administrator may change on an account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attachment_quota_bytes: int = Field(ge=0)
 
 
 def _clean_service_types(values: list[str]) -> list[str]:
