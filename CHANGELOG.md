@@ -40,6 +40,9 @@ All notable changes to Mawter are recorded here. The format follows
 - A read-only “Recently resolved” list on `/sync`, filtered by the server’s
   30-day retention cutoff, and inline review banners on Home and the vehicle
   screen.
+- Quarantined fill-ups can be corrected in the normal edit form or discarded
+  with confirmation from `/sync`.
+- Access-revoked queued changes are labelled with a clear recovery action.
 
 ### Changed
 

@@ -221,9 +221,12 @@ columns on desktop, stacked rows on mobile) with changed fields highlighted,
 deleted-side states, and a confirmed choice between the server and device
 versions; resolving applies the kept record locally and resumes sync. `/sync`
 also lists recently resolved conflicts inside the 30-day retention window, and
-the losing version stays hidden. Quarantined fill-ups are reviewed in place and
-corrected through the normal edit form or discarded in milestone 3. See
-[spec 0019](specs/0019-local-first-optional-sync.md).
+the losing version stays hidden. Quarantined fill-ups are reviewed in place:
+Correct opens the normal edit form from `/sync`, which explains the quarantine
+and allows saving an unrelated correction while the server rechecks the whole
+log, and Discard is a confirmed normal delete that queues offline after the
+first sync. The entry stays out of totals and charts until the server accepts
+it. See [spec 0019](specs/0019-local-first-optional-sync.md).
 
 A prototype **service map** on the vehicle screen shows a licensed glTF
 exterior with numbered service points, a translucent skeleton mode, and engine,
@@ -329,8 +332,7 @@ keyboard and screen-reader order. See
 
 **Open**
 
-- The quarantine review UI (sync milestone 3), including the final copy and
-  empty states.
+- Background/service-worker sync while the app is closed.
 
 ## 10. Content and tone
 

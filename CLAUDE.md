@@ -137,6 +137,17 @@ cp .env.example .env
   `/sync/conflicts/:conflictId` reads the local conflict mirror; resolving is
   server truth applied locally with no outbox operation, and it clears the
   kept record's conflict state so editing resumes.
+- **Quarantine review.** Quarantine is server-owned through
+  `fill_up.quarantined_at`/`quarantine_reason`; there is no quarantine entity
+  or route. Default reads exclude quarantined rows, while `/sync` and the edit
+  form use `include_quarantined`. `/sync` Correct opens the normal edit route
+  with `?from=sync`; a still-quarantined row is editable and the server
+  revalidates the whole log, so the form skips only its client-side
+  odometer-order comparison. The local row keeps the flag until the push
+  result; never clear it optimistically. Discard is a confirmed normal delete
+  (local delete plus queued delete after `sync_ready`, so it works offline)
+  and is refused for a record whose local sync state is `conflict`; review the
+  conflict first.
 - **Domain scope.** Vehicles are implemented end to end: `/api/v1/vehicles`
   on the backend and the frontend Vehicles screen (list, create, edit,
   archive, restore, permanent delete, and the app-wide units setting). Do not

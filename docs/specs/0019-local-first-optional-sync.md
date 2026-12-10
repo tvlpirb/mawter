@@ -1,6 +1,6 @@
 # 0019. Local-first workspace and optional sync
 
-- Status: In progress
+- Status: Shipped
 - Date: 2026-12-10
 - Related ADRs: [0011 — Local-first offline sync](../decisions/0011-local-first-offline-sync.md)
   (superseded), [0012 — Authentication and data isolation](../decisions/0012-authentication-and-data-isolation.md),
@@ -23,7 +23,7 @@ and move data between devices rather than a prerequisite for using the app.
 This extends [spec 0004](0004-offline-sync.md), whose cache-and-queue phase is
 already in place.
 
-**Current state (2026-12-10, phases 1–2 and phase 3 milestone 1 implemented):**
+**Current state (2026-12-10, all phases implemented):**
 
 - First launch offers **Use on this device** or **Sign in to sync**; the choice
   is stored and is not asked again. Without a Clerk key the account option is
@@ -77,9 +77,13 @@ already in place.
   list. Same-record conflicts open a responsive field diff at
   `/sync/conflicts/:conflictId`; keeping either side applies the server's
   resolution locally, clears the edit block, invalidates queries, and resumes
-  sync. Home and the vehicle screen show inline review banners. Quarantine
-  Correct/Discard actions and membership/role edge cases remain for milestone
-  3.
+  sync. Home and the vehicle screen show inline review banners. Quarantined
+  fill-ups can be corrected through the normal edit form (linked as
+  `?from=sync`) or discarded with confirmation; the edit form explains the
+  quarantine and lets the user save an unrelated correction while the server
+  rechecks the log. The viewer, editor, and owner permission matrices,
+  access-version bumps, and quarantine edit/discard paths are covered by
+  backend tests.
 
 ## Goals
 
@@ -139,7 +143,7 @@ already in place.
       and are not resolved until the user chooses.
 - [x] Deleting on one device while another edits the same record produces a
       manual delete-versus-edit review, not a silent loss.
-- [ ] A fill-up whose odometer breaks the merged sequence is quarantined and
+- [x] A fill-up whose odometer breaks the merged sequence is quarantined and
       excluded from totals and charts; the user can resolve or discard it.
 - [x] Sync status distinguishes local-only, pending, synced, conflicted, and
       failed states, with automatic retry on reconnect and a manual retry
@@ -148,7 +152,7 @@ already in place.
       and review banners on Home and the vehicle screen.
 - [x] A same-record conflict opens a responsive side-by-side field diff;
       choosing a version resolves it and resumes sync.
-- [ ] A quarantined fill-up can be corrected in the normal edit form or
+- [x] A quarantined fill-up can be corrected in the normal edit form or
       discarded with confirmation; it stays out of totals until resolved.
 - [x] The losing version of a resolved conflict is hidden and retained for
       30 days, then purged.
@@ -177,8 +181,9 @@ already in place.
    tombstones, pull/push/resolve, conflict storage, quarantine, access
    versions, the local-first account switch, and `/sync` status/pending/failed
    plus counts. Milestone 2 (conflict diff, resolved history, and review
-   banners) implemented 2026-12-10. Milestone 3 (quarantine review and access
-   edge cases) remains.*
+   banners) implemented 2026-12-10. Milestone 3 (quarantine Correct/Discard,
+   the quarantine-aware edit form, and access-edge-case coverage) implemented
+   2026-12-10; phase 3 is complete.*
 
 Each phase should be shippable and useful on its own.
 
@@ -208,9 +213,13 @@ Each phase should be shippable and useful on its own.
   and storage/backup state. Milestone 1 ships the status, pending/failed
   operations, and queue counts; milestone 2 adds the responsive side-by-side
   conflict diff, the read-only resolved history, and inline review banners on
-  Home and the vehicle screen. Quarantined fill-ups can be edited in the normal
-  fill-up form or discarded (milestone 3). The losing conflict version is
-  retained for 30 days, then purged.
+  Home and the vehicle screen. A quarantined fill-up's Correct action opens
+  the normal edit form with `?from=sync`; the form explains the quarantine,
+  skips only its client-side odometer-order comparison so an unrelated
+  correction can be saved, and returns to `/sync`, where the server's verdict
+  eventually clears the flag. Discard is a confirmed normal delete (local
+  delete plus a queued delete after `sync_ready`, so it works offline). The
+  losing conflict version is retained for 30 days, then purged.
 - **Access changes:** the server returns an access version and the accessible
   vehicle scope. When either changes, the client resets its cursor, performs a
   full scoped resync, prunes local records outside the scope, and marks
