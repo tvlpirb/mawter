@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from datetime import date as date_type
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
 
 from pydantic import (
@@ -120,6 +121,7 @@ class VehicleRead(VehicleBase):
     archived_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    server_revision: int
 
     @field_serializer("archived_at", "created_at", "updated_at")
     def _serialize_utc(self, value: datetime | None) -> str | None:
@@ -213,10 +215,15 @@ class FillUpRead(FillUpBase):
     vehicle_id: UUID
     created_at: datetime
     updated_at: datetime
+    server_revision: int
+    quarantined_at: datetime | None
+    quarantine_reason: str | None
 
-    @field_serializer("created_at", "updated_at")
-    def _serialize_utc(self, value: datetime) -> str:
+    @field_serializer("created_at", "updated_at", "quarantined_at")
+    def _serialize_utc(self, value: datetime | None) -> str | None:
         """Serialize timestamps as RFC 3339 UTC strings, even from SQLite."""
+        if value is None:
+            return None
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         return value.isoformat()
@@ -371,6 +378,7 @@ class MaintenanceRecordRead(MaintenanceRecordBase):
     service_types: list[str]
     created_at: datetime
     updated_at: datetime
+    server_revision: int
 
     @field_serializer("created_at", "updated_at")
     def _serialize_utc(self, value: datetime) -> str:
@@ -446,6 +454,7 @@ class MaintenanceReminderRead(BaseModel):
     baseline_odometer_km: float | None
     created_at: datetime
     updated_at: datetime
+    server_revision: int
 
     @field_serializer("created_at", "updated_at")
     def _serialize_utc(self, value: datetime) -> str:
@@ -458,3 +467,213 @@ class MaintenanceReminderList(BaseModel):
     """Envelope for a maintenance reminder list response."""
 
     items: list[MaintenanceReminderRead]
+
+
+# ---------------------------------------------------------------------------
+# Sync protocol (ADR 0018)
+# ---------------------------------------------------------------------------
+
+
+class SyncEntity(StrEnum):
+    """Entity families carried by pull and push."""
+
+    vehicle = "vehicle"
+    fill_up = "fill_up"
+    maintenance = "maintenance"
+    reminder = "reminder"
+
+
+class SyncAction(StrEnum):
+    """The kind of write a push operation requests."""
+
+    create = "create"
+    update = "update"
+    delete = "delete"
+    archive = "archive"
+    restore = "restore"
+
+
+class SyncResultStatus(StrEnum):
+    """Per-operation push outcome."""
+
+    applied = "applied"
+    duplicate = "duplicate"
+    conflict = "conflict"
+    quarantined = "quarantined"
+    rejected = "rejected"
+
+
+class ConflictChoice(StrEnum):
+    """Which side of a conflict the user chose to keep."""
+
+    server = "server"
+    local = "local"
+
+
+class SyncVehiclePayload(VehicleBase):
+    """Full canonical vehicle snapshot pushed by a device."""
+
+
+class SyncFillUpPayload(FillUpBase):
+    """Full canonical fill-up snapshot pushed by a device."""
+
+
+class SyncMaintenancePayload(MaintenanceRecordBase):
+    """Full canonical maintenance snapshot, including items and services."""
+
+    items: list[MaintenanceItemInput] = Field(default_factory=list)
+    service_types: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("service_types")
+    @classmethod
+    def _clean_types(cls, value: list[str]) -> list[str]:
+        return _clean_service_types(value)
+
+    @model_validator(mode="after")
+    def _include_primary_service(self) -> SyncMaintenancePayload:
+        self.service_types = [
+            self.service_type,
+            *(value for value in self.service_types if value != self.service_type),
+        ]
+        return self
+
+
+class SyncReminderPayload(MaintenanceReminderBase):
+    """Full canonical reminder snapshot pushed by a device."""
+
+
+class SyncOperation(BaseModel):
+    """One idempotent outbox operation in a push batch."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation_id: UUID
+    entity: SyncEntity
+    action: SyncAction
+    entity_id: UUID
+    vehicle_id: UUID | None = None
+    base_revision: int | None = Field(default=None, ge=0)
+    payload: dict[str, Any] | None = None
+
+
+class SyncPushRequest(BaseModel):
+    """A capped batch of outbox operations."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operations: list[SyncOperation] = Field(max_length=50)
+
+
+class SyncConflictRead(BaseModel):
+    """A server-owned conflict, mirrored by every device."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: UUID
+    entity: SyncEntity
+    entity_id: UUID
+    vehicle_id: UUID | None
+    action: str
+    base_revision: int | None
+    server_revision: int | None
+    server_deleted: bool
+    incoming_deleted: bool
+    server_payload: dict[str, Any] | None
+    incoming_payload: dict[str, Any] | None
+    status: str
+    resolution: str | None
+    resolved_at: datetime | None
+    created_at: datetime
+
+    @field_serializer("resolved_at", "created_at")
+    def _serialize_utc(self, value: datetime | None) -> str | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class SyncOperationResult(BaseModel):
+    """Outcome of one pushed operation."""
+
+    operation_id: UUID
+    entity: SyncEntity
+    entity_id: UUID
+    status: SyncResultStatus
+    code: str | None = None
+    message: str | None = None
+    record: dict[str, Any] | None = None
+    revision: int | None = None
+    conflict: SyncConflictRead | None = None
+
+
+class SyncPushResponse(BaseModel):
+    """Per-operation results; conflicts still return 200."""
+
+    results: list[SyncOperationResult]
+
+
+class SyncChange(BaseModel):
+    """One changed record in a pull page."""
+
+    entity: SyncEntity
+    id: UUID
+    vehicle_id: UUID | None
+    revision: int
+    deleted: bool
+    payload: dict[str, Any] | None
+
+
+class SyncResolvedSummary(BaseModel):
+    """A resolved conflict summary, retained for the review history."""
+
+    id: UUID
+    entity: SyncEntity
+    entity_id: UUID
+    action: str
+    choice: ConflictChoice
+    resolved_at: datetime
+
+    @field_serializer("resolved_at")
+    def _serialize_utc(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class SyncPullResponse(BaseModel):
+    """An incremental page plus the review queue snapshot."""
+
+    changes: list[SyncChange]
+    next_cursor: int
+    has_more: bool
+    access_version: int
+    scope: list[UUID]
+    reset_required: bool
+    conflicts: list[SyncConflictRead]
+    resolved_conflicts: list[SyncResolvedSummary]
+    retention_cutoff: datetime
+
+    @field_serializer("retention_cutoff")
+    def _serialize_utc(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class ConflictResolveRequest(BaseModel):
+    """The user's chosen side of a conflict."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    choice: ConflictChoice
+
+
+class ConflictResolution(BaseModel):
+    """Result of resolving a conflict."""
+
+    conflict: SyncConflictRead
+    record: dict[str, Any] | None
+    deleted: bool
+    revision: int | None

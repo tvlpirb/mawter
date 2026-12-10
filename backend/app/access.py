@@ -12,7 +12,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db import get_session
@@ -40,17 +40,22 @@ class VehicleAccess:
 
 
 def accessible_vehicles_query(user: User):
-    """Restrict a vehicle query to those the user owns or is a member of."""
+    """Restrict a vehicle query to live vehicles the user owns or shares."""
     member_vehicle_ids = select(VehicleMember.vehicle_id).where(VehicleMember.user_id == user.id)
     return select(Vehicle).where(
-        or_(Vehicle.owner_id == user.id, Vehicle.id.in_(member_vehicle_ids))
+        Vehicle.deleted_at.is_(None),
+        or_(Vehicle.owner_id == user.id, Vehicle.id.in_(member_vehicle_ids)),
     )
 
 
 def get_vehicle_access(session: Session, user: User, vehicle_id: UUID) -> VehicleAccess:
-    """Return the vehicle and the user's role, or raise 404."""
+    """Return the vehicle and the user's role, or raise 404.
+
+    A tombstoned vehicle is treated as absent so every read and write path
+    hides it; sync learns about the deletion through an access reset.
+    """
     vehicle = session.get(Vehicle, vehicle_id)
-    if vehicle is None:
+    if vehicle is None or vehicle.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found")
     if vehicle.owner_id == user.id:
         return VehicleAccess(vehicle=vehicle, role="owner")
@@ -60,6 +65,30 @@ def get_vehicle_access(session: Session, user: User, vehicle_id: UUID) -> Vehicl
         return VehicleAccess(vehicle=vehicle, role=member.role)
 
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found")
+
+
+def bump_user_access_versions(session: Session, user_ids: set[UUID]) -> None:
+    """Increment the access version for each user whose scope changed."""
+    if not user_ids:
+        return
+    session.execute(
+        update(User).where(User.id.in_(user_ids)).values(access_version=User.access_version + 1)
+    )
+
+
+def vehicle_access_user_ids(session: Session, vehicle: Vehicle) -> set[UUID]:
+    """The owner and every member who can see a vehicle's records."""
+    user_ids = set(
+        session.scalars(select(VehicleMember.user_id).where(VehicleMember.vehicle_id == vehicle.id))
+    )
+    if vehicle.owner_id is not None:
+        user_ids.add(vehicle.owner_id)
+    return user_ids
+
+
+def bump_vehicle_access_versions(session: Session, vehicle: Vehicle) -> None:
+    """Signal an access-scope change to every device that can see a vehicle."""
+    bump_user_access_versions(session, vehicle_access_user_ids(session, vehicle))
 
 
 def require_write(access: VehicleAccess) -> VehicleAccess:

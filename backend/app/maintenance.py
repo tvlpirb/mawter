@@ -12,7 +12,14 @@ from sqlalchemy.orm import Session
 from app.access import get_vehicle_access, require_write
 from app.auth import get_current_user
 from app.db import get_session
-from app.models import MaintenanceItem, MaintenanceRecord, MaintenanceRecordService, User
+from app.models import (
+    MaintenanceItem,
+    MaintenanceRecord,
+    MaintenanceRecordService,
+    User,
+    utcnow,
+)
+from app.revisions import next_revision
 from app.schemas import (
     MaintenanceRecordCreate,
     MaintenanceRecordList,
@@ -42,9 +49,9 @@ def _record_cost(cost: float | None, items: list[dict]) -> float | None:
 
 
 def _get_record(session: Session, vehicle_id: UUID, record_id: UUID) -> MaintenanceRecord:
-    """Return a maintenance record scoped to ``vehicle_id`` or raise a 404."""
+    """Return a live maintenance record scoped to ``vehicle_id`` or raise 404."""
     record = session.get(MaintenanceRecord, record_id)
-    if record is None or record.vehicle_id != vehicle_id:
+    if record is None or record.vehicle_id != vehicle_id or record.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Maintenance record not found",
@@ -60,7 +67,10 @@ def list_maintenance(
     get_vehicle_access(session, user, vehicle_id)
     entries = session.scalars(
         select(MaintenanceRecord)
-        .where(MaintenanceRecord.vehicle_id == vehicle_id)
+        .where(
+            MaintenanceRecord.vehicle_id == vehicle_id,
+            MaintenanceRecord.deleted_at.is_(None),
+        )
         .order_by(
             MaintenanceRecord.performed_at.desc(),
             MaintenanceRecord.odometer_km.desc(),
@@ -82,6 +92,7 @@ def create_maintenance(
     session: SessionDependency,
 ) -> MaintenanceRecord:
     """Create a maintenance record, idempotent when an id is supplied."""
+    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     data = payload.model_dump()
     record_id = data.pop("id", None)
@@ -96,9 +107,27 @@ def create_maintenance(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Maintenance record not found",
                 )
+            if existing.deleted_at is None:
+                return existing
+            # A create replayed after its response was lost resurrects the
+            # tombstone with the submitted payload.
+            for field, value in data.items():
+                setattr(existing, field, value)
+            existing.items = [
+                MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items
+            ]
+            existing.services = [
+                MaintenanceRecordService(service_type=service_type)
+                for service_type in service_types
+            ]
+            existing.deleted_at = None
+            existing.revision = revision
+            session.commit()
+            session.refresh(existing)
             return existing
     record = MaintenanceRecord(
         vehicle_id=vehicle_id,
+        revision=revision,
         **data,
         items=[MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items],
         services=[
@@ -125,6 +154,7 @@ def update_maintenance(
     session: SessionDependency,
 ) -> MaintenanceRecord:
     """Apply a partial update to a maintenance record."""
+    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     record = _get_record(session, vehicle_id, record_id)
     changes = payload.model_dump(exclude_unset=True)
@@ -153,6 +183,8 @@ def update_maintenance(
 
     for field, value in changes.items():
         setattr(record, field, value)
+    # Child-only edits still bump the parent so other devices pull them.
+    record.revision = revision
     session.commit()
     session.refresh(record)
     return record
@@ -169,9 +201,11 @@ def delete_maintenance(
     user: UserDependency,
     session: SessionDependency,
 ) -> Response:
-    """Delete a maintenance record."""
+    """Delete a maintenance record (a tombstone while sync needs it)."""
+    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     record = _get_record(session, vehicle_id, record_id)
-    session.delete(record)
+    record.deleted_at = utcnow()
+    record.revision = revision
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

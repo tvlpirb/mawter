@@ -272,10 +272,10 @@ def test_update_replaces_and_clears_items(client: TestClient) -> None:
     assert cleared.json()["cost"] == 75
 
 
-def test_deleting_a_record_cascades_items(app: FastAPI, client: TestClient) -> None:
+def test_deleting_a_record_tombstones_it(app: FastAPI, client: TestClient) -> None:
     from sqlalchemy import func, select
 
-    from app.models import MaintenanceItem
+    from app.models import MaintenanceItem, MaintenanceRecord
 
     vehicle = _vehicle(client)
     record = _record(
@@ -289,9 +289,12 @@ def test_deleting_a_record_cascades_items(app: FastAPI, client: TestClient) -> N
         == 204
     )
 
+    assert client.get(f"/api/v1/vehicles/{vehicle['id']}/maintenance").json()["items"] == []
     with app.state.session_factory() as session:
+        row = session.get(MaintenanceRecord, UUID(record["id"]))
         count = session.scalar(select(func.count()).select_from(MaintenanceItem))
-    assert count == 0
+    assert row is not None and row.deleted_at is not None
+    assert count == 1  # children stay with the tombstone until the client prunes
 
 
 def test_service_types_default_to_the_primary(client: TestClient) -> None:
@@ -377,15 +380,18 @@ def test_update_rejects_empty_or_null_service_types(
     assert response.status_code == 422
 
 
-def test_deleting_a_record_cascades_service_types(app: FastAPI, client: TestClient) -> None:
+def test_deleting_a_record_tombstones_service_types(app: FastAPI, client: TestClient) -> None:
     from sqlalchemy import func, select
 
-    from app.models import MaintenanceRecordService
+    from app.models import MaintenanceRecord, MaintenanceRecordService
 
     vehicle = _vehicle(client)
     record = _record(client, vehicle["id"], service_types=["oil_filter"])
     client.delete(f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}")
 
+    assert client.get(f"/api/v1/vehicles/{vehicle['id']}/maintenance").json()["items"] == []
     with app.state.session_factory() as session:
+        row = session.get(MaintenanceRecord, UUID(record["id"]))
         count = session.scalar(select(func.count()).select_from(MaintenanceRecordService))
-    assert count == 0
+    assert row is not None and row.deleted_at is not None
+    assert count == 2  # the primary and the additional service stay on the tombstone

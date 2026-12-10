@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from app.access import get_vehicle_access, require_write
 from app.auth import get_current_user
 from app.db import get_session
-from app.models import MaintenanceReminder, User, Vehicle
+from app.models import MaintenanceReminder, User, Vehicle, utcnow
+from app.revisions import next_revision
 from app.schemas import (
     MaintenanceReminderCreate,
     MaintenanceReminderList,
@@ -29,7 +30,7 @@ UserDependency = Annotated[User, Depends(get_current_user)]
 
 def _get_reminder(session: Session, vehicle_id: UUID, reminder_id: UUID) -> MaintenanceReminder:
     reminder = session.get(MaintenanceReminder, reminder_id)
-    if reminder is None or reminder.vehicle_id != vehicle_id:
+    if reminder is None or reminder.vehicle_id != vehicle_id or reminder.deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Maintenance reminder not found",
@@ -47,6 +48,7 @@ def _assert_unique_service_type(
         select(MaintenanceReminder).where(
             MaintenanceReminder.vehicle_id == vehicle_id,
             MaintenanceReminder.service_type == service_type,
+            MaintenanceReminder.deleted_at.is_(None),
         )
     )
     if existing is not None and existing.id != exclude_id:
@@ -73,7 +75,10 @@ def list_reminders(
     get_vehicle_access(session, user, vehicle_id)
     entries = session.scalars(
         select(MaintenanceReminder)
-        .where(MaintenanceReminder.vehicle_id == vehicle_id)
+        .where(
+            MaintenanceReminder.vehicle_id == vehicle_id,
+            MaintenanceReminder.deleted_at.is_(None),
+        )
         .order_by(MaintenanceReminder.service_type.asc())
     )
     return MaintenanceReminderList(items=list(entries))
@@ -91,6 +96,7 @@ def create_reminder(
     session: SessionDependency,
 ) -> MaintenanceReminder:
     """Create a reminder, defaulting its baseline from the vehicle."""
+    revision = next_revision(session)
     vehicle = require_write(get_vehicle_access(session, user, vehicle_id)).vehicle
     data = payload.model_dump()
     reminder_id = data.pop("id", None)
@@ -102,6 +108,24 @@ def create_reminder(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Maintenance reminder not found",
                 )
+            if existing.deleted_at is None:
+                return existing
+            # A create replayed after its response was lost resurrects the
+            # tombstone with the submitted payload.
+            _assert_unique_service_type(
+                session, vehicle_id, payload.service_type, exclude_id=reminder_id
+            )
+            default_at, default_km = _default_baseline(vehicle)
+            if data["baseline_at"] is None:
+                data["baseline_at"] = default_at
+            if data["baseline_odometer_km"] is None and payload.baseline_at is None:
+                data["baseline_odometer_km"] = default_km
+            for field, value in data.items():
+                setattr(existing, field, value)
+            existing.deleted_at = None
+            existing.revision = revision
+            session.commit()
+            session.refresh(existing)
             return existing
 
     _assert_unique_service_type(session, vehicle_id, payload.service_type)
@@ -111,7 +135,7 @@ def create_reminder(
     if data["baseline_odometer_km"] is None and payload.baseline_at is None:
         data["baseline_odometer_km"] = default_km
 
-    reminder = MaintenanceReminder(vehicle_id=vehicle_id, **data)
+    reminder = MaintenanceReminder(vehicle_id=vehicle_id, revision=revision, **data)
     if reminder_id is not None:
         reminder.id = reminder_id
     session.add(reminder)
@@ -132,6 +156,7 @@ def update_reminder(
     session: SessionDependency,
 ) -> MaintenanceReminder:
     """Apply a partial update to a reminder."""
+    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     reminder = _get_reminder(session, vehicle_id, reminder_id)
     changes = payload.model_dump(exclude_unset=True)
@@ -151,6 +176,7 @@ def update_reminder(
 
     for field, value in changes.items():
         setattr(reminder, field, value)
+    reminder.revision = revision
     session.commit()
     session.refresh(reminder)
     return reminder
@@ -167,9 +193,11 @@ def delete_reminder(
     user: UserDependency,
     session: SessionDependency,
 ) -> Response:
-    """Delete a reminder."""
+    """Delete a reminder (a tombstone while sync needs it)."""
+    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     reminder = _get_reminder(session, vehicle_id, reminder_id)
-    session.delete(reminder)
+    reminder.deleted_at = utcnow()
+    reminder.revision = revision
     session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

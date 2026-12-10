@@ -4,8 +4,8 @@ info:
   version: 0.2.0
   description: |
     Contract for the drive-IQ backend. This document is the authoritative,
-    hand-written description of the HTTP API. It covers the health endpoint
-    and the first domain resource, vehicles.
+    hand-written description of the HTTP API. It covers health, accounts,
+    vehicles, fill-ups, maintenance, and the incremental sync endpoints.
 servers:
   - url: http://localhost:8000
     description: Local development
@@ -17,6 +17,7 @@ tags:
   - name: vehicles
   - name: fill-ups
   - name: maintenance
+  - name: sync
 paths:
   /health:
     get:
@@ -215,8 +216,18 @@ paths:
       description: |
         Returns the vehicle's fill-ups newest first: date descending, then
         odometer descending. Fuel economy is derived client-side, not returned.
+        Quarantined entries (which broke the merged odometer sequence) are
+        excluded unless `include_quarantined=true`.
       tags:
         - fill-ups
+      parameters:
+        - name: include_quarantined
+          in: query
+          required: false
+          description: Include fill-ups awaiting review. Defaults to false.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: The vehicle's fill-ups.
@@ -449,6 +460,9 @@ paths:
     delete:
       operationId: deleteMaintenance
       summary: Delete a maintenance record
+      description: |
+        The record becomes a tombstone so other devices can delete it. Repeating
+        the delete returns 404.
       tags:
         - maintenance
       responses:
@@ -456,6 +470,131 @@ paths:
           description: Maintenance record deleted.
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/sync/pull:
+    get:
+      operationId: pullChanges
+      summary: Pull incremental changes
+      description: |
+        Returns records changed after `cursor`, plus the open and recently
+        resolved conflict queues and the caller's accessible vehicle scope.
+        The cursor is opaque; `next_cursor` is normally passed back verbatim.
+        A missing cursor and access version is a normal first pull. When the
+        caller's `access_version` differs from the current one (or the cursor
+        is invalid), the response has `reset_required: true`, no changes, and
+        the current scope; the client prunes to that scope, resets its cursor,
+        and pulls again. Vehicle deletions are never delivered as changes.
+        Resolved conflict summaries and operation receipts older than the
+        retention cutoff are purged during the pull.
+      tags:
+        - sync
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the previous pull's `next_cursor`.
+          schema:
+            type: string
+        - name: access_version
+          in: query
+          required: false
+          description: The access version reported by the last pull.
+          schema:
+            type: integer
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          description: Maximum changes per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 500
+      responses:
+        "200":
+          description: An incremental page and review queue snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncPullResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/sync/push:
+    post:
+      operationId: pushOperations
+      summary: Push a batch of outbox operations
+      description: |
+        Applies up to 50 idempotent operations, each in its own savepoint, and
+        returns one result per operation. A batch containing conflicts or
+        rejections still returns 200. Each operation carries a stable
+        `operation_id`; replaying it returns the stored result. Payloads are
+        full canonical snapshots, not patches.
+      tags:
+        - sync
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncPushRequest"
+      responses:
+        "200":
+          description: Per-operation results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncPushResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: The batch exceeds the size limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/sync/conflicts/{conflict_id}/resolve:
+    parameters:
+      - $ref: "#/components/parameters/SyncConflictId"
+    post:
+      operationId: resolveConflict
+      summary: Resolve a same-record conflict
+      description: |
+        Keeps the server version (`server`) or applies the device's stored
+        incoming snapshot (`local`). Repeating the same choice is idempotent;
+        choosing the other side after resolution returns 409. If the record
+        changed since the conflict was recorded, a local resolution returns
+        409 with the current server version.
+      tags:
+        - sync
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConflictResolveRequest"
+      responses:
+        "200":
+          description: The resolved conflict and the kept record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictResolution"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The server record changed, or the conflict was already resolved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncStaleConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 components:
   securitySchemes:
     bearerAuth:
@@ -496,6 +635,14 @@ components:
       in: path
       required: true
       description: Maintenance reminder UUID.
+      schema:
+        type: string
+        format: uuid
+    SyncConflictId:
+      name: conflict_id
+      in: path
+      required: true
+      description: Sync conflict UUID.
       schema:
         type: string
         format: uuid
@@ -586,6 +733,7 @@ components:
         - archived_at
         - created_at
         - updated_at
+        - server_revision
       properties:
         id:
           type: string
@@ -624,6 +772,10 @@ components:
         updated_at:
           type: string
           format: date-time
+        server_revision:
+          type: integer
+          minimum: 1
+          description: Server-assigned revision used as the base for updates.
     VehicleCreate:
       type: object
       additionalProperties: false
@@ -716,6 +868,9 @@ components:
         - notes
         - created_at
         - updated_at
+        - server_revision
+        - quarantined_at
+        - quarantine_reason
       properties:
         id:
           type: string
@@ -749,6 +904,17 @@ components:
         updated_at:
           type: string
           format: date-time
+        server_revision:
+          type: integer
+          minimum: 1
+          description: Server-assigned revision used as the base for updates.
+        quarantined_at:
+          type: [string, "null"]
+          format: date-time
+          description: Set when the merged log put this entry out of order.
+        quarantine_reason:
+          type: [string, "null"]
+          description: Why the entry is quarantined.
     FillUpCreate:
       type: object
       additionalProperties: false
@@ -872,6 +1038,7 @@ components:
         - items
         - created_at
         - updated_at
+        - server_revision
       properties:
         id:
           type: string
@@ -915,6 +1082,10 @@ components:
         updated_at:
           type: string
           format: date-time
+        server_revision:
+          type: integer
+          minimum: 1
+          description: Server-assigned revision used as the base for updates.
     MaintenanceRecordCreate:
       type: object
       additionalProperties: false
@@ -1028,6 +1199,7 @@ components:
         - baseline_odometer_km
         - created_at
         - updated_at
+        - server_revision
       properties:
         id:
           type: string
@@ -1060,6 +1232,10 @@ components:
         updated_at:
           type: string
           format: date-time
+        server_revision:
+          type: integer
+          minimum: 1
+          description: Server-assigned revision used as the base for updates.
     MaintenanceReminderCreate:
       type: object
       additionalProperties: false
@@ -1157,3 +1333,328 @@ components:
         cost:
           type: number
           minimum: 0
+
+    SyncEntity:
+      type: string
+      enum:
+        - vehicle
+        - fill_up
+        - maintenance
+        - reminder
+    SyncAction:
+      type: string
+      enum:
+        - create
+        - update
+        - delete
+        - archive
+        - restore
+    SyncResultStatus:
+      type: string
+      enum:
+        - applied
+        - duplicate
+        - conflict
+        - quarantined
+        - rejected
+    ConflictChoice:
+      type: string
+      enum:
+        - server
+        - local
+    SyncOperation:
+      type: object
+      additionalProperties: false
+      required:
+        - operation_id
+        - entity
+        - action
+        - entity_id
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+          description: Stable idempotency key for this outbox operation.
+        entity:
+          $ref: "#/components/schemas/SyncEntity"
+        action:
+          $ref: "#/components/schemas/SyncAction"
+        entity_id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: [string, "null"]
+          format: uuid
+          description: Required for child entities; ignored for vehicles.
+        base_revision:
+          type: [integer, "null"]
+          minimum: 0
+          description: The revision the edit was based on; null for creates.
+        payload:
+          type: [object, "null"]
+          additionalProperties: true
+          description: >
+            Full canonical snapshot of the record's mutable fields. Required
+            for create/update/archive/restore; omitted for delete.
+    SyncPushRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - operations
+      properties:
+        operations:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/SyncOperation"
+    SyncConflict:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - entity
+        - entity_id
+        - vehicle_id
+        - action
+        - base_revision
+        - server_revision
+        - server_deleted
+        - incoming_deleted
+        - server_payload
+        - incoming_payload
+        - status
+        - resolution
+        - resolved_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        entity:
+          $ref: "#/components/schemas/SyncEntity"
+        entity_id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: [string, "null"]
+          format: uuid
+        action:
+          type: string
+        base_revision:
+          type: [integer, "null"]
+        server_revision:
+          type: [integer, "null"]
+        server_deleted:
+          type: boolean
+        incoming_deleted:
+          type: boolean
+        server_payload:
+          type: [object, "null"]
+          additionalProperties: true
+        incoming_payload:
+          type: [object, "null"]
+          additionalProperties: true
+        status:
+          type: string
+          enum:
+            - open
+            - resolved
+        resolution:
+          type: [string, "null"]
+          enum:
+            - server
+            - local
+            - null
+        resolved_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    SyncOperationResult:
+      type: object
+      additionalProperties: false
+      required:
+        - operation_id
+        - entity
+        - entity_id
+        - status
+      properties:
+        operation_id:
+          type: string
+          format: uuid
+        entity:
+          $ref: "#/components/schemas/SyncEntity"
+        entity_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/SyncResultStatus"
+        code:
+          type: [string, "null"]
+          description: >
+            Rejection code: `access_revoked`, `validation_failed`,
+            `not_archived`, or `missing_record`.
+        message:
+          type: [string, "null"]
+        record:
+          type: [object, "null"]
+          additionalProperties: true
+          description: The canonical entity after applied/duplicate/quarantined.
+        revision:
+          type: [integer, "null"]
+        conflict:
+          oneOf:
+            - $ref: "#/components/schemas/SyncConflict"
+            - type: "null"
+    SyncPushResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncOperationResult"
+    SyncChange:
+      type: object
+      additionalProperties: false
+      required:
+        - entity
+        - id
+        - vehicle_id
+        - revision
+        - deleted
+        - payload
+      properties:
+        entity:
+          $ref: "#/components/schemas/SyncEntity"
+        id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: [string, "null"]
+          format: uuid
+        revision:
+          type: integer
+        deleted:
+          type: boolean
+        payload:
+          type: [object, "null"]
+          additionalProperties: true
+          description: The entity representation, or null for a tombstone.
+    SyncResolvedSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - entity
+        - entity_id
+        - action
+        - choice
+        - resolved_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        entity:
+          $ref: "#/components/schemas/SyncEntity"
+        entity_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        choice:
+          $ref: "#/components/schemas/ConflictChoice"
+        resolved_at:
+          type: string
+          format: date-time
+    SyncPullResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - changes
+        - next_cursor
+        - has_more
+        - access_version
+        - scope
+        - reset_required
+        - conflicts
+        - resolved_conflicts
+        - retention_cutoff
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncChange"
+        next_cursor:
+          type: integer
+          minimum: 0
+        has_more:
+          type: boolean
+        access_version:
+          type: integer
+          minimum: 0
+        scope:
+          type: array
+          items:
+            type: string
+            format: uuid
+        reset_required:
+          type: boolean
+        conflicts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncConflict"
+        resolved_conflicts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncResolvedSummary"
+        retention_cutoff:
+          type: string
+          format: date-time
+    ConflictResolveRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - choice
+      properties:
+        choice:
+          $ref: "#/components/schemas/ConflictChoice"
+    ConflictResolution:
+      type: object
+      additionalProperties: false
+      required:
+        - conflict
+        - record
+        - deleted
+        - revision
+      properties:
+        conflict:
+          $ref: "#/components/schemas/SyncConflict"
+        record:
+          type: [object, "null"]
+          additionalProperties: true
+        deleted:
+          type: boolean
+        revision:
+          type: [integer, "null"]
+    SyncStaleConflict:
+      type: object
+      additionalProperties: false
+      required:
+        - detail
+        - record
+        - deleted
+        - revision
+      properties:
+        detail:
+          type: string
+        record:
+          type: [object, "null"]
+          additionalProperties: true
+        deleted:
+          type: boolean
+        revision:
+          type: [integer, "null"]

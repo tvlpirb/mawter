@@ -312,8 +312,12 @@ def test_vehicle_delete_cascades_to_fill_ups(app, client: TestClient) -> None:
     client.post(f"/api/v1/vehicles/{vehicle['id']}/archive")
     assert client.delete(f"/api/v1/vehicles/{vehicle['id']}").status_code == 204
 
+    # The vehicle is tombstoned and hidden; children stay for the client to
+    # prune after the sync access reset.
+    assert client.get(f"/api/v1/vehicles/{vehicle['id']}").status_code == 404
+    assert client.get("/api/v1/vehicles?status=all").json()["items"] == []
     with app.state.session_factory() as session:
         count = session.scalar(
             select(func.count()).select_from(FillUp).where(FillUp.vehicle_id == UUID(vehicle["id"]))
         )
-    assert count == 0
+    assert count == 2

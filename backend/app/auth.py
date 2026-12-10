@@ -101,10 +101,12 @@ def get_current_user(
     session.add(user)
     session.flush()
 
-    # The very first account adopts any pre-ownership data.
+    # The very first account adopts any pre-ownership data. Its access scope
+    # changed, so a device that already synced under this account resyncs.
     user_count = session.scalar(select(func.count()).select_from(User))
     if user_count == 1:
         session.execute(update(Vehicle).where(Vehicle.owner_id.is_(None)).values(owner_id=user.id))
+        user.access_version = (user.access_version or 0) + 1
 
     session.commit()
     session.refresh(user)

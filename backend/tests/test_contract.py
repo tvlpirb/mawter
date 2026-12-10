@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 
 import jsonschema
@@ -292,3 +293,76 @@ def test_maintenance_reminder_payloads_match_contract(client: TestClient) -> Non
         f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders/{reminder['id']}"
     )
     assert deleted.status_code == 204
+
+
+def test_sync_payloads_match_contract(client: TestClient) -> None:
+    contract = _load_contract()
+    vehicle_id = str(uuid.uuid4())
+    operation = {
+        "operation_id": str(uuid.uuid4()),
+        "entity": "vehicle",
+        "action": "create",
+        "entity_id": vehicle_id,
+        "vehicle_id": None,
+        "base_revision": None,
+        "payload": {
+            "name": "Contract sync car",
+            "make": "Honda",
+            "model": "Civic",
+            "year": 2021,
+            "license_plate": None,
+            "starting_odometer_km": None,
+            "notes": None,
+        },
+    }
+
+    pushed = client.post("/api/v1/sync/push", json={"operations": [operation]})
+    assert pushed.status_code == 200, pushed.text
+    body = pushed.json()
+    jsonschema.validate(body, _schema_for(contract, "/api/v1/sync/push", "post", "200"))
+    revision = body["results"][0]["revision"]
+
+    pulled = client.get("/api/v1/sync/pull")
+    assert pulled.status_code == 200
+    jsonschema.validate(pulled.json(), _schema_for(contract, "/api/v1/sync/pull", "get", "200"))
+
+    stale = client.post(
+        "/api/v1/sync/push",
+        json={
+            "operations": [
+                {
+                    **operation,
+                    "operation_id": str(uuid.uuid4()),
+                    "action": "update",
+                    "base_revision": 0,
+                    "payload": {**operation["payload"], "name": "Changed"},
+                }
+            ]
+        },
+    )
+    assert stale.status_code == 200
+    jsonschema.validate(stale.json(), _schema_for(contract, "/api/v1/sync/push", "post", "200"))
+    conflict = stale.json()["results"][0]["conflict"]
+    assert conflict is not None
+    assert revision is not None
+
+    pulled_with_conflict = client.get("/api/v1/sync/pull")
+    jsonschema.validate(
+        pulled_with_conflict.json(),
+        _schema_for(contract, "/api/v1/sync/pull", "get", "200"),
+    )
+
+    resolved = client.post(
+        f"/api/v1/sync/conflicts/{conflict['id']}/resolve",
+        json={"choice": "server"},
+    )
+    assert resolved.status_code == 200, resolved.text
+    jsonschema.validate(
+        resolved.json(),
+        _schema_for(
+            contract,
+            "/api/v1/sync/conflicts/{conflict_id}/resolve",
+            "post",
+            "200",
+        ),
+    )

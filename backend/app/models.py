@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -45,6 +47,11 @@ class User(Base):
     provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Bumped whenever the set of vehicles this user can access changes, so a
+    # syncing device knows to reset its cursor and prune its local scope.
+    access_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -69,6 +76,7 @@ class Vehicle(Base):
         ),
         Index("ix_vehicles_archived_at", "archived_at"),
         Index("ix_vehicles_updated_at", "updated_at"),
+        Index("ix_vehicles_revision", "revision"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -85,12 +93,22 @@ class Vehicle(Base):
     starting_odometer_km: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Server-assigned, globally monotonic revision used by incremental sync.
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # Soft-delete tombstone. Deleted vehicles are out of pull scope; child
+    # tombstones are delivered so other devices can delete them.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
+
+    @property
+    def server_revision(self) -> int:
+        """Revision under the name exposed by the API contract."""
+        return self.revision
 
 
 class FillUp(Base):
@@ -110,6 +128,8 @@ class FillUp(Base):
             "filled_at",
             "odometer_km",
         ),
+        Index("ix_fill_ups_vehicle_revision", "vehicle_id", "revision"),
+        Index("ix_fill_ups_revision", "revision"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -123,12 +143,23 @@ class FillUp(Base):
     is_partial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     station: Mapped[str | None] = mapped_column(String(80), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # A fill-up that entered the log out of odometer order is kept for review
+    # but excluded from statistics until corrected or discarded.
+    quarantined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    quarantine_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
     )
+
+    @property
+    def server_revision(self) -> int:
+        """Revision under the name exposed by the API contract."""
+        return self.revision
 
 
 class VehicleMember(Base):
@@ -174,6 +205,8 @@ class MaintenanceRecord(Base):
             "vehicle_id",
             "performed_at",
         ),
+        Index("ix_maintenance_vehicle_revision", "vehicle_id", "revision"),
+        Index("ix_maintenance_revision", "revision"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -186,6 +219,8 @@ class MaintenanceRecord(Base):
     cost: Mapped[float | None] = mapped_column(Float, nullable=True)
     vendor: Mapped[str | None] = mapped_column(String(80), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
@@ -214,6 +249,11 @@ class MaintenanceRecord(Base):
                 if service.service_type != self.service_type
             ),
         ]
+
+    @property
+    def server_revision(self) -> int:
+        """Revision under the name exposed by the API contract."""
+        return self.revision
 
 
 class MaintenanceRecordService(Base):
@@ -278,8 +318,17 @@ class MaintenanceReminder(Base):
             "baseline_odometer_km IS NULL OR baseline_odometer_km >= 0",
             name="ck_maintenance_reminder_baseline_odometer",
         ),
-        UniqueConstraint("vehicle_id", "service_type", name="uq_maintenance_reminder_service"),
+        Index(
+            "uq_maintenance_reminder_service_active",
+            "vehicle_id",
+            "service_type",
+            unique=True,
+            sqlite_where=text("deleted_at IS NULL"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         Index("ix_maintenance_reminders_vehicle", "vehicle_id"),
+        Index("ix_maintenance_reminders_vehicle_revision", "vehicle_id", "revision"),
+        Index("ix_maintenance_reminders_revision", "revision"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -292,9 +341,85 @@ class MaintenanceReminder(Base):
     due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     baseline_at: Mapped[date] = mapped_column(Date, nullable=False)
     baseline_odometer_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    @property
+    def server_revision(self) -> int:
+        """Revision under the name exposed by the API contract."""
+        return self.revision
+
+
+class SyncCounter(Base):
+    """Single-row globally monotonic revision counter."""
+
+    __tablename__ = "sync_counter"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    value: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class SyncOperation(Base):
+    """A processed push operation, retained for idempotent replay."""
+
+    __tablename__ = "sync_operations"
+    __table_args__ = (
+        UniqueConstraint("user_id", "operation_id", name="uq_sync_operations_user_op"),
+        Index("ix_sync_operations_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    operation_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+
+class SyncConflict(Base):
+    """A same-record conflict awaiting review, or a resolved one held briefly."""
+
+    __tablename__ = "sync_conflicts"
+    __table_args__ = (
+        Index("ix_sync_conflicts_user_resolved", "user_id", "resolved_at"),
+        Index("ix_sync_conflicts_entity", "entity", "entity_id"),
+        Index(
+            "uq_sync_conflicts_open",
+            "user_id",
+            "entity",
+            "entity_id",
+            unique=True,
+            sqlite_where=text("status = 'open'"),
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    entity: Mapped[str] = mapped_column(String(16), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    base_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    server_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    server_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    incoming_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    server_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    incoming_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="open")
+    resolution: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
     )
