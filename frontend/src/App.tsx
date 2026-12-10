@@ -12,11 +12,15 @@ import { AuthContextProvider } from './auth/AuthContextProvider'
 import { setCurrentUserId } from './auth/session'
 import { setAuthTokenGetter } from './auth/token'
 import { CurrencyProvider } from './CurrencyProvider'
+import { LinkWorkspaceGate } from './components/LinkWorkspaceGate'
 import { LoadingState } from './components/PageState'
 import { SignOutDialog } from './components/SignOutDialog'
 import { WorkspaceChoice } from './components/WorkspaceChoice'
 import { hasLocalData } from './data/repository'
 import {
+  WORKSPACE_LINK_EVENT,
+  cancelWorkspaceLink,
+  isWorkspaceLinkPending,
   loadWorkspaceMode,
   saveWorkspaceMode,
   type WorkspaceMode,
@@ -191,12 +195,71 @@ function AuthenticatedApp() {
   )
 }
 
-function App() {
+type AppProps = { clerkKey?: string }
+
+function App({ clerkKey = CLERK_PUBLISHABLE_KEY }: AppProps = {}) {
   const [mode, setMode] = useState<WorkspaceMode | null>(() => loadWorkspaceMode())
+  const [linkPending, setLinkPending] = useState(() => isWorkspaceLinkPending())
+
+  useEffect(() => {
+    const update = () => setLinkPending(isWorkspaceLinkPending())
+    window.addEventListener(WORKSPACE_LINK_EVENT, update)
+    return () => window.removeEventListener(WORKSPACE_LINK_EVENT, update)
+  }, [])
+
+  // A pending link only makes sense in local mode. Clear a stale flag if the
+  // account workspace is already active.
+  useEffect(() => {
+    if (mode !== 'local' && isWorkspaceLinkPending()) {
+      cancelWorkspaceLink()
+    }
+  }, [mode])
 
   const chooseMode = (next: WorkspaceMode) => {
+    cancelWorkspaceLink()
     saveWorkspaceMode(next)
     setMode(next)
+  }
+
+  const cancelLink = () => {
+    cancelWorkspaceLink()
+    setLinkPending(false)
+  }
+
+  const linked = () => {
+    saveWorkspaceMode('account')
+    cancelWorkspaceLink()
+    setLinkPending(false)
+    setMode('account')
+  }
+
+  if (mode === 'local' && linkPending) {
+    if (!clerkKey) {
+      return (
+        <div className="auth-screen">
+          <div className="workspace-choice__card">
+            <p className="auth-screen__brand">drive-IQ</p>
+            <h1>Sign-in isn’t available</h1>
+            <p className="muted">
+              This build has no account configuration. Your local workspace is
+              unchanged.
+            </p>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={cancelLink}
+            >
+              Back to local workspace
+            </button>
+          </div>
+        </div>
+      )
+    }
+    return (
+      <ClerkProvider publishableKey={clerkKey}>
+        <LinkWorkspaceGate onCancel={cancelLink} onLinked={linked} />
+      </ClerkProvider>
+    )
   }
 
   if (mode === 'local') {
@@ -206,20 +269,20 @@ function App() {
   if (mode === null) {
     return (
       <WorkspaceChoice
-        accountAvailable={Boolean(CLERK_PUBLISHABLE_KEY)}
+        accountAvailable={Boolean(clerkKey)}
         onChoose={chooseMode}
       />
     )
   }
 
-  if (!CLERK_PUBLISHABLE_KEY) {
+  if (!clerkKey) {
     // Authentication is not configured (local development without keys).
     // The API still enforces auth; this only skips the client-side gate.
     return <AnonymousApp />
   }
 
   return (
-    <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY}>
+    <ClerkProvider publishableKey={clerkKey}>
       <AuthenticatedApp />
     </ClerkProvider>
   )

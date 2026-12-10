@@ -5,7 +5,7 @@ import { useAppAuth } from '../auth/useAppAuth'
 import { listFillUps, listVehicles } from '../data/repository'
 import {
   isLocalWorkspace,
-  saveWorkspaceMode,
+  requestWorkspaceLink,
 } from '../local/workspace'
 import { usePwaInstall } from '../pwa/install'
 import { useStoragePersistence } from '../pwa/storage'
@@ -48,7 +48,6 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
-  const [signInPrompt, setSignInPrompt] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
 
@@ -60,14 +59,6 @@ export function SettingsPage() {
   const chooseDensity = (id: DensityId) => {
     setDensity(id)
     applyDensity(id)
-  }
-
-  const continueToSignIn = () => {
-    setSignInPrompt(false)
-    // Account linking is a later phase: the local workspace stays in its own
-    // database and is not uploaded. Reloading lets the app gate start Clerk.
-    saveWorkspaceMode('account')
-    window.location.reload()
   }
 
   const storageDescription = (() => {
@@ -174,14 +165,14 @@ export function SettingsPage() {
             <>
               <p className="muted">
                 Using this device. Vehicles, fill-ups, maintenance, and
-                reminders are stored in this browser. They are not uploaded or
-                synced, and linking this workspace to an account is not
-                available yet.
+                reminders are stored in this browser. You can sign in to preview
+                and link this workspace to an account; the on-device copy stays
+                here as a backup.
               </p>
               <button
                 type="button"
                 className="button button--ghost"
-                onClick={() => setSignInPrompt(true)}
+                onClick={requestWorkspaceLink}
                 disabled={!accountAvailable}
               >
                 Sign in to sync
@@ -401,15 +392,6 @@ export function SettingsPage() {
           ))}
         </fieldset>
       </div>
-
-      <ConfirmDialog
-        open={signInPrompt}
-        title="Sign in to sync?"
-        message="Signing in starts a separate account workspace. Data saved on this device stays here and is not uploaded yet; export a CSV from Data if you want to carry it across."
-        confirmLabel="Continue to sign in"
-        onConfirm={continueToSignIn}
-        onCancel={() => setSignInPrompt(false)}
-      />
 
       <ConfirmDialog
         open={pendingImport !== null}

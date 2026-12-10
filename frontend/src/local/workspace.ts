@@ -13,6 +13,14 @@
 export type WorkspaceMode = 'local' | 'account'
 
 export const WORKSPACE_STORAGE_KEY = 'driveiq.workspace'
+export const WORKSPACE_LINK_KEY = 'driveiq.workspace.linkPending'
+export const WORKSPACE_LINK_EVENT = 'driveiq:workspace-link'
+
+function emitLinkChange(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(WORKSPACE_LINK_EVENT))
+  }
+}
 
 function readStoredMode(): WorkspaceMode | null {
   try {
@@ -57,4 +65,34 @@ export function isLocalWorkspace(): boolean {
 /** True for signed-in/account mode, including the legacy unset default. */
 export function isAccountWorkspace(): boolean {
   return loadWorkspaceMode() !== 'local'
+}
+
+/**
+ * The local workspace asked to sign in and link to an account. Persisted so a
+ * Clerk OAuth redirect/reload resumes the flow instead of dropping it.
+ */
+export function isWorkspaceLinkPending(): boolean {
+  try {
+    return localStorage.getItem(WORKSPACE_LINK_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function requestWorkspaceLink(): void {
+  try {
+    localStorage.setItem(WORKSPACE_LINK_KEY, '1')
+  } catch {
+    // The in-session event still lets App open the link flow.
+  }
+  emitLinkChange()
+}
+
+export function cancelWorkspaceLink(): void {
+  try {
+    localStorage.removeItem(WORKSPACE_LINK_KEY)
+  } catch {
+    // Nothing else to do.
+  }
+  emitLinkChange()
 }

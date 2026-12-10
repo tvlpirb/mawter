@@ -5542,3 +5542,137 @@ a:hover {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Account linking from a local workspace */
+.link-workspace {
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+
+.link-workspace__card,
+.link-workspace__signin {
+  width: min(860px, 100%);
+  margin: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-hard, 4px 4px 0 var(--border));
+}
+
+.link-workspace__signin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: min(520px, 100%);
+}
+
+.link-workspace__card h1 {
+  margin: 0.75rem 0 0.5rem;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.link-workspace__lead {
+  margin: 0 0 1rem;
+  max-width: 65ch;
+  color: var(--text);
+}
+
+.link-workspace__summary {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.link-workspace__summary section {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.link-workspace__summary h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.link-workspace__summary p {
+  margin: 0 0 0.4rem;
+}
+
+.link-workspace__counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+
+.link-workspace__counts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px dotted var(--border);
+  padding-bottom: 0.15rem;
+}
+
+.link-workspace__counts dt {
+  color: var(--text);
+}
+
+.link-workspace__counts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-workspace__skips {
+  margin: 0.75rem 0;
+  padding-left: 1.1rem;
+  color: var(--text);
+}
+
+.link-workspace__skips li {
+  margin-bottom: 0.35rem;
+}
+
+.link-workspace__skips strong {
+  color: var(--text-h);
+}
+
+.link-workspace__ack {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.link-workspace__ack input {
+  margin-top: 0.2rem;
+}
+
+.link-workspace__progress {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+  font-weight: 600;
+}
+
+.link-workspace__note {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+}
+
+@media (min-width: 768px) {
+  .link-workspace__summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

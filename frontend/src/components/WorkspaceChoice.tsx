@@ -8,9 +8,8 @@ type Props = {
 
 /**
  * One-time first-launch choice between the on-device workspace and an
- * account. The choice is remembered by the app gate. Account linking for an
- * existing local workspace is not available yet, and the copy says so rather
- * than implying the local data will be uploaded.
+ * account. The choice is remembered by the app gate. A local workspace can be
+ * linked to an account later from Settings, with a merge preview first.
  */
 export function WorkspaceChoice({ accountAvailable, onChoose }: Props) {
   return (
@@ -29,7 +28,8 @@ export function WorkspaceChoice({ accountAvailable, onChoose }: Props) {
             <p>
               No account or connection needed. Vehicles, fill-ups, maintenance,
               and reminders are stored in this browser only. This is not backed
-              up automatically — export a CSV from Settings to keep a copy.
+              up automatically — export a CSV from Settings, or link it to an
+              account later.
             </p>
             <button
               type="button"
@@ -44,9 +44,9 @@ export function WorkspaceChoice({ accountAvailable, onChoose }: Props) {
             <h2>Sign in to sync</h2>
             {accountAvailable ? (
               <p>
-                Use an account to keep your log across devices. Signing in
-                later from Settings starts a separate account workspace; the
-                local workspace is not uploaded yet.
+                Use an account to keep your log across devices. If you already
+                have an on-device workspace, Settings can preview and link it
+                to your account; the account's existing records are kept.
               </p>
             ) : (
               <p>

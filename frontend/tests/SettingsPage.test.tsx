@@ -3,10 +3,15 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { AuthContextProvider } from '../src/auth/AuthContextProvider'
+import {
+  WORKSPACE_LINK_KEY,
+  WORKSPACE_STORAGE_KEY,
+} from '../src/local/workspace'
 import { SettingsPage } from '../src/pages/SettingsPage'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   localStorage.clear()
   const root = document.documentElement
   delete root.dataset.theme
@@ -74,6 +79,24 @@ describe('Settings sign out', () => {
   })
 })
 
+
+describe('Settings local workspace linking', () => {
+  it('starts the link flow without changing the workspace mode', () => {
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, 'local')
+    vi.stubEnv('VITE_CLERK_PUBLISHABLE_KEY', 'pk_test_settings')
+
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to sync' }))
+
+    expect(localStorage.getItem(WORKSPACE_LINK_KEY)).toBe('1')
+    expect(localStorage.getItem(WORKSPACE_STORAGE_KEY)).toBe('local')
+  })
+})
 
 describe('Settings about', () => {
   it('shows the application version', () => {
