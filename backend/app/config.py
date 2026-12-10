@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # Where content-addressed attachment files are stored. Relative paths are
     # resolved from the backend working directory.
     attachment_storage_dir: str = "var/attachments"
+    # Built PWA directory served by the API in production. Relative paths are
+    # resolved from the backend working directory; a missing directory leaves
+    # the API headless (development uses Vite).
+    frontend_dist_dir: str = "static"
 
     @field_validator("cors_origins", "admin_emails", "admin_user_ids", mode="before")
     @classmethod

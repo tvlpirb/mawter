@@ -462,7 +462,8 @@ keyboard and screen-reader order. See
 | [0026](decisions/0026-admin-controlled-registration-and-invites.md) | Accepted | Admin-controlled registration and invite codes |
 | [0027](decisions/0027-admin-allowlist-verified-user-ids.md) | Accepted | Admin allowlist uses verified user IDs |
 | [0028](decisions/0028-clerk-webhooks-account-lifecycle.md) | Accepted | Clerk webhooks for account lifecycle |
-| [0029](decisions/0029-single-host-podman-deployment.md) | Accepted | Single-host Podman deployment behind Nginx Proxy Manager |
+| [0029](decisions/0029-single-host-podman-deployment.md) | Superseded | Single-host Podman deployment behind Nginx Proxy Manager |
+| [0030](decisions/0030-api-served-pwa-single-container.md) | Accepted | API-served PWA in a single container |
 
 Pending ADR candidates:
 

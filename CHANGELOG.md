@@ -48,11 +48,12 @@ All notable changes to Mawter are recorded here. The format follows
   the display name and verified primary email, and deleting a Clerk account
   removes the Mawter account and its data. A tombstone prevents an unexpired
   token from recreating the deleted subject.
-- Production deployment scaffolding for a single Arch Linux host: API and PWA
-  Containerfiles, a Caddy web leaf with same-origin API proxying, rootless
-  Podman Quadlet templates, a host build/deploy script with migrations,
-  health checks and database backups, plus backup timer units and Nginx Proxy
-  Manager/Clerk setup documentation.
+- Production deployment scaffolding for a single Arch Linux host: one image
+  that builds the PWA and serves it from FastAPI with SPA fallback and cache
+  headers, a rootless Podman Quadlet, a host build/deploy script with
+  migrations, health checks and database backups, plus backup timer units and
+  Nginx Proxy Manager/Clerk setup documentation. Runtime data defaults under
+  the deploy user's home rather than `/srv`.
 
 ### Changed
 

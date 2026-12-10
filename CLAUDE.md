@@ -85,12 +85,14 @@ cp .env.example .env
   file via `envDir: ".."`. Never commit `.env`.
 - **Production deployment.** The target is one Arch Linux host running
   rootless Podman with user lingering and Nginx Proxy Manager terminating TLS
-  for `mawter.skrollr.com`. `deploy/` owns the API/web Containerfiles, the
-  Caddy web leaf, Quadlet templates, env examples, and the deploy/backup
-  scripts. Until a registry exists, the host builds tagged images from a clean
-  git ref; never deploy from a dirty checkout. SQLite and attachments live
-  under `/srv/mawter/data`, the API is unpublished, migrations run explicitly
-  before restart, and only one API replica is valid (ADR 0029, spec 0024).
+  for `mawter.skrollr.com`. One API image contains FastAPI and the built PWA;
+  FastAPI serves the SPA fallback and assets, while `/api`, `/health`, and
+  `/webhooks` stay reserved. `deploy/` owns the Containerfile, Quadlet
+  template, env examples, and deploy/backup scripts. Until a registry exists,
+  the host builds tagged images from a clean git ref; never deploy from a
+  dirty checkout. Runtime data defaults under `$HOME/containers/mawter`,
+  migrations run explicitly before restart, only one API replica is valid,
+  and the API port is published only for NPM (ADR 0030, spec 0024).
 - **Path-filtered CI.** `backend-ci.yml` runs for `backend/**`,
   `docs/openapi.yaml`, and itself; `frontend-ci.yml` runs for `frontend/**`
   and itself. Do not mark them required until an always-run aggregator job

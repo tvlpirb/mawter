@@ -1,14 +1,14 @@
 [Unit]
-Description=Mawter API
+Description=Mawter API and PWA
 After=network-online.target
 Wants=network-online.target
 
 [Container]
 Image=@@API_IMAGE@@
 ContainerName=mawter-api
-Network=mawter.network
 EnvironmentFile=@@ENV_FILE@@
 Volume=@@DATA_DIR@@:/data
+PublishPort=@@HTTP_PORT@@:8000
 
 [Service]
 Restart=on-failure
