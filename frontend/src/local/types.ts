@@ -155,3 +155,44 @@ export type QuarantinedRecord = {
   created_at: string
   resolved_at?: string | null
 }
+
+/* -------------------------------------------------------------------------- */
+/* Attachments (stage 1: device-only)                                         */
+/* -------------------------------------------------------------------------- */
+
+export type AttachmentEntityType = 'vehicle' | 'fill_up' | 'maintenance'
+
+export type AttachmentKind = 'receipt' | 'invoice' | 'document' | 'photo'
+
+/**
+ * A sanitized file attached to a vehicle, fill-up, or maintenance record.
+ * Bytes are local-only and content-addressed; the record keeps a small
+ * thumbnail for images and never a remote URL.
+ */
+export type LocalAttachment = {
+  id: string
+  vehicle_id: string
+  entity_type: AttachmentEntityType
+  entity_id: string
+  kind: AttachmentKind
+  filename: string
+  mime_type: string
+  size_bytes: number
+  sha256: string
+  width: number | null
+  height: number | null
+  caption: string | null
+  /** Small image preview; ArrayBuffer keeps IndexedDB ports consistent. */
+  thumbnail_data: ArrayBuffer | null
+  thumbnail_type: string | null
+  created_at: string
+  updated_at: string
+  sync_state: 'local'
+}
+
+/** Content-addressed bytes shared by identical processed files. */
+export type AttachmentFile = {
+  sha256: string
+  data: ArrayBuffer
+  type: string
+}

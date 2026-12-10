@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openDB } from 'idb'
 
 import { setCurrentUserId } from '../src/auth/session'
 import * as repo from '../src/data/repository'
 import {
   ALL_STORES,
   closeLocalDatabase,
+  currentDatabaseName,
   deleteAllLocalDatabases,
   openLocalDatabase,
 } from '../src/local/db'
@@ -36,12 +38,64 @@ afterEach(async () => {
 })
 
 describe('local database schema', () => {
-  it('creates every entity, outbox, and sync store at version 1', async () => {
+  it('creates every entity, outbox, sync, and attachment store', async () => {
     const db = await openLocalDatabase()
-    expect(db.version).toBe(1)
+    expect(db.version).toBe(2)
     expect(Array.from(db.objectStoreNames).sort()).toEqual(
       [...ALL_STORES].sort(),
     )
+  })
+
+  it('upgrades a version 1 database without losing records', async () => {
+    const name = currentDatabaseName()
+    const legacy = await openDB(name, 1, {
+      upgrade(db) {
+        const vehicles = db.createObjectStore('vehicles', { keyPath: 'id' })
+        vehicles.createIndex('by_updated', 'updated_at')
+        const fillUps = db.createObjectStore('fill_ups', { keyPath: 'id' })
+        fillUps.createIndex('by_vehicle', 'vehicle_id')
+        const maintenance = db.createObjectStore('maintenance', {
+          keyPath: 'id',
+        })
+        maintenance.createIndex('by_vehicle', 'vehicle_id')
+        const reminders = db.createObjectStore('reminders', {
+          keyPath: 'id',
+        })
+        reminders.createIndex('by_vehicle', 'vehicle_id')
+        const outbox = db.createObjectStore('outbox', {
+          keyPath: 'seq',
+          autoIncrement: true,
+        })
+        outbox.createIndex('by_created', 'created_at')
+        db.createObjectStore('meta', { keyPath: 'key' })
+        db.createObjectStore('conflicts', { keyPath: 'id' })
+        db.createObjectStore('quarantine', { keyPath: 'id' })
+      },
+    })
+    await legacy.put('vehicles', {
+      id: 'legacy-vehicle',
+      name: 'Legacy car',
+      make: 'Toyota',
+      model: 'Corolla',
+      year: 2019,
+      license_plate: null,
+      starting_odometer_km: 500,
+      notes: null,
+      archived_at: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      sync_state: 'local',
+    })
+    legacy.close()
+
+    const db = await openLocalDatabase(name)
+    expect(db.version).toBe(2)
+    expect(Array.from(db.objectStoreNames)).toEqual(
+      expect.arrayContaining(['attachments', 'attachment_files']),
+    )
+    expect(await db.get('vehicles', 'legacy-vehicle')).toMatchObject({
+      name: 'Legacy car',
+    })
   })
 })
 

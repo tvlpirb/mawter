@@ -39,6 +39,10 @@ import type {
 import { isLocalWorkspace } from '../local/workspace'
 import { orderedServiceTypes, recordServiceTypes } from '../maintenance-types'
 import { newId } from '../offline/id'
+import {
+  deleteAttachmentsForEntity,
+  deleteAttachmentsForVehicle,
+} from './attachments'
 import { isOnline } from '../offline/connectivity'
 import { enqueueOp, listOutbox, removeOp, setOutboxStatus } from '../offline/queue'
 import { noteMeaningfulWrite } from '../pwa/storage'
@@ -600,6 +604,7 @@ export async function deleteVehicle(vehicleId: string): Promise<void> {
   if (await apiEnabled()) {
     await vehicleApi.deleteVehicle(vehicleId)
     await removeLocalVehicle(vehicleId)
+    await deleteAttachmentsForVehicle(vehicleId).catch(() => {})
     return
   }
   const current = await readLocalVehicle(vehicleId)
@@ -612,6 +617,7 @@ export async function deleteVehicle(vehicleId: string): Promise<void> {
     { id: newId(), kind: 'delete-vehicle', vehicleId },
     { baseRevision: current.server_revision ?? null },
   )
+  await deleteAttachmentsForVehicle(vehicleId).catch(() => {})
   afterLocalWrite()
 }
 
@@ -709,6 +715,7 @@ export async function deleteFillUp(
   if (await apiEnabled()) {
     await fillUpApi.deleteFillUp(vehicleId, fillUpId)
     await removeLocalFillUp(fillUpId)
+    await deleteAttachmentsForEntity('fill_up', fillUpId).catch(() => {})
     return
   }
   const db = await openLocalDatabase()
@@ -727,6 +734,7 @@ export async function deleteFillUp(
     },
     { baseRevision: current.server_revision ?? null },
   )
+  await deleteAttachmentsForEntity('fill_up', fillUpId).catch(() => {})
   afterLocalWrite()
 }
 
@@ -859,6 +867,7 @@ export async function deleteMaintenance(
   if (await apiEnabled()) {
     await maintenanceApi.deleteMaintenance(vehicleId, recordId)
     await removeLocalMaintenance(recordId)
+    await deleteAttachmentsForEntity('maintenance', recordId).catch(() => {})
     return
   }
   const db = await openLocalDatabase()
@@ -877,6 +886,7 @@ export async function deleteMaintenance(
     },
     { baseRevision: current.server_revision ?? null },
   )
+  await deleteAttachmentsForEntity('maintenance', recordId).catch(() => {})
   afterLocalWrite()
 }
 

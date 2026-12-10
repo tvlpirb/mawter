@@ -7,6 +7,8 @@ import {
 
 import { getCurrentUserId } from '../auth/session'
 import type {
+  AttachmentFile,
+  LocalAttachment,
   LocalFillUp,
   LocalMaintenanceRecord,
   LocalReminder,
@@ -18,7 +20,7 @@ import type {
 import { loadWorkspaceMode } from './workspace'
 
 /** Bump when an object store or index changes; add a migration below. */
-export const LOCAL_DB_VERSION = 1
+export const LOCAL_DB_VERSION = 2
 
 export const LOCAL_DB_PREFIX = 'mawter.workspace'
 
@@ -34,6 +36,8 @@ export type LocalStoreName =
   | 'meta'
   | 'conflicts'
   | 'quarantine'
+  | 'attachments'
+  | 'attachment_files'
 
 export type MetaRecord = {
   key: string
@@ -78,6 +82,20 @@ export interface MawterDB extends DBSchema {
     key: string
     value: QuarantinedRecord
   }
+  attachments: {
+    key: string
+    value: LocalAttachment
+    indexes: {
+      by_vehicle: string
+      by_entity: [string, string]
+      by_sha: string
+      by_created: string
+    }
+  }
+  attachment_files: {
+    key: string
+    value: AttachmentFile
+  }
 }
 
 export const ENTITY_STORES = [
@@ -93,6 +111,8 @@ export const ALL_STORES: LocalStoreName[] = [
   'meta',
   'conflicts',
   'quarantine',
+  'attachments',
+  'attachment_files',
 ]
 
 type Upgrade = (db: IDBPDatabase<MawterDB>, oldVersion: number) => void
@@ -128,6 +148,17 @@ const MIGRATIONS: Upgrade[] = [
     db.createObjectStore('meta', { keyPath: 'key' })
     db.createObjectStore('conflicts', { keyPath: 'id' })
     db.createObjectStore('quarantine', { keyPath: 'id' })
+  },
+  (db, oldVersion) => {
+    if (oldVersion >= 2) {
+      return
+    }
+    const attachments = db.createObjectStore('attachments', { keyPath: 'id' })
+    attachments.createIndex('by_vehicle', 'vehicle_id')
+    attachments.createIndex('by_entity', ['entity_type', 'entity_id'])
+    attachments.createIndex('by_sha', 'sha256')
+    attachments.createIndex('by_created', 'created_at')
+    db.createObjectStore('attachment_files', { keyPath: 'sha256' })
   },
 ]
 

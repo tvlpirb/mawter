@@ -10,6 +10,7 @@ import type { FillUpInput, FillUpUpdate } from './fill-ups'
 import type { MaintenanceInput, MaintenanceUpdate } from './maintenance'
 import type { ReminderInput, ReminderUpdate } from './reminders'
 import { ApiError } from './client'
+import * as attachmentRepo from '../data/attachments'
 import * as repo from '../data/repository'
 
 export const queryKeys = {
@@ -36,6 +37,11 @@ export const queryKeys = {
   reminders: {
     all: ['reminders'] as const,
     list: (vehicleId: string) => ['reminders', 'list', vehicleId] as const,
+  },
+  attachments: {
+    all: ['attachments'] as const,
+    vehicle: (vehicleId: string) =>
+      ['attachments', 'vehicle', vehicleId] as const,
   },
 }
 
@@ -197,6 +203,7 @@ export function useDeleteVehicle(vehicleId: string) {
       await invalidateFillUps(queryClient)
       await queryClient.invalidateQueries({ queryKey: queryKeys.maintenance.all })
       await queryClient.invalidateQueries({ queryKey: queryKeys.reminders.all })
+      await invalidateAttachments(queryClient)
     },
   })
 }
@@ -245,6 +252,7 @@ export function useDeleteFillUp(vehicleId: string) {
     },
     onSuccess: async () => {
       await invalidateFillUps(queryClient)
+      await invalidateAttachments(queryClient)
     },
   })
 }
@@ -312,6 +320,7 @@ export function useDeleteMaintenance(vehicleId: string) {
     },
     onSuccess: async () => {
       await invalidateMaintenance(queryClient)
+      await invalidateAttachments(queryClient)
     },
   })
 }
@@ -369,6 +378,52 @@ export function useDeleteReminder(vehicleId: string) {
     },
     onSuccess: async () => {
       await invalidateReminders(queryClient)
+    },
+  })
+}
+
+/* -------------------------------------------------------------------------- */
+/* Attachments (device-only, stage 1)                                         */
+/* -------------------------------------------------------------------------- */
+
+function invalidateAttachments(
+  queryClient: ReturnType<typeof useQueryClient>,
+) {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.attachments.all })
+}
+
+export function useVehicleAttachments(vehicleId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.attachments.vehicle(vehicleId ?? ''),
+    queryFn: () => attachmentRepo.listAttachmentsForVehicle(vehicleId ?? ''),
+    enabled: Boolean(vehicleId),
+  })
+}
+
+export function useAllAttachments() {
+  return useQuery({
+    queryKey: queryKeys.attachments.all,
+    queryFn: () => attachmentRepo.listAttachments(),
+  })
+}
+
+export function useSaveAttachment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: Parameters<typeof attachmentRepo.saveAttachment>[0]) =>
+      attachmentRepo.saveAttachment(input),
+    onSuccess: async () => {
+      await invalidateAttachments(queryClient)
+    },
+  })
+}
+
+export function useDeleteAttachment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => attachmentRepo.deleteAttachment(id),
+    onSuccess: async () => {
+      await invalidateAttachments(queryClient)
     },
   })
 }
