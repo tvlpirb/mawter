@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-import type { AdminUser } from '../src/api/admin'
+import type { AdminInvite, AdminUser } from '../src/api/admin'
 import { AdminPage } from '../src/pages/AdminPage'
 
 const MIB = 1024 * 1024
@@ -51,11 +51,15 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+const inviteCode = 'ABCD-EFGH-JKLM-NPQR'
+
 function stubAdminApi(
   status = 200,
   detail = 'Administrator access required',
 ) {
   const calls: Call[] = []
+  let registrationEnabled = true
+  const invites: AdminInvite[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init?: RequestInit) => {
@@ -64,6 +68,44 @@ function stubAdminApi(
       calls.push({ url, method, body: init?.body as string | undefined })
       if (status !== 200) {
         return Promise.resolve(jsonResponse({ detail }, status))
+      }
+      if (url.includes('/api/v1/admin/registration')) {
+        if (method === 'PATCH') {
+          const body = JSON.parse(String(init?.body)) as {
+            registration_enabled: boolean
+          }
+          registrationEnabled = body.registration_enabled
+          return Promise.resolve(
+            jsonResponse({ registration_enabled: registrationEnabled }),
+          )
+        }
+        return Promise.resolve(
+          jsonResponse({
+            registration_enabled: registrationEnabled,
+            invites,
+          }),
+        )
+      }
+      if (url.includes('/api/v1/admin/invites')) {
+        if (method === 'DELETE') {
+          const id = url.split('/').pop()
+          const invite = invites.find((entry) => entry.id === id)
+          if (invite) {
+            invite.status = 'revoked'
+          }
+          return Promise.resolve(new Response(null, { status: 204 }))
+        }
+        const invite: AdminInvite = {
+          id: `invite-${invites.length + 1}`,
+          code: inviteCode,
+          status: 'active',
+          created_at: '2026-02-02T10:00:00Z',
+          created_by_email: 'admin@example.com',
+          used_at: null,
+          used_by_email: null,
+        }
+        invites.unshift(invite)
+        return Promise.resolve(jsonResponse(invite, 201))
       }
       if (url.includes('/api/v1/admin/users/') && method === 'PATCH') {
         const body = JSON.parse(String(init?.body)) as {
@@ -95,6 +137,7 @@ function renderAdminPage() {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'clipboard')
 })
 
 describe('AdminPage', () => {
@@ -114,6 +157,86 @@ describe('AdminPage', () => {
     expect(
       screen.getByLabelText('Attachment quota for member@example.com in MB'),
     ).toHaveValue(50)
+    expect(screen.getByLabelText('Allow new sign-ups')).toBeChecked()
+    expect(screen.getByText(/New sign-ins create an account/)).toBeInTheDocument()
+  })
+
+  it('closes registration and reflects the new state', async () => {
+    const calls = stubAdminApi()
+    renderAdminPage()
+
+    const toggle = await screen.findByLabelText('Allow new sign-ups')
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.method === 'PATCH' &&
+            call.url.includes('/api/v1/admin/registration'),
+        ),
+      ).toBe(true),
+    )
+    const patch = calls.find(
+      (call) =>
+        call.method === 'PATCH' &&
+        call.url.includes('/api/v1/admin/registration'),
+    )
+    expect(JSON.parse(String(patch?.body))).toEqual({
+      registration_enabled: false,
+    })
+    expect(
+      await screen.findByText(/need a valid invite code/),
+    ).toBeInTheDocument()
+    expect(toggle).not.toBeChecked()
+  })
+
+  it('generates and revokes an invite code', async () => {
+    stubAdminApi()
+    renderAdminPage()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Generate invite code' }),
+    )
+    expect(await screen.findByText(inviteCode)).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+
+    const row = screen.getByText(inviteCode).closest('li')
+    if (!row) {
+      throw new Error('Invite code is not inside an invite row')
+    }
+    fireEvent.click(within(row).getByRole('button', { name: 'Revoke' }))
+
+    expect(await screen.findByText('Revoked')).toBeInTheDocument()
+    expect(
+      within(row).queryByRole('button', { name: 'Revoke' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('copies an active invite code', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    stubAdminApi()
+    renderAdminPage()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Generate invite code' }),
+    )
+    const code = await screen.findByText(inviteCode)
+    const row = code.closest('li')
+    if (!row) {
+      throw new Error('Invite code is not inside an invite row')
+    }
+    fireEvent.click(within(row).getByRole('button', { name: 'Copy' }))
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(inviteCode))
+    expect(
+      within(row).getByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument()
   })
 
   it('saves a quota in bytes and reflects the new percentage', async () => {

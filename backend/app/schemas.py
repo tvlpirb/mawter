@@ -248,6 +248,48 @@ class CurrentUser(BaseModel):
     last_sync_at: datetime | None = None
 
 
+class InviteStatus(StrEnum):
+    """Lifecycle state of a single-use registration invite."""
+
+    active = "active"
+    used = "used"
+    revoked = "revoked"
+
+
+class AdminInviteRead(BaseModel):
+    """One registration invite as shown to administrators."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    code: str
+    status: InviteStatus
+    created_at: datetime
+    created_by_email: str | None
+    used_at: datetime | None
+    used_by_email: str | None
+
+
+class AdminRegistrationState(BaseModel):
+    """The registration policy toggle."""
+
+    registration_enabled: bool
+
+
+class AdminRegistrationRead(AdminRegistrationState):
+    """Registration policy plus every invite code."""
+
+    invites: list[AdminInviteRead]
+
+
+class AdminRegistrationUpdate(BaseModel):
+    """Request body for changing the registration policy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    registration_enabled: bool
+
+
 class AdminUserRead(BaseModel):
     """One account in the administrator's user list."""
 

@@ -87,9 +87,9 @@ Labels used below:
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
 | Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status, install help, version, sign out |
-| Admin | Administrator-only account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
+| Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
-| Sign-in | Optional account sign-in for sync and sharing; a local workspace is available without an account |
+| Sign-in | Optional account sign-in for sync and sharing; when registration is closed, a new identity must claim a single-use invite before an account or sync starts; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
 
 Activity is one destination with type filters or tabs for fill-ups,
@@ -334,6 +334,12 @@ keyboard and screen-reader order. See
   Settings can sign in to preview and link it to an account. Linking is
   additive: existing account records are kept, same-UUID server records win for
   now, and the on-device copy stays as a backup.
+- New-account registration is open by default. An admin can close it, after
+  which a verified identity with no Mawter account sees an invite screen and
+  must enter a valid single-use code before the app or sync engine starts.
+  Existing accounts always sign in, and the local workspace never needs an
+  account. See [ADR 0026](decisions/0026-admin-controlled-registration-and-invites.md)
+  and [spec 0022](specs/0022-registration-controls-and-invites.md).
 - Data is local-first: an IndexedDB entity store is the working source of truth
   in local mode, with an outbox and sync metadata. TanStack Query remains the
   UI read layer and its persisted cache covers every entity type. Signed-in
@@ -445,6 +451,7 @@ keyboard and screen-reader order. See
 | [0023](decisions/0023-source-available-proprietary-license.md) | Accepted | Source-available proprietary licensing |
 | [0024](decisions/0024-home-anchored-back-navigation.md) | Accepted | Home-anchored back navigation |
 | [0025](decisions/0025-server-attachment-storage-and-admin-quotas.md) | Accepted | Server attachment storage and admin quotas |
+| [0026](decisions/0026-admin-controlled-registration-and-invites.md) | Accepted | Admin-controlled registration and invite codes |
 
 Pending ADR candidates:
 

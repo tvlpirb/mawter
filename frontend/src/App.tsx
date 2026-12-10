@@ -13,6 +13,7 @@ import type { AppAccount } from './auth/auth-context'
 import { setCurrentUserId } from './auth/session'
 import { setAuthTokenGetter } from './auth/token'
 import { CurrencyProvider } from './CurrencyProvider'
+import { AccountAccessGate } from './components/AccountAccessGate'
 import { LinkWorkspaceGate } from './components/LinkWorkspaceGate'
 import { LoadingState } from './components/PageState'
 import { SignOutDialog } from './components/SignOutDialog'
@@ -129,10 +130,64 @@ function AnonymousApp() {
   )
 }
 
+/**
+ * The account workspace. Mounted only after AccountAccessGate confirms the
+ * local account exists, so the sync engine never runs for an identity that
+ * still needs an invite.
+ */
+function AccountWorkspace({
+  userId,
+  account,
+  signOut,
+}: {
+  userId: string
+  account: AppAccount | null
+  signOut: () => void | Promise<void>
+}) {
+  const persistOptions = useMemo(() => makePersistOptions(userId), [userId])
+  const [signOutOpen, setSignOutOpen] = useState(false)
+  const [signOutBusy, setSignOutBusy] = useState(false)
+
+  // Start the account sync engine after the access check. The engine hydrates
+  // the local database and flips reads/writes to local-first after the first
+  // complete pull.
+  useEffect(() => {
+    const engine = startDefaultSyncEngine(userId)
+    return () => engine.stop()
+  }, [userId])
+
+  const chooseSignOut = async (choice: SignOutChoice) => {
+    setSignOutBusy(true)
+    try {
+      await applySignOutChoice(choice, userId)
+      await signOut()
+    } finally {
+      setSignOutBusy(false)
+      setSignOutOpen(false)
+    }
+  }
+
+  return (
+    <AuthContextProvider
+      value={{ signOut: () => setSignOutOpen(true), account }}
+    >
+      <AppProviders persistOptions={persistOptions}>
+        <RouterProvider router={router} />
+      </AppProviders>
+      <SignOutDialog
+        open={signOutOpen}
+        busy={signOutBusy}
+        onKeep={() => void chooseSignOut('keep')}
+        onDelete={() => void chooseSignOut('delete')}
+        onCancel={() => setSignOutOpen(false)}
+      />
+    </AuthContextProvider>
+  )
+}
+
 function AuthenticatedApp() {
   const { isLoaded, isSignedIn, userId, getToken, signOut } = useAuth()
   const { user } = useUser()
-  const persistOptions = useMemo(() => makePersistOptions(userId ?? null), [userId])
   const account = useMemo<AppAccount | null>(() => {
     if (!user) {
       return null
@@ -146,17 +201,13 @@ function AuthenticatedApp() {
         null,
     }
   }, [user])
-  const [signOutOpen, setSignOutOpen] = useState(false)
-  const [signOutBusy, setSignOutBusy] = useState(false)
 
   // Set synchronously so child query functions name the right workspace
-  // database before their first read.
+  // database and the access check can authenticate before child effects run.
   setCurrentUserId(userId ?? null)
+  setAuthTokenGetter(getToken)
 
-  useEffect(() => {
-    setAuthTokenGetter(getToken)
-    return () => setAuthTokenGetter(null)
-  }, [getToken])
+  useEffect(() => () => setAuthTokenGetter(null), [])
 
   // Clearing on a direct account switch prevents one account's in-memory
   // results from appearing under another. Sign-out is handled by the
@@ -181,28 +232,6 @@ function AuthenticatedApp() {
     return () => window.removeEventListener('mawter:unauthorized', onUnauthorized)
   }, [signOut])
 
-  // Start the account sync engine once Clerk has produced a user id. The
-  // engine hydrates the local database and flips reads/writes to local-first
-  // after the first complete pull.
-  useEffect(() => {
-    if (!userId) {
-      return
-    }
-    const engine = startDefaultSyncEngine(userId)
-    return () => engine.stop()
-  }, [userId])
-
-  const chooseSignOut = async (choice: SignOutChoice) => {
-    setSignOutBusy(true)
-    try {
-      await applySignOutChoice(choice, userId ?? null)
-      await signOut()
-    } finally {
-      setSignOutBusy(false)
-      setSignOutOpen(false)
-    }
-  }
-
   if (!isLoaded) {
     return (
       <div className="auth-screen">
@@ -211,25 +240,14 @@ function AuthenticatedApp() {
     )
   }
 
-  if (!isSignedIn) {
+  if (!isSignedIn || !userId) {
     return <SignInScreen />
   }
 
   return (
-    <AuthContextProvider
-      value={{ signOut: () => setSignOutOpen(true), account }}
-    >
-      <AppProviders persistOptions={persistOptions}>
-        <RouterProvider router={router} />
-      </AppProviders>
-      <SignOutDialog
-        open={signOutOpen}
-        busy={signOutBusy}
-        onKeep={() => void chooseSignOut('keep')}
-        onDelete={() => void chooseSignOut('delete')}
-        onCancel={() => setSignOutOpen(false)}
-      />
-    </AuthContextProvider>
+    <AccountAccessGate key={userId} onSignOut={signOut}>
+      <AccountWorkspace userId={userId} account={account} signOut={signOut} />
+    </AccountAccessGate>
   )
 }
 

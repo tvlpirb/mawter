@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import Annotated, Any
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 from sqlalchemy import func, select, update
@@ -21,6 +21,12 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import User, Vehicle
+from app.registration import (
+    INVITE_HEADER,
+    InviteCodeRejected,
+    claim_invite,
+    registration_enabled,
+)
 from app.schemas import CurrentUser
 
 logger = logging.getLogger(__name__)
@@ -44,6 +50,10 @@ def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
         detail=detail,
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def _registration_forbidden(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 def get_current_claims(
@@ -86,12 +96,29 @@ def get_current_claims(
 def get_current_user(
     claims: Annotated[dict[str, Any], Depends(get_current_claims)],
     session: SessionDependency,
+    invite_code: Annotated[str | None, Header(alias=INVITE_HEADER)] = None,
 ) -> User:
-    """Return the local user for the token, creating it on first sign-in."""
+    """Return the local user for the token, creating it on first sign-in.
+
+    Existing accounts always pass. A new account is provisioned while
+    registration is open, or with a valid single-use invite when it is closed
+    (ADR 0026). The invite header is ignored for existing accounts.
+    """
     subject = str(claims["sub"])
     user = session.scalar(select(User).where(User.provider_subject == subject))
     if user is not None:
         return user
+
+    invite = None
+    if not registration_enabled(session):
+        if not invite_code:
+            raise _registration_forbidden("Registration is closed. An invite code is required.")
+        try:
+            invite = claim_invite(session, invite_code)
+        except InviteCodeRejected as error:
+            raise _registration_forbidden(
+                "That invite code is invalid, used, or revoked."
+            ) from error
 
     user = User(
         provider_subject=subject,
@@ -100,6 +127,8 @@ def get_current_user(
     )
     session.add(user)
     session.flush()
+    if invite is not None:
+        invite.used_by_id = user.id
 
     # The very first account adopts any pre-ownership data. Its access scope
     # changed, so a device that already synced under this account resyncs.

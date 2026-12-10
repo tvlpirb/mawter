@@ -5,15 +5,29 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.auth import get_current_user
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import Attachment, User, Vehicle
-from app.schemas import AdminUserList, AdminUserRead, AdminUserUpdate
+from app.models import Attachment, InviteCode, User, Vehicle, utcnow
+from app.registration import (
+    generate_invite_code,
+    invite_status,
+    registration_enabled,
+    set_registration_enabled,
+)
+from app.schemas import (
+    AdminInviteRead,
+    AdminRegistrationRead,
+    AdminRegistrationState,
+    AdminRegistrationUpdate,
+    AdminUserList,
+    AdminUserRead,
+    AdminUserUpdate,
+)
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 
@@ -78,6 +92,109 @@ def _read_user(
         attachment_quota_bytes=user.attachment_quota_bytes,
         is_admin=settings.is_admin_email(user.email),
     )
+
+
+def _read_invite(
+    invite: InviteCode,
+    created_by_email: str | None,
+    used_by_email: str | None,
+) -> AdminInviteRead:
+    return AdminInviteRead(
+        id=invite.id,
+        code=invite.code,
+        status=invite_status(invite),
+        created_at=invite.created_at,
+        created_by_email=created_by_email,
+        used_at=invite.used_at,
+        used_by_email=used_by_email,
+    )
+
+
+def _registration_read(session: Session) -> AdminRegistrationRead:
+    creator = aliased(User)
+    consumer = aliased(User)
+    rows = session.execute(
+        select(InviteCode, creator.email, consumer.email)
+        .outerjoin(creator, InviteCode.created_by_id == creator.id)
+        .outerjoin(consumer, InviteCode.used_by_id == consumer.id)
+        .order_by(InviteCode.created_at.desc())
+    ).all()
+    return AdminRegistrationRead(
+        registration_enabled=registration_enabled(session),
+        invites=[
+            _read_invite(invite, creator_email, consumer_email)
+            for invite, creator_email, consumer_email in rows
+        ],
+    )
+
+
+@router.get("/registration", response_model=AdminRegistrationRead)
+def read_registration(
+    admin: AdminDependency,
+    session: SessionDependency,
+) -> AdminRegistrationRead:
+    """Return the registration policy and every invite code."""
+    del admin
+    return _registration_read(session)
+
+
+@router.patch("/registration", response_model=AdminRegistrationState)
+def update_registration(
+    payload: AdminRegistrationUpdate,
+    admin: AdminDependency,
+    session: SessionDependency,
+) -> AdminRegistrationState:
+    """Open or close new-account registration."""
+    set_registration_enabled(
+        session,
+        enabled=payload.registration_enabled,
+        admin_id=admin.id,
+    )
+    session.commit()
+    return AdminRegistrationState(registration_enabled=payload.registration_enabled)
+
+
+@router.post(
+    "/invites",
+    response_model=AdminInviteRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_invite(
+    admin: AdminDependency,
+    session: SessionDependency,
+) -> AdminInviteRead:
+    """Generate a single-use registration code."""
+    invite = InviteCode(code=generate_invite_code(session), created_by_id=admin.id)
+    session.add(invite)
+    session.commit()
+    session.refresh(invite)
+    return _read_invite(invite, admin.email, None)
+
+
+@router.delete(
+    "/invites/{invite_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+def revoke_invite(
+    invite_id: UUID,
+    admin: AdminDependency,
+    session: SessionDependency,
+) -> Response:
+    """Revoke an unused invite code; used codes are historical."""
+    del admin
+    invite = session.get(InviteCode, invite_id)
+    if invite is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found")
+    if invite.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Used invite codes cannot be revoked.",
+        )
+    if invite.revoked_at is None:
+        invite.revoked_at = utcnow()
+        session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/users", response_model=AdminUserList)

@@ -48,9 +48,24 @@ paths:
     get:
       operationId: getCurrentUser
       summary: Get the signed-in account
-      description: Returns the account represented by the bearer token.
+      description: |
+        Returns the account represented by the bearer token. An existing
+        account always succeeds. A verified user with no local account is
+        provisioned while registration is open, or with a valid single-use
+        invite code when registration is closed. The invite header is ignored
+        for existing accounts.
       tags:
         - account
+      parameters:
+        - name: X-Mawter-Invite-Code
+          in: header
+          required: false
+          description: |
+            Single-use registration code supplied by an administrator. Only
+            consulted for a verified user who has no local account while
+            registration is closed.
+          schema:
+            type: string
       responses:
         "200":
           description: The current account.
@@ -60,6 +75,105 @@ paths:
                 $ref: "#/components/schemas/CurrentUser"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            Registration is closed and no valid invite code was supplied, or
+            the supplied code is unknown, used, or revoked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/admin/registration:
+    get:
+      operationId: adminGetRegistration
+      summary: Read the registration policy and invite codes
+      description: |
+        Administrator only. Returns whether new accounts are open and every
+        invite code with its status, creator, and consumer.
+      tags:
+        - admin
+      responses:
+        "200":
+          description: Registration policy and invite codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRegistration"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      operationId: adminUpdateRegistration
+      summary: Open or close new-account registration
+      description: Administrator only. Existing accounts are never affected.
+      tags:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRegistrationUpdate"
+      responses:
+        "200":
+          description: The updated registration policy.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRegistrationState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/admin/invites:
+    post:
+      operationId: adminCreateInvite
+      summary: Generate a single-use invite code
+      description: |
+        Administrator only. The returned code can provision one new account
+        while registration is closed. It stays active until used or revoked.
+      tags:
+        - admin
+      responses:
+        "201":
+          description: The generated invite code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInvite"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/invites/{invite_id}:
+    delete:
+      operationId: adminRevokeInvite
+      summary: Revoke an unused invite code
+      description: |
+        Administrator only. A used code is historical and cannot be revoked.
+        Revoking an already revoked code succeeds without changing it.
+      tags:
+        - admin
+      parameters:
+        - $ref: "#/components/parameters/InviteId"
+      responses:
+        "204":
+          description: The invite code is revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The invite code has already been used.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/admin/users:
     get:
       operationId: adminListUsers
@@ -673,6 +787,14 @@ components:
       schema:
         type: string
         format: uuid
+    InviteId:
+      name: invite_id
+      in: path
+      required: true
+      description: Invite code UUID.
+      schema:
+        type: string
+        format: uuid
     FillUpId:
       name: fill_up_id
       in: path
@@ -756,6 +878,71 @@ components:
         last_sync_at:
           type: [string, "null"]
           format: date-time
+    AdminInvite:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - code
+        - status
+        - created_at
+        - created_by_email
+        - used_at
+        - used_by_email
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Canonical XXXX-XXXX-XXXX-XXXX code.
+        status:
+          type: string
+          enum:
+            - active
+            - used
+            - revoked
+        created_at:
+          type: string
+          format: date-time
+        created_by_email:
+          type: [string, "null"]
+          format: email
+        used_at:
+          type: [string, "null"]
+          format: date-time
+        used_by_email:
+          type: [string, "null"]
+          format: email
+    AdminRegistrationState:
+      type: object
+      additionalProperties: false
+      required:
+        - registration_enabled
+      properties:
+        registration_enabled:
+          type: boolean
+    AdminRegistration:
+      type: object
+      additionalProperties: false
+      required:
+        - registration_enabled
+        - invites
+      properties:
+        registration_enabled:
+          type: boolean
+        invites:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminInvite"
+    AdminRegistrationUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - registration_enabled
+      properties:
+        registration_enabled:
+          type: boolean
     AdminUser:
       type: object
       additionalProperties: false

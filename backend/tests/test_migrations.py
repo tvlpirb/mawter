@@ -112,6 +112,7 @@ def test_upgrade_head_creates_the_sync_schema(tmp_path: Path) -> None:
 
         tables = set(inspector.get_table_names())
         assert {"sync_counter", "sync_operations", "sync_conflicts"} <= tables
+        assert {"registration_settings", "invite_codes", "attachments"} <= tables
 
         index_names = {index["name"] for index in inspector.get_indexes("maintenance_reminders")}
         assert "uq_maintenance_reminder_service_active" in index_names

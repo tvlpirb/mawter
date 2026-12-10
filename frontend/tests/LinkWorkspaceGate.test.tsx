@@ -49,9 +49,26 @@ vi.mock('../src/components/LinkWorkspaceScreen', () => ({
   ),
 }))
 
+const account = {
+  id: 'user-1',
+  email: 'person@example.com',
+  display_name: 'Person',
+  is_admin: false,
+  attachment_quota_bytes: 50 * 1024 * 1024,
+  last_sync_at: null,
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
 afterEach(() => {
   cleanup()
   setAuthTokenGetter(null)
+  vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
 
@@ -83,11 +100,38 @@ describe('LinkWorkspaceGate', () => {
       getToken: async () => 'test-token',
       signOut: vi.fn(),
     }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(account)))
 
     render(<LinkWorkspaceGate onCancel={vi.fn()} onLinked={vi.fn()} />)
 
-    expect(screen.getByText('Link screen for user-1')).toBeInTheDocument()
+    expect(await screen.findByText('Link screen for user-1')).toBeInTheDocument()
     await expect(getAuthToken()).resolves.toBe('test-token')
+  })
+
+  it('requires an invite before linking when registration is closed', async () => {
+    auth.current = {
+      isLoaded: true,
+      isSignedIn: true,
+      userId: 'user-1',
+      getToken: async () => 'test-token',
+      signOut: vi.fn(),
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(
+          { detail: 'Registration is closed. An invite code is required.' },
+          403,
+        ),
+      ),
+    )
+
+    render(<LinkWorkspaceGate onCancel={vi.fn()} onLinked={vi.fn()} />)
+
+    expect(
+      await screen.findByRole('heading', { name: 'An invite is required' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Link screen for user-1')).not.toBeInTheDocument()
   })
 
   it('signs out when the API rejects the session', async () => {
@@ -99,6 +143,7 @@ describe('LinkWorkspaceGate', () => {
       getToken: async () => 'test-token',
       signOut,
     }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(account)))
 
     render(<LinkWorkspaceGate onCancel={vi.fn()} onLinked={vi.fn()} />)
 

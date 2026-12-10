@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 
 import { setCurrentUserId } from '../auth/session'
 import { setAuthTokenGetter } from '../auth/token'
+import { AccountAccessGate } from './AccountAccessGate'
 import { LinkWorkspaceScreen } from './LinkWorkspaceScreen'
 import { LoadingState } from './PageState'
 
@@ -61,11 +62,13 @@ export function LinkWorkspaceGate({ onCancel, onLinked }: Props) {
   setAuthTokenGetter(getToken)
 
   return (
-    <LinkWorkspaceScreen
-      userId={userId}
-      getToken={getToken}
-      onCancel={onCancel}
-      onLinked={onLinked}
-    />
+    <AccountAccessGate key={userId} onSignOut={signOut}>
+      <LinkWorkspaceScreen
+        userId={userId}
+        getToken={getToken}
+        onCancel={onCancel}
+        onLinked={onLinked}
+      />
+    </AccountAccessGate>
   )
 }

@@ -99,6 +99,13 @@ cp .env.example .env
   `PATCH /api/v1/admin/users/{user_id}` edits `attachment_quota_bytes`
   (default 50 MiB). The `/admin` PWA screen is not a tab and is linked from
   Settings only for admins (ADR 0025).
+- **Registration and invites.** `registration_settings` is a database
+  singleton (a missing row means registration is enabled) and `invite_codes`
+  stores single-use codes. Admins manage both from `/admin`. `get_current_user`
+  provisions an unseen provider subject only when registration is open or the
+  first request carries a valid `X-Mawter-Invite-Code`; existing accounts and
+  the local workspace bypass the gate. The frontend account access gate must
+  succeed before the sync engine starts (ADR 0026, spec 0022).
 - **Health semantics.** `GET /health` runs `SELECT 1` per request and returns
   200 `{"status":"ok","database":"connected"}` or 503
   `{"status":"unhealthy","database":"disconnected"}`.

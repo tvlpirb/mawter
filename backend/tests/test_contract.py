@@ -379,6 +379,32 @@ def test_account_and_admin_payloads_match_contract(app, client: TestClient) -> N
     )
 
     app.state.settings.admin_emails = [me.json()["email"]]
+
+    registration = client.get("/api/v1/admin/registration")
+    assert registration.status_code == 200
+    jsonschema.validate(
+        registration.json(),
+        _schema_for(contract, "/api/v1/admin/registration", "get", "200"),
+    )
+
+    toggled = client.patch(
+        "/api/v1/admin/registration",
+        json={"registration_enabled": True},
+    )
+    assert toggled.status_code == 200
+    jsonschema.validate(
+        toggled.json(),
+        _schema_for(contract, "/api/v1/admin/registration", "patch", "200"),
+    )
+
+    invite = client.post("/api/v1/admin/invites")
+    assert invite.status_code == 201
+    jsonschema.validate(
+        invite.json(),
+        _schema_for(contract, "/api/v1/admin/invites", "post", "201"),
+    )
+    assert client.delete(f"/api/v1/admin/invites/{invite.json()['id']}").status_code == 204
+
     users = client.get("/api/v1/admin/users")
     assert users.status_code == 200
     jsonschema.validate(

@@ -36,6 +36,14 @@ All notable changes to Mawter are recorded here. The format follows
   `last_sync_at`; successful pulls and pushes record the sync time.
 - Server-side attachment metadata, quota, and timestamp columns behind
   migration 0012, ready for the content-transfer phase.
+- Admin-controlled registration: a toggle for open or invite-only sign-ups
+  and single-use invite codes that can be generated, copied, and revoked from
+  `/admin`.
+- A signed-in identity with no account sees an invite screen when registration
+  is closed; a valid code claims the account and starts sync. Existing accounts
+  and the local workspace are unaffected.
+- Registration settings and invite codes behind migration 0013; `GET
+  /api/v1/me` accepts `X-Mawter-Invite-Code` for first-account provisioning.
 
 ### Changed
 

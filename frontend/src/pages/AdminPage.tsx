@@ -2,8 +2,14 @@ import { useEffect, useState } from 'react'
 
 import { ApiError, errorMessage } from '../api/client'
 import {
+  createAdminInvite,
+  getAdminRegistration,
   listAdminUsers,
+  revokeAdminInvite,
+  setRegistrationEnabled,
   updateAdminUserQuota,
+  type AdminInvite,
+  type AdminRegistration,
   type AdminUser,
 } from '../api/admin'
 import { formatBytes } from '../attachments/storage'
@@ -18,6 +24,185 @@ function quotaMb(bytes: number): string {
 
 function lastSync(value: string | null): string {
   return value ? new Date(value).toLocaleString() : 'Never'
+}
+
+const INVITE_STATUS_LABEL: Record<AdminInvite['status'], string> = {
+  active: 'Active',
+  used: 'Used',
+  revoked: 'Revoked',
+}
+
+function RegistrationPanel({
+  registration,
+  onChange,
+}: {
+  registration: AdminRegistration
+  onChange: (registration: AdminRegistration) => void
+}) {
+  const [saving, setSaving] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [revoking, setRevoking] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [error, setError] = useState('')
+
+  const toggle = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const state = await setRegistrationEnabled(
+        !registration.registration_enabled,
+      )
+      onChange({
+        ...registration,
+        registration_enabled: state.registration_enabled,
+      })
+    } catch (toggleError) {
+      setError(errorMessage(toggleError))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const generate = async () => {
+    setGenerating(true)
+    setError('')
+    try {
+      const invite = await createAdminInvite()
+      onChange({
+        ...registration,
+        invites: [invite, ...registration.invites],
+      })
+    } catch (generateError) {
+      setError(errorMessage(generateError))
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const revoke = async (invite: AdminInvite) => {
+    setRevoking(invite.id)
+    setError('')
+    try {
+      await revokeAdminInvite(invite.id)
+      onChange({
+        ...registration,
+        invites: registration.invites.map((entry) =>
+          entry.id === invite.id
+            ? { ...entry, status: 'revoked', used_at: null }
+            : entry,
+        ),
+      })
+    } catch (revokeError) {
+      setError(errorMessage(revokeError))
+    } finally {
+      setRevoking(null)
+    }
+  }
+
+  const copy = async (invite: AdminInvite) => {
+    setError('')
+    try {
+      await navigator.clipboard.writeText(invite.code)
+      setCopied(invite.id)
+      window.setTimeout(() => setCopied(null), 2000)
+    } catch {
+      setError('Could not copy the code. Select it and copy it manually.')
+    }
+  }
+
+  return (
+    <section className="panel admin-registration" aria-label="Registration">
+      <div className="admin-registration__head">
+        <div>
+          <h2>Registration</h2>
+          <p className="muted">
+            {registration.registration_enabled
+              ? 'New sign-ins create an account automatically.'
+              : 'New sign-ins need a valid invite code before an account can sync.'}{' '}
+            Existing accounts always sign in.
+          </p>
+        </div>
+        <label className="admin-registration__toggle">
+          <input
+            type="checkbox"
+            checked={registration.registration_enabled}
+            onChange={() => void toggle()}
+            disabled={saving}
+          />
+          <span>Allow new sign-ups</span>
+        </label>
+      </div>
+
+      <div className="header-actions">
+        <button
+          type="button"
+          className="button button--primary button--sm"
+          onClick={() => void generate()}
+          disabled={generating}
+        >
+          {generating ? 'Generating…' : 'Generate invite code'}
+        </button>
+      </div>
+
+      {error ? (
+        <p className="field__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {registration.invites.length === 0 ? (
+        <p className="muted">
+          No invite codes yet. Generate one to invite someone while sign-ups
+          are closed.
+        </p>
+      ) : (
+        <ul className="invite-list" aria-label="Invite codes">
+          {registration.invites.map((invite) => (
+            <li key={invite.id} className="invite-row">
+              <div className="invite-row__head">
+                <code className="invite-row__code">{invite.code}</code>
+                <span
+                  className={`invite-status invite-status--${invite.status}`}
+                >
+                  {INVITE_STATUS_LABEL[invite.status]}
+                </span>
+              </div>
+              <p className="invite-row__meta">
+                Created {lastSync(invite.created_at)}
+                {invite.created_by_email
+                  ? ` by ${invite.created_by_email}`
+                  : ''}
+                {invite.used_at
+                  ? ` · Used ${lastSync(invite.used_at)}${
+                      invite.used_by_email ? ` by ${invite.used_by_email}` : ''
+                    }`
+                  : ''}
+              </p>
+              {invite.status === 'active' ? (
+                <div className="header-actions">
+                  <button
+                    type="button"
+                    className="button button--ghost button--sm"
+                    onClick={() => void copy(invite)}
+                  >
+                    {copied === invite.id ? 'Copied' : 'Copy'}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--ghost button--sm"
+                    onClick={() => void revoke(invite)}
+                    disabled={revoking === invite.id}
+                  >
+                    {revoking === invite.id ? 'Revoking…' : 'Revoke'}
+                  </button>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
 }
 
 function AdminUserRow({
@@ -112,6 +297,9 @@ function AdminUserRow({
 /** Administrator-only account list and attachment quota editor (ADR 0025). */
 export function AdminPage() {
   const [users, setUsers] = useState<AdminUser[] | null>(null)
+  const [registration, setRegistration] = useState<AdminRegistration | null>(
+    null,
+  )
   const [loading, setLoading] = useState(true)
   const [forbidden, setForbidden] = useState(false)
   const [error, setError] = useState('')
@@ -120,8 +308,12 @@ export function AdminPage() {
     setLoading(true)
     setError('')
     try {
-      const body = await listAdminUsers()
+      const [body, registrationBody] = await Promise.all([
+        listAdminUsers(),
+        getAdminRegistration(),
+      ])
       setUsers(body.items)
+      setRegistration(registrationBody)
       setForbidden(false)
     } catch (loadError) {
       if (loadError instanceof ApiError && loadError.status === 403) {
@@ -147,10 +339,10 @@ export function AdminPage() {
       <header className="page-header">
         <div>
           <p className="eyebrow">Administration</p>
-          <h1>Accounts</h1>
+          <h1>Administration</h1>
           <p className="subtitle">
-            Sync activity and attachment quotas for every account on this
-            server.
+            Registration, sync activity, and attachment quotas for every
+            account on this server.
           </p>
         </div>
         <div className="header-actions">
@@ -179,6 +371,17 @@ export function AdminPage() {
 
       {!loading && !forbidden && error ? (
         <ErrorState message={error} onRetry={() => void load()} />
+      ) : null}
+
+      {!loading && !forbidden && !error && registration ? (
+        <RegistrationPanel
+          registration={registration}
+          onChange={setRegistration}
+        />
+      ) : null}
+
+      {!loading && !forbidden && !error ? (
+        <h2 className="admin-section-title">Accounts</h2>
       ) : null}
 
       {!loading && !forbidden && !error && users ? (

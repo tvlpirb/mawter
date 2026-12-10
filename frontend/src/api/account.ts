@@ -10,6 +10,13 @@ export type CurrentAccount = {
   last_sync_at: string | null
 }
 
-export function getCurrentAccount(): Promise<CurrentAccount> {
-  return apiRequest<CurrentAccount>('/api/v1/me')
+/**
+ * Read the current account. A new user claims registration with an optional
+ * single-use invite code when the server has closed sign-ups (ADR 0026).
+ */
+export function getCurrentAccount(inviteCode?: string): Promise<CurrentAccount> {
+  const code = inviteCode?.trim()
+  return apiRequest<CurrentAccount>('/api/v1/me', {
+    headers: code ? { 'X-Mawter-Invite-Code': code } : undefined,
+  })
 }
