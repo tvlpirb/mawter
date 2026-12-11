@@ -2,6 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
+vi.mock('../src/pwa/updates', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/pwa/updates')>()
+  return {
+    ...actual,
+    checkForUpdates: vi.fn(),
+    applyUpdate: vi.fn(),
+    forceRefresh: vi.fn(),
+  }
+})
+
+import { checkForUpdates } from '../src/pwa/updates'
+
 import { AuthContextProvider } from '../src/auth/AuthContextProvider'
 import {
   WORKSPACE_LINK_KEY,
@@ -10,6 +22,7 @@ import {
 import { SettingsPage } from '../src/pages/SettingsPage'
 
 afterEach(() => {
+  vi.mocked(checkForUpdates).mockReset()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   localStorage.clear()
@@ -246,6 +259,46 @@ describe('Settings about', () => {
       screen.getByRole('link', { name: '5spokehubcap' }),
     ).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'CC BY 4.0' }).length).toBe(2)
+  })
+
+  it('reports when the running build is current', async () => {
+    vi.mocked(checkForUpdates).mockResolvedValue({
+      status: 'current',
+      deployed: { version: '1.2.0', build: 'abc1234' },
+    })
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
+
+    expect(
+      await screen.findByText("You're running the latest build."),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Latest available: 1.2.0 · abc1234'),
+    ).toBeInTheDocument()
+  })
+
+  it('offers a reload when a newer build is served', async () => {
+    vi.mocked(checkForUpdates).mockResolvedValue({
+      status: 'available',
+      deployed: { version: '1.2.1', build: 'def5678' },
+    })
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
+
+    expect(
+      await screen.findByText(/A new build is available/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
   })
 })
 

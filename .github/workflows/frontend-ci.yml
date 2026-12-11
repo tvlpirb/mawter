@@ -50,4 +50,5 @@ jobs:
         run: |
           test -f dist/sw.js
           test -f dist/manifest.webmanifest
+          test -f dist/version.json
           grep -q 'rel="manifest"' dist/index.html

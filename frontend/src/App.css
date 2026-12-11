@@ -6162,6 +6162,45 @@ a.sync-status {
   }
 }
 
+/* Deployed-version prompt ------------------------------------------------ */
+.update-prompt {
+  position: fixed;
+  z-index: 20;
+  right: 0.85rem;
+  bottom: calc(5.4rem + env(safe-area-inset-bottom));
+  left: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--text-h);
+  border-radius: 2px;
+  background: var(--surface);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--text-h) 16%, transparent);
+}
+
+.update-prompt p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.update-prompt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (min-width: 768px) {
+  .update-prompt {
+    right: 1.5rem;
+    bottom: calc(1.5rem + env(safe-area-inset-bottom));
+    left: auto;
+    max-width: 26rem;
+  }
+}
+
 /* Bulk conflict review ---------------------------------------------------- */
 .conflict-bulk {
   display: flex;

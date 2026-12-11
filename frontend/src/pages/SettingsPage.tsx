@@ -36,6 +36,12 @@ import {
 } from '../local/workspace'
 import { usePwaInstall } from '../pwa/install'
 import { useStoragePersistence } from '../pwa/storage'
+import {
+  applyUpdate,
+  checkForUpdates,
+  forceRefresh,
+  type DeployedVersion,
+} from '../pwa/updates'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SearchLink } from '../components/SearchLink'
@@ -136,6 +142,14 @@ export function SettingsPage() {
     count: number
     entityIds: string[]
   } | null>(null)
+  const [updateState, setUpdateState] = useState<
+    'idle' | 'checking' | 'current' | 'available' | 'unknown'
+  >('idle')
+  const [latestVersion, setLatestVersion] = useState<DeployedVersion | null>(
+    null,
+  )
+  const [forceRefreshOpen, setForceRefreshOpen] = useState(false)
+  const [forceRefreshing, setForceRefreshing] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
 
@@ -245,6 +259,18 @@ export function SettingsPage() {
       setBusy(false)
       setPendingImport(null)
     }
+  }
+
+  const checkUpdates = async () => {
+    setUpdateState('checking')
+    const result = await checkForUpdates()
+    setLatestVersion(result.deployed)
+    setUpdateState(result.status)
+  }
+
+  const confirmForceRefresh = async () => {
+    setForceRefreshing(true)
+    await forceRefresh()
   }
 
   const runBackup = async () => {
@@ -746,6 +772,50 @@ export function SettingsPage() {
             Mawter {__APP_VERSION__} · build {__BUILD_SHA__}
           </p>
           <p className="muted">API surface: /api/v1</p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button button--ghost"
+              disabled={updateState === 'checking'}
+              onClick={() => void checkUpdates()}
+            >
+              {updateState === 'checking' ? 'Checking…' : 'Check for updates'}
+            </button>
+            {updateState === 'available' ? (
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => void applyUpdate()}
+              >
+                Reload
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => setForceRefreshOpen(true)}
+            >
+              Force refresh
+            </button>
+          </div>
+          {updateState === 'current' || updateState === 'available' || updateState === 'unknown' ? (
+            <p className="muted" role="status">
+              {updateState === 'current'
+                ? "You're running the latest build."
+                : updateState === 'available'
+                  ? `A new build is available${
+                      latestVersion
+                        ? ` (${latestVersion.version} · ${latestVersion.build})`
+                        : ''
+                    }. Reload to update.`
+                  : "Couldn't check for updates. Check your connection and try again."}
+            </p>
+          ) : null}
+          {latestVersion ? (
+            <p className="muted">
+              Latest available: {latestVersion.version} · {latestVersion.build}
+            </p>
+          ) : null}
           {SERVICE_MAP_MODELS.map((model) => (
             <p className="muted" key={model.id}>
               3D model: <a href={model.credit.sourceUrl} target="_blank" rel="noreferrer">“{model.credit.title}”</a>{' '}
@@ -762,6 +832,21 @@ export function SettingsPage() {
           ))}
         </fieldset>
       </div>
+
+      <ConfirmDialog
+        open={forceRefreshOpen}
+        title="Force refresh the app?"
+        message="Reload the app shell and re-download its cached files. Your vehicles, records, attachments, and settings stay on this device."
+        confirmLabel="Force refresh"
+        busy={forceRefreshing}
+        destructive
+        onConfirm={() => void confirmForceRefresh()}
+        onCancel={() => {
+          if (!forceRefreshing) {
+            setForceRefreshOpen(false)
+          }
+        }}
+      />
 
       <ConfirmDialog
         open={pendingImport !== null}

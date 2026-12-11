@@ -62,6 +62,22 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
+      {
+        // Served no-cache by Caddy. The client compares this with its own
+        // build to notice a deployment even when the service worker has not
+        // checked for a new script yet.
+        name: 'mawter-version-manifest',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'version.json',
+            source: JSON.stringify({
+              version: appVersion,
+              build: buildSha,
+            }),
+          })
+        },
+      },
       // Installable PWA. The web app manifest is checked into public/ so it
       // is explicit and testable; Workbox generates the service worker at
       // build.

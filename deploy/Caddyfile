@@ -11,6 +11,7 @@
 		Referrer-Policy strict-origin-when-cross-origin
 	}
 	header /sw.js Cache-Control "no-cache, no-store, must-revalidate"
+	header /version.json Cache-Control "no-cache, no-store, must-revalidate"
 	header / Cache-Control "no-cache"
 	header /index.html Cache-Control "no-cache"
 	header /manifest.webmanifest Cache-Control "no-cache"
