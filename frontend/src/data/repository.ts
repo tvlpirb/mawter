@@ -1196,11 +1196,54 @@ export async function retryOutboxOperation(id: string): Promise<void> {
 
 export async function retryFailedOperations(): Promise<void> {
   const records = await listOutbox()
-  await Promise.all(
+  const failed = records.filter((record) => record.status === 'failed')
+
+  // A failed child usually means its vehicle is missing on the server. That
+  // happens when the parent create was dismissed or lost from the queue, so
+  // put the vehicle create back before retrying the child operations.
+  const existingVehicleCreates = new Set(
     records
-      .filter((record) => record.status === 'failed')
-      .map((record) => retryOutboxOperation(record.id)),
+      .filter(
+        (record) =>
+          record.entity === 'vehicle' && record.action === 'create',
+      )
+      .map((record) => record.entity_id),
   )
+  const parentIds = new Set(
+    failed
+      .filter(
+        (record) =>
+          record.entity !== 'vehicle' &&
+          record.last_error === 'access_revoked',
+      )
+      .map((record) => record.vehicle_id)
+      .filter((id): id is string => id !== null),
+  )
+  for (const vehicleId of Array.from(parentIds)) {
+    if (existingVehicleCreates.has(vehicleId)) {
+      continue
+    }
+    const vehicle = await readLocalVehicle(vehicleId)
+    if (!vehicle) {
+      continue
+    }
+    await enqueueOp({
+      id: newId(),
+      kind: 'create-vehicle',
+      body: {
+        id: vehicle.id,
+        name: vehicle.name,
+        make: vehicle.make,
+        model: vehicle.model,
+        year: vehicle.year,
+        license_plate: vehicle.license_plate,
+        starting_odometer_km: vehicle.starting_odometer_km,
+        notes: vehicle.notes,
+      },
+    })
+  }
+
+  await Promise.all(failed.map((record) => retryOutboxOperation(record.id)))
 }
 
 /** Remove every failed operation from the queue; local records stay put. */

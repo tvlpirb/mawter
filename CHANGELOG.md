@@ -23,8 +23,11 @@ All notable changes to Mawter are recorded here. The format follows
 - Re-imported records no longer stay stuck failed with `access_revoked`.
   Resolving a vehicle conflict from the detail screen now requeues the child
   creates that were blocked while the vehicle was tombstoned, and any vehicle
-  that syncs automatically requeues its failed child operations. The failed
-  item copy explains that the vehicle must exist on the server first.
+  that syncs automatically requeues its failed child operations. Retrying
+  failed changes also re-queues a missing parent vehicle create — for example
+  after an Add Vehicle failure was dismissed — before retrying the children.
+  The failed item copy explains that the vehicle must exist on the server
+  first.
 
 ## [1.3.0] - 2026-12-11
 
