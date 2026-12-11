@@ -21,6 +21,7 @@ import {
 } from '../data/conflict-resolution'
 import {
   deleteFillUp,
+  discardFailedOperations,
   discardOutboxOperation,
   readAllQuarantinedFillUps,
   readLocalConflicts,
@@ -259,6 +260,8 @@ export function SyncPage() {
   const [discardTarget, setDiscardTarget] = useState<LocalFillUp | null>(null)
   const [discarding, setDiscarding] = useState(false)
   const [discardError, setDiscardError] = useState('')
+  const [dismissFailedOpen, setDismissFailedOpen] = useState(false)
+  const [dismissingFailed, setDismissingFailed] = useState(false)
   const [selectedConflictIds, setSelectedConflictIds] = useState<Set<string>>(
     new Set(),
   )
@@ -329,6 +332,17 @@ export function SyncPage() {
       await load()
     } finally {
       setBusy(false)
+    }
+  }
+
+  const confirmDismissFailed = async () => {
+    setDismissingFailed(true)
+    try {
+      await discardFailedOperations()
+      await load()
+    } finally {
+      setDismissingFailed(false)
+      setDismissFailedOpen(false)
     }
   }
 
@@ -603,7 +617,7 @@ export function SyncPage() {
                       className="button button--ghost button--sm"
                       onClick={() => void discard(record.id)}
                     >
-                      Discard
+                      Dismiss
                     </button>
                   </li>
                 ))}
@@ -612,18 +626,28 @@ export function SyncPage() {
                 (record) => record.last_error === 'access_revoked',
               ) ? (
                 <p className="muted">
-                  Retry only if access is restored; otherwise discard the
+                  Retry only if access is restored; otherwise dismiss the
                   change.
                 </p>
               ) : null}
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() => void retry()}
-                disabled={busy || !online}
-              >
-                Retry failed changes
-              </button>
+              <div className="header-actions">
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => void retry()}
+                  disabled={busy || !online}
+                >
+                  Retry failed changes
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => setDismissFailedOpen(true)}
+                  disabled={busy}
+                >
+                  Dismiss failed changes
+                </button>
+              </div>
             </>
           )}
         </fieldset>
@@ -844,6 +868,23 @@ export function SyncPage() {
           </p>
         </fieldset>
       </div>
+
+      <ConfirmDialog
+        open={dismissFailedOpen}
+        title={`Dismiss ${failed.length} failed change${
+          failed.length === 1 ? '' : 's'
+        }?`}
+        message="They will be removed from the sync queue. Records they added or edited stay on this device; a create that never reached the server will not sync."
+        confirmLabel="Dismiss changes"
+        busy={dismissingFailed}
+        destructive
+        onConfirm={() => void confirmDismissFailed()}
+        onCancel={() => {
+          if (!dismissingFailed) {
+            setDismissFailedOpen(false)
+          }
+        }}
+      />
 
       <ConfirmDialog
         open={bulkChoice !== null}

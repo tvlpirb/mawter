@@ -197,20 +197,41 @@ describe('SyncPage', () => {
     expect(screen.getAllByText(/Review car/).length).toBeGreaterThan(0)
   })
 
-  it('discards a queued operation', async () => {
+  it('discards a queued pending operation', async () => {
     renderPage()
 
-    const discardButtons = await screen.findAllByRole('button', {
-      name: 'Discard',
-    })
-    // Pending, failed, and quarantined rows each offer one.
-    expect(discardButtons).toHaveLength(3)
-    fireEvent.click(discardButtons[1])
+    const pending = await screen.findByRole('group', { name: 'Pending changes' })
+    fireEvent.click(within(pending).getByRole('button', { name: 'Discard' }))
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(2)
+      // Only the quarantined fill-up still offers Discard.
+      expect(screen.getAllByRole('button', { name: 'Discard' })).toHaveLength(1)
     })
     const db = await openLocalDatabase(DB_NAME)
+    expect(await db.count('outbox')).toBe(1)
+  })
+
+  it('dismisses every failed change after confirmation', async () => {
+    renderPage()
+
+    const failed = await screen.findByRole('group', { name: 'Failed changes' })
+    fireEvent.click(
+      within(failed).getByRole('button', { name: 'Dismiss failed changes' }),
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText('Dismiss 1 failed change?'),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Dismiss changes' }),
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Edit Fill-up —/)).not.toBeInTheDocument()
+    })
+    const db = await openLocalDatabase(DB_NAME)
+    // The pending operation remains; only the failed one was dismissed.
     expect(await db.count('outbox')).toBe(1)
   })
 

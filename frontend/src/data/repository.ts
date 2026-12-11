@@ -1203,6 +1203,14 @@ export async function retryFailedOperations(): Promise<void> {
   )
 }
 
+/** Remove every failed operation from the queue; local records stay put. */
+export async function discardFailedOperations(): Promise<number> {
+  const records = await listOutbox()
+  const failed = records.filter((record) => record.status === 'failed')
+  await Promise.all(failed.map((record) => removeOp(record.id)))
+  return failed.length
+}
+
 /**
  * Retry operations that lost write access only because their vehicle was
  * tombstoned at push time. Used after a conflict review keeps the device's

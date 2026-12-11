@@ -7,6 +7,12 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Sync's **Failed changes** section now offers per-item **Dismiss** and a
+  confirmed **Dismiss failed changes** bulk action, alongside **Retry failed
+  changes**. Pending changes and conflicts are untouched.
+
 ## [1.3.0] - 2026-12-11
 
 ### Added
