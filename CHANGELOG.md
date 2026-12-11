@@ -7,8 +7,19 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
 ### Added
 
+- Settings **Danger zone** with a typed-`DELETE` confirmation to permanently
+  clear all data. In account mode it hard-deletes the account's vehicles and
+  cascaded records, owned attachments, memberships, sync receipts, and
+  conflicts, then bumps the access version so other devices prune on their
+  next pull. The browser wipe removes every Mawter workspace database, the
+  query cache, Mawter service-worker caches and registrations, and app storage
+  keys, while keeping the Clerk session and the account itself. Local mode
+  clears the device only; account resets require a successful server call
+  first. The app reloads into the fresh workspace/public welcome flow.
 - Sync's **Failed changes** section now offers per-item **Dismiss** and a
   confirmed **Dismiss failed changes** bulk action, alongside **Retry failed
   changes**. Pending changes and conflicts are untouched.
