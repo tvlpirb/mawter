@@ -473,6 +473,7 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
             <SegmentedControl
               role="group"
               ariaLabel="Reminder trigger"
+              className="reminder-trigger"
               value={values.triggerMode}
               onChange={(mode) => {
                 setValues((current) => ({ ...current, triggerMode: mode }))

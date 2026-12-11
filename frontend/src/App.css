@@ -905,6 +905,10 @@
   gap: 0.75rem;
 }
 
+.field-grid > .field {
+  min-width: 0;
+}
+
 @media (min-width: 768px) {
   .field-grid {
     grid-template-columns: 1fr 1fr;
@@ -4907,6 +4911,25 @@ html:active-view-transition .tabbar__indicator {
 .segmented__item--active {
   background: transparent;
   color: var(--bg);
+}
+
+/* The reminder trigger has four labels; without this it keeps its max-content
+   width, overflows the form column, and is clipped on narrow phones. */
+.segmented.reminder-trigger {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.segmented.reminder-trigger .segmented__item {
+  padding-inline: 0.5rem;
+}
+
+@media (max-width: 480px) {
+  .segmented.reminder-trigger .segmented__item {
+    padding-inline: 0.2rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.03em;
+  }
 }
 
 /* Surfaces --------------------------------------------------------------- */
