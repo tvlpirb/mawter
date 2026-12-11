@@ -23,8 +23,12 @@ import {
   type AttachmentUsage,
   type BrowserStorage,
 } from '../attachments/storage'
-import { listFillUps, listVehicles } from '../data/repository'
-import { refreshDefaultSyncStatus } from '../data/sync-engine'
+import {
+  listFillUps,
+  listVehicles,
+  readLocalConflicts,
+} from '../data/repository'
+import { refreshDefaultSyncStatus, syncNow } from '../data/sync-engine'
 import { useSyncStatus } from '../data/sync-status'
 import {
   isLocalWorkspace,
@@ -128,6 +132,10 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null)
+  const [importHandoff, setImportHandoff] = useState<{
+    count: number
+    entityIds: string[]
+  } | null>(null)
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
 
@@ -182,6 +190,7 @@ export function SettingsPage() {
     }
     setBusy(true)
     setStatus('')
+    setImportHandoff(null)
     try {
       const parsed = parseCsv(await file.text())
       if (parsed.vehicles.length === 0) {
@@ -202,6 +211,7 @@ export function SettingsPage() {
       return
     }
     setBusy(true)
+    setImportHandoff(null)
     try {
       const summary = await applyImport(pendingImport.parsed)
       const failed = summary.errors > 0 ? ` ${summary.errors} failed.` : ''
@@ -209,6 +219,26 @@ export function SettingsPage() {
         `Imported — ${summary.vehiclesAdded} vehicles added, ${summary.vehiclesUpdated} updated; ` +
           `${summary.fillUpsAdded} fill-ups added, ${summary.fillUpsUpdated} updated.${failed}`,
       )
+
+      // A re-import of previously deleted records can conflict. Surface the
+      // count and hand off to a conflict-filtered review queue; offline or
+      // bootstrap failures leave the normal sync UI to report it later.
+      if (!local && summary.entityIds.length > 0) {
+        try {
+          await syncNow('import')
+          const imported = new Set(summary.entityIds)
+          const conflicts = await readLocalConflicts()
+          const count = conflicts.filter(
+            (conflict) =>
+              conflict.status === 'open' && imported.has(conflict.entity_id),
+          ).length
+          if (count > 0) {
+            setImportHandoff({ count, entityIds: summary.entityIds })
+          }
+        } catch {
+          // The import itself succeeded; conflicts still arrive through sync.
+        }
+      }
     } catch (error) {
       setStatus(errorMessage(error))
     } finally {
@@ -660,6 +690,24 @@ export function SettingsPage() {
           {status ? (
             <p className="muted" role="status">
               {status}
+            </p>
+          ) : null}
+          {importHandoff ? (
+            <p className="muted" role="status">
+              {importHandoff.count} conflict
+              {importHandoff.count === 1 ? '' : 's'} from this import need
+              review.{' '}
+              <Link
+                to="/sync"
+                state={{
+                  conflictFilter: {
+                    entityIds: importHandoff.entityIds,
+                    label: 'this import',
+                  },
+                }}
+              >
+                Review conflicts
+              </Link>
             </p>
           ) : null}
         </fieldset>

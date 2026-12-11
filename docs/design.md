@@ -82,7 +82,7 @@ Labels used below:
 | Stats | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
-| Sync | Sync status, manual retry, open-conflict review and resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
+| Sync | Sync status, manual retry, bulk and per-record open-conflict review, resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
@@ -270,7 +270,14 @@ columns on desktop, stacked rows on mobile) with changed fields highlighted,
 deleted-side states, and a confirmed choice between the server and device
 versions; resolving applies the kept record locally and resumes sync. `/sync`
 also lists recently resolved conflicts inside the 30-day retention window, and
-the losing version stays hidden. Quarantined fill-ups are reviewed in place:
+the losing version stays hidden. Open conflicts are grouped by vehicle and then
+by category (entity and action), with per-row selection, select-all, and
+vehicle- or category-level **Keep server** / **Keep device** actions; bulk
+resolution confirms the count, reports stale/forbidden/missing/network results,
+and requeues `access_revoked` operations after a vehicle is restored. An import
+that creates conflicts links to this queue filtered to the imported records.
+See [spec 0028](specs/0028-bulk-conflict-resolution.md). Quarantined fill-ups
+are reviewed in place:
 Correct opens the normal edit form from `/sync`, which explains the quarantine
 and allows saving an unrelated correction while the server rechecks the whole
 log, and Discard is a confirmed normal delete that queues offline after the

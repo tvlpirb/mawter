@@ -64,3 +64,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0025](0025-first-run-onboarding-and-permissions.md) | Shipped | First-run onboarding and permission repair |
 | [0026](0026-maintenance-quick-add-and-defaults.md) | Shipped | Maintenance quick add and defaults |
 | [0027](0027-next-up-fleet-card.md) | Shipped | Next up fleet card |
+| [0028](0028-bulk-conflict-resolution.md) | In progress | Bulk conflict resolution and re-import handling |

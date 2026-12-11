@@ -1178,3 +1178,27 @@ export async function retryFailedOperations(): Promise<void> {
       .map((record) => retryOutboxOperation(record.id)),
   )
 }
+
+/**
+ * Retry operations that lost write access only because their vehicle was
+ * tombstoned at push time. Used after a conflict review keeps the device's
+ * vehicle version (resurrecting it), so the child creates can be replayed.
+ */
+export async function retryFailedOperationsForVehicles(
+  vehicleIds: Iterable<string>,
+): Promise<number> {
+  const ids = new Set(vehicleIds)
+  if (ids.size === 0) {
+    return 0
+  }
+  const records = await listOutbox()
+  const targets = records.filter(
+    (record) =>
+      record.status === 'failed' &&
+      record.last_error === 'access_revoked' &&
+      record.vehicle_id !== null &&
+      ids.has(record.vehicle_id),
+  )
+  await Promise.all(targets.map((record) => retryOutboxOperation(record.id)))
+  return targets.length
+}

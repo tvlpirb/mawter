@@ -9,6 +9,12 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
+vi.mock('../src/api/sync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/api/sync')>()
+  return { ...actual, resolveConflict: vi.fn() }
+})
+
+import { resolveConflict } from '../src/api/sync'
 import { setCurrentUserId } from '../src/auth/session'
 import { SyncPage } from '../src/pages/SyncPage'
 import {
@@ -37,11 +43,13 @@ const DB_NAME = accountDatabaseName(USER_ID)
 const VEHICLE_ID = '11111111-1111-1111-1111-111111111111'
 const FILL_UP_ID = '22222222-2222-2222-2222-222222222222'
 
-function renderPage() {
+type InitialEntry = string | { pathname: string; state: unknown }
+
+function renderPage(initialEntries: InitialEntry[] = ['/sync']) {
   return render(
     <TestQueryProvider>
       <UnitsProvider>
-        <MemoryRouter initialEntries={['/sync']}>
+        <MemoryRouter initialEntries={initialEntries}>
           <Routes>
             <Route path="/sync" element={<SyncPage />} />
             <Route
@@ -57,6 +65,7 @@ function renderPage() {
 }
 
 beforeEach(async () => {
+  vi.mocked(resolveConflict).mockReset()
   await deleteAllLocalDatabases()
   resetSyncReadyCache()
   localStorage.clear()
@@ -213,6 +222,170 @@ describe('SyncPage', () => {
     fireEvent.click(link)
 
     expect(await screen.findByText('Conflict detail screen')).toBeInTheDocument()
+  })
+
+  it('filters the queue to conflicts from an import handoff', async () => {
+    const now = new Date().toISOString()
+    const db = await openLocalDatabase(DB_NAME)
+    await db.put('conflicts', {
+      id: 'conflict-other',
+      entity: 'fill_up',
+      entity_id: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      vehicle_id: VEHICLE_ID,
+      action: 'create',
+      base_revision: null,
+      server_revision: 4,
+      server_deleted: false,
+      incoming_deleted: false,
+      server_payload: null,
+      incoming_payload: null,
+      status: 'open',
+      resolution: null,
+      resolved_at: null,
+      created_at: now,
+    })
+
+    renderPage([
+      {
+        pathname: '/sync',
+        state: {
+          conflictFilter: { entityIds: [VEHICLE_ID], label: 'this import' },
+        },
+      },
+    ])
+
+    expect(
+      await screen.findByText(
+        /Showing 1 of 2 open conflicts from this import/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Select all (1)')).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show all conflicts' }),
+    )
+
+    expect(await screen.findByText('Select all (2)')).toBeInTheDocument()
+  })
+
+  it('resolves all conflicts in a vehicle group in bulk', async () => {
+    const now = new Date().toISOString()
+    const db = await openLocalDatabase(DB_NAME)
+    await db.put('conflicts', {
+      id: 'conflict-2',
+      entity: 'fill_up',
+      entity_id: FILL_UP_ID,
+      vehicle_id: VEHICLE_ID,
+      action: 'create',
+      base_revision: null,
+      server_revision: 4,
+      server_deleted: false,
+      incoming_deleted: false,
+      server_payload: { filled_at: '2026-12-01T10:00:00', odometer_km: 900 },
+      incoming_payload: { filled_at: '2026-12-01T10:00:00', odometer_km: 900 },
+      status: 'open',
+      resolution: null,
+      resolved_at: null,
+      created_at: now,
+    })
+
+    vi.mocked(resolveConflict).mockImplementation(async (id) => {
+      const resolvedAt = new Date().toISOString()
+      if (id === 'conflict-2') {
+        return {
+          conflict: {
+            id,
+            entity: 'fill_up',
+            entity_id: FILL_UP_ID,
+            vehicle_id: VEHICLE_ID,
+            action: 'create',
+            base_revision: null,
+            server_revision: 5,
+            server_deleted: false,
+            incoming_deleted: false,
+            server_payload: null,
+            incoming_payload: null,
+            status: 'resolved',
+            resolution: 'server',
+            resolved_at: resolvedAt,
+            created_at: now,
+          },
+          record: {
+            id: FILL_UP_ID,
+            vehicle_id: VEHICLE_ID,
+            filled_at: '2026-12-01T10:00:00',
+            odometer_km: 1400,
+            volume_l: 40,
+            price_per_liter: 1.5,
+            is_partial: false,
+            station: null,
+            notes: null,
+            created_at: now,
+            updated_at: now,
+            server_revision: 5,
+            quarantined_at: null,
+            quarantine_reason: null,
+          },
+          deleted: false,
+          revision: 5,
+        }
+      }
+      return {
+        conflict: {
+          id,
+          entity: 'vehicle',
+          entity_id: VEHICLE_ID,
+          vehicle_id: VEHICLE_ID,
+          action: 'update',
+          base_revision: 2,
+          server_revision: 3,
+          server_deleted: false,
+          incoming_deleted: false,
+          server_payload: null,
+          incoming_payload: null,
+          status: 'resolved',
+          resolution: 'server',
+          resolved_at: resolvedAt,
+          created_at: now,
+        },
+        record: {
+          id: VEHICLE_ID,
+          name: 'Review car',
+          make: 'Honda',
+          model: 'Civic',
+          year: 2020,
+          license_plate: null,
+          starting_odometer_km: 1000,
+          notes: null,
+          archived_at: null,
+          created_at: now,
+          updated_at: now,
+          server_revision: 3,
+        },
+        deleted: false,
+        revision: 3,
+      }
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('Conflicts (2)')).toBeInTheDocument()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep server for all' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(/Keep the server version for 2 conflicts/),
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep server' }))
+
+    await waitFor(() => {
+      expect(resolveConflict).toHaveBeenCalledTimes(2)
+    })
+    expect(
+      await screen.findByText('Resolved 2 conflicts.', { exact: false }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Conflicts (0)')).toBeInTheDocument()
   })
 
   it('shows resolved history inside the retention window only', async () => {

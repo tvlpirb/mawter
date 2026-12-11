@@ -24,6 +24,8 @@ export type ImportPreview = {
 export type ImportSummary = ImportPreview & {
   errors: number
   failed: string[]
+  /** Vehicle and fill-up ids touched by this import, for conflict review. */
+  entityIds: string[]
 }
 
 type CurrentData = {
@@ -91,6 +93,7 @@ export async function applyImport(parsed: ParsedVehicle[]): Promise<ImportSummar
     fillUpsUpdated: 0,
     errors: 0,
     failed: [],
+    entityIds: [],
   }
 
   for (const vehicle of parsed) {
@@ -127,6 +130,7 @@ export async function applyImport(parsed: ParsedVehicle[]): Promise<ImportSummar
         }
         summary.vehiclesAdded += 1
       }
+      summary.entityIds.push(vehicle.guid)
     } catch (error) {
       summary.errors += 1
       summary.failed.push(`Vehicle ${vehicle.name || vehicle.guid}: ${errorMessage(error)}`)
@@ -157,6 +161,7 @@ export async function applyImport(parsed: ParsedVehicle[]): Promise<ImportSummar
           await createFillUp(vehicle.guid, { id: fillUp.guid, ...payload })
           summary.fillUpsAdded += 1
         }
+        summary.entityIds.push(fillUp.guid)
       } catch (error) {
         summary.errors += 1
         summary.failed.push(`Fill-up ${fillUp.filledAt}: ${errorMessage(error)}`)

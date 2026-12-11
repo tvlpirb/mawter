@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 
@@ -10,6 +10,15 @@ import {
   conflictLabel,
   resolutionLabel,
 } from '../data/conflict-diff'
+import {
+  groupConflicts,
+  type ConflictVehicleGroup,
+} from '../data/conflict-groups'
+import {
+  resolveConflictBatch,
+  type ConflictBatchSummary,
+  type ConflictChoice,
+} from '../data/conflict-resolution'
 import {
   deleteFillUp,
   discardOutboxOperation,
@@ -53,6 +62,159 @@ function failedErrorLabel(code: string): string {
   return FAILED_ERROR_LABELS[code] ?? code
 }
 
+const BULK_FAILURE_LABELS: Record<
+  'stale' | 'forbidden' | 'missing' | 'failed',
+  string
+> = {
+  stale: 'changed on another device',
+  forbidden: 'not permitted',
+  missing: 'no longer exists',
+  failed: 'not sent',
+}
+
+function bulkSummaryMessage(summary: ConflictBatchSummary): string {
+  const parts = [
+    `Resolved ${summary.resolved.length} conflict${
+      summary.resolved.length === 1 ? '' : 's'
+    }.`,
+  ]
+  if (summary.failures.length > 0) {
+    const breakdown = (
+      ['stale', 'forbidden', 'missing', 'failed'] as const
+    )
+      .map((reason) => ({
+        reason,
+        count: summary.failures.filter(
+          (failure) => failure.reason === reason,
+        ).length,
+      }))
+      .filter((entry) => entry.count > 0)
+      .map((entry) => `${entry.count} ${BULK_FAILURE_LABELS[entry.reason]}`)
+    parts.push(
+      `${summary.failures.length} need another look (${breakdown.join(', ')}).`,
+    )
+  }
+  if (summary.retriedOperations > 0) {
+    parts.push(
+      `${summary.retriedOperations} blocked change${
+        summary.retriedOperations === 1 ? '' : 's'
+      } requeued.`,
+    )
+  }
+  return parts.join(' ')
+}
+
+type ConflictGroupSectionProps = {
+  group: ConflictVehicleGroup
+  selected: Set<string>
+  onToggle: (id: string) => void
+  onSelect: (conflicts: SyncConflict[], select: boolean) => void
+  onBulk: (choice: ConflictChoice, conflicts: SyncConflict[]) => void
+}
+
+function ConflictGroupSection({
+  group,
+  selected,
+  onToggle,
+  onSelect,
+  onBulk,
+}: ConflictGroupSectionProps) {
+  const allSelected = group.conflicts.every((conflict) =>
+    selected.has(conflict.id),
+  )
+  return (
+    <section
+      className="conflict-group"
+      aria-label={`${group.vehicleName} conflicts`}
+    >
+      <header className="conflict-group__header">
+        <label className="conflict-select">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={(event) =>
+              onSelect(group.conflicts, event.target.checked)
+            }
+            aria-label={`Select all conflicts for ${group.vehicleName}`}
+          />
+          <strong>{group.vehicleName}</strong>
+          <span className="muted">({group.conflicts.length})</span>
+        </label>
+        <span className="conflict-group__actions">
+          <button
+            type="button"
+            className="button button--ghost button--sm"
+            onClick={() => onBulk('server', group.conflicts)}
+          >
+            Keep server for all
+          </button>
+          <button
+            type="button"
+            className="button button--ghost button--sm"
+            onClick={() => onBulk('local', group.conflicts)}
+          >
+            Keep device for all
+          </button>
+        </span>
+      </header>
+      {group.categories.map((category) => (
+        <div className="conflict-category" key={category.key}>
+          <header className="conflict-category__header">
+            <span>
+              {category.label}{' '}
+              <span className="muted">({category.conflicts.length})</span>
+            </span>
+            <span className="conflict-group__actions">
+              <button
+                type="button"
+                className="button button--ghost button--sm"
+                onClick={() => onBulk('server', category.conflicts)}
+              >
+                Keep server
+              </button>
+              <button
+                type="button"
+                className="button button--ghost button--sm"
+                onClick={() => onBulk('local', category.conflicts)}
+              >
+                Keep device
+              </button>
+            </span>
+          </header>
+          <ul className="sync-page__list">
+            {category.conflicts.map((conflict) => (
+              <li
+                key={conflict.id}
+                className="sync-page__row sync-page__conflict-row"
+              >
+                <input
+                  type="checkbox"
+                  className="conflict-select__box"
+                  checked={selected.has(conflict.id)}
+                  onChange={() => onToggle(conflict.id)}
+                  aria-label={`Select ${conflictLabel(conflict)} for ${
+                    group.vehicleName
+                  }`}
+                />
+                <Link
+                  className="sync-page__row-link"
+                  to={`/sync/conflicts/${conflict.id}`}
+                  viewTransition
+                >
+                  <span>{conflictLabel(conflict)}</span>
+                  <span className="muted">
+                    {formatDateShort(conflict.created_at)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 export function SyncPage() {
   const location = useLocation()
   const local = isLocalWorkspace()
@@ -61,7 +223,30 @@ export function SyncPage() {
   const storage = useStoragePersistence()
   const { units } = useUnits()
   const queryClient = useQueryClient()
-  const notice = (location.state as { syncNotice?: unknown } | null)?.syncNotice
+  const routeState = location.state as {
+    syncNotice?: unknown
+    conflictFilter?: { entityIds?: unknown; label?: unknown }
+  } | null
+  const notice = routeState?.syncNotice
+  const conflictFilter = useMemo(() => {
+    const raw = routeState?.conflictFilter
+    if (!raw || !Array.isArray(raw.entityIds)) {
+      return null
+    }
+    const entityIds = raw.entityIds.filter(
+      (id): id is string => typeof id === 'string',
+    )
+    if (entityIds.length === 0) {
+      return null
+    }
+    return {
+      entityIds: new Set(entityIds),
+      label:
+        typeof raw.label === 'string' && raw.label.trim()
+          ? raw.label.trim()
+          : 'this import',
+    }
+  }, [routeState])
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -74,6 +259,19 @@ export function SyncPage() {
   const [discardTarget, setDiscardTarget] = useState<LocalFillUp | null>(null)
   const [discarding, setDiscarding] = useState(false)
   const [discardError, setDiscardError] = useState('')
+  const [selectedConflictIds, setSelectedConflictIds] = useState<Set<string>>(
+    new Set(),
+  )
+  const [showAllConflicts, setShowAllConflicts] = useState(false)
+  const [bulkChoice, setBulkChoice] = useState<ConflictChoice | null>(null)
+  const [bulkTargets, setBulkTargets] = useState<SyncConflict[]>([])
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkProgress, setBulkProgress] = useState<{
+    done: number
+    total: number
+  } | null>(null)
+  const [bulkNotice, setBulkNotice] = useState('')
+  const [bulkError, setBulkError] = useState('')
 
   const load = async () => {
     try {
@@ -174,6 +372,120 @@ export function SyncPage() {
   )
   const failed = outbox.filter((record) => record.status === 'failed')
   const openConflicts = conflicts.filter((conflict) => conflict.status === 'open')
+  const activeFilter =
+    conflictFilter && !showAllConflicts ? conflictFilter : null
+  const visibleConflicts = activeFilter
+    ? openConflicts.filter((conflict) =>
+        activeFilter.entityIds.has(conflict.entity_id),
+      )
+    : openConflicts
+  const selectedConflicts = visibleConflicts.filter((conflict) =>
+    selectedConflictIds.has(conflict.id),
+  )
+  const allVisibleSelected =
+    visibleConflicts.length > 0 &&
+    visibleConflicts.every((conflict) =>
+      selectedConflictIds.has(conflict.id),
+    )
+  const lookupVehicleName = (vehicleId: string | null): string | null =>
+    vehicleId
+      ? (vehicles.find((vehicle) => vehicle.id === vehicleId)?.name ?? null)
+      : null
+  const conflictGroups = groupConflicts(visibleConflicts, lookupVehicleName)
+
+  const toggleConflict = (id: string) => {
+    setSelectedConflictIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  const selectConflicts = (
+    targets: SyncConflict[],
+    select: boolean,
+  ): void => {
+    setSelectedConflictIds((current) => {
+      const next = new Set(current)
+      for (const target of targets) {
+        if (select) {
+          next.add(target.id)
+        } else {
+          next.delete(target.id)
+        }
+      }
+      return next
+    })
+  }
+
+  const openBulk = (
+    choice: ConflictChoice,
+    targets: SyncConflict[],
+  ): void => {
+    if (!online || bulkBusy || targets.length === 0) {
+      return
+    }
+    setBulkNotice('')
+    setBulkError('')
+    setBulkTargets(targets)
+    setBulkChoice(choice)
+  }
+
+  const confirmBulk = async (): Promise<void> => {
+    if (!bulkChoice || bulkTargets.length === 0) {
+      return
+    }
+    setBulkBusy(true)
+    setBulkError('')
+    setBulkProgress({ done: 0, total: bulkTargets.length })
+    try {
+      const summary = await resolveConflictBatch(
+        bulkTargets,
+        bulkChoice,
+        (done, total) => setBulkProgress({ done, total }),
+      )
+      setBulkNotice(bulkSummaryMessage(summary))
+      setSelectedConflictIds(new Set())
+    } catch (bulkFailure) {
+      setBulkError(errorMessage(bulkFailure))
+    } finally {
+      setBulkBusy(false)
+      setBulkChoice(null)
+      setBulkTargets([])
+      setBulkProgress(null)
+    }
+    await load()
+    await refreshDefaultSyncStatus()
+  }
+
+  const bulkCopy =
+    bulkChoice === null
+      ? null
+      : bulkChoice === 'server'
+        ? {
+            title: `Keep the server version for ${bulkTargets.length} conflict${
+              bulkTargets.length === 1 ? '' : 's'
+            }?`,
+            message:
+              'The device versions of the selected records will be discarded; the server versions stay. The losing versions remain on the server for 30 days.' +
+              (bulkTargets.some((conflict) => conflict.entity === 'vehicle')
+                ? ' A vehicle deleted on the server stays deleted.'
+                : ''),
+          }
+        : {
+            title: `Keep this device's version for ${bulkTargets.length} conflict${
+              bulkTargets.length === 1 ? '' : 's'
+            }?`,
+            message:
+              'The selected device versions replace the server versions. The server versions remain on the server for 30 days.' +
+              (bulkTargets.some((conflict) => conflict.entity === 'vehicle')
+                ? ' Keeping a deleted vehicle restores it and requeues its blocked changes.'
+                : ''),
+          }
 
   if (loading) {
     return <LoadingState label="Reading sync state…" />
@@ -320,36 +632,116 @@ export function SyncPage() {
       <div className="panel">
         <fieldset className="fieldset">
           <legend>Conflicts ({openConflicts.length})</legend>
+          {bulkNotice ? (
+            <p className="sync-page__notice" role="status">
+              {bulkNotice}
+            </p>
+          ) : null}
+          {bulkError ? (
+            <p className="field__error" role="alert">
+              {bulkError}
+            </p>
+          ) : null}
           {openConflicts.length === 0 ? (
             <p className="muted">
               No record was edited on two devices. Resolved history is kept for
               30 days.
             </p>
           ) : (
-            <ul className="sync-page__list">
-              {openConflicts.map((conflict) => (
-                <li key={conflict.id} className="sync-page__row">
-                  <Link
-                    className="sync-page__row-link"
-                    to={`/sync/conflicts/${conflict.id}`}
-                    viewTransition
+            <>
+              {conflictFilter ? (
+                <div className="sync-page__notice" role="status">
+                  <p>
+                    Showing {visibleConflicts.length} of {openConflicts.length}{' '}
+                    open conflict{openConflicts.length === 1 ? '' : 's'} from{' '}
+                    {conflictFilter.label}.
+                  </p>
+                  <button
+                    type="button"
+                    className="button button--ghost button--sm"
+                    onClick={() => setShowAllConflicts((current) => !current)}
                   >
-                    <span>{conflictLabel(conflict)}</span>
-                    <span className="muted">
-                      {vehicleName(conflict.vehicle_id)} ·{' '}
-                      {formatDateShort(conflict.created_at)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    {showAllConflicts
+                      ? 'Show import conflicts only'
+                      : 'Show all conflicts'}
+                  </button>
+                </div>
+              ) : null}
+
+              {visibleConflicts.length === 0 ? (
+                <p className="muted">
+                  No open conflicts from {conflictFilter?.label ?? 'this import'}.
+                </p>
+              ) : (
+                <>
+                  <div className="conflict-bulk">
+                    <label className="conflict-select">
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={(event) =>
+                          selectConflicts(
+                            visibleConflicts,
+                            event.target.checked,
+                          )
+                        }
+                        aria-label="Select all open conflicts"
+                      />
+                      Select all ({visibleConflicts.length})
+                    </label>
+                    {selectedConflicts.length > 0 ? (
+                      <div className="conflict-bulk__actions">
+                        <span className="muted">
+                          {selectedConflicts.length} selected
+                        </span>
+                        <button
+                          type="button"
+                          className="button button--ghost button--sm"
+                          disabled={!online || bulkBusy}
+                          onClick={() => openBulk('server', selectedConflicts)}
+                        >
+                          Keep server version
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--primary button--sm"
+                          disabled={!online || bulkBusy}
+                          onClick={() => openBulk('local', selectedConflicts)}
+                        >
+                          Keep this device's version
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--ghost button--sm"
+                          onClick={() => setSelectedConflictIds(new Set())}
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="conflict-groups">
+                    {conflictGroups.map((group) => (
+                      <ConflictGroupSection
+                        key={group.key}
+                        group={group}
+                        selected={selectedConflictIds}
+                        onToggle={toggleConflict}
+                        onSelect={selectConflicts}
+                        onBulk={openBulk}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <p className="muted">
+                Both versions are kept until you choose one. Open a record to
+                compare the fields, or resolve a category in bulk.
+              </p>
+            </>
           )}
-          {openConflicts.length > 0 ? (
-            <p className="muted">
-              Both versions are kept until you choose one. Open a record to
-              compare the fields and resolve it.
-            </p>
-          ) : null}
         </fieldset>
 
         {resolved.length > 0 ? (
@@ -452,6 +844,32 @@ export function SyncPage() {
           </p>
         </fieldset>
       </div>
+
+      <ConfirmDialog
+        open={bulkChoice !== null}
+        title={bulkCopy?.title ?? ''}
+        message={
+          bulkCopy
+            ? `${bulkCopy.message}${
+                bulkBusy && bulkProgress
+                  ? ` Resolving ${bulkProgress.done} of ${bulkProgress.total}…`
+                  : ''
+              }`
+            : ''
+        }
+        confirmLabel={
+          bulkChoice === 'server' ? 'Keep server' : 'Keep this device'
+        }
+        busy={bulkBusy}
+        destructive={bulkChoice === 'server'}
+        onConfirm={() => void confirmBulk()}
+        onCancel={() => {
+          if (!bulkBusy) {
+            setBulkChoice(null)
+            setBulkTargets([])
+          }
+        }}
+      />
 
       <ConfirmDialog
         open={discardTarget !== null}
