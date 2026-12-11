@@ -54,7 +54,8 @@ function operationLabel(record: OutboxRecord): string {
 }
 
 const FAILED_ERROR_LABELS: Record<string, string> = {
-  access_revoked: 'Access to this vehicle was removed.',
+  access_revoked:
+    'The vehicle is not available on the server. Resolve its conflict, then retry.',
   missing_record: 'The record no longer exists.',
   not_archived: 'Archive the vehicle before deleting it.',
 }
@@ -626,8 +627,8 @@ export function SyncPage() {
                 (record) => record.last_error === 'access_revoked',
               ) ? (
                 <p className="muted">
-                  Retry only if access is restored; otherwise dismiss the
-                  change.
+                  Retry after the vehicle syncs or access is restored;
+                  otherwise dismiss the change.
                 </p>
               ) : null}
               <div className="header-actions">

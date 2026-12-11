@@ -176,10 +176,12 @@ describe('SyncPage', () => {
     expect(screen.getAllByText('Edit Vehicle').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Failed changes')).toBeInTheDocument()
     expect(
-      screen.getByText(/Edit Fill-up — Access to this vehicle was removed\./),
+      screen.getByText(
+        /Edit Fill-up — The vehicle is not available on the server/,
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/Retry only if access is restored/),
+      screen.getByText(/Retry after the vehicle syncs or access is restored/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Recently resolved/)).toBeNull()
   })

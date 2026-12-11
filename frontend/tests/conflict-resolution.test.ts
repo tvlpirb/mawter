@@ -389,6 +389,68 @@ describe('resolveConflictBatch', () => {
     ).toHaveLength(2)
   })
 
+  it('requeues blocked children when a vehicle conflict is resolved from the detail screen', async () => {
+    const db = await openLocalDatabase(DB_NAME)
+    await db.put('vehicles', vehicleRow({ sync_state: 'conflict' }))
+    const vehicleConflict = conflict({ id: 'conflict-vehicle' })
+    await db.put('conflicts', vehicleConflict)
+    await enqueueOp(
+      {
+        id: 'op-reminder',
+        kind: 'create-reminder',
+        vehicleId: VEHICLE_ID,
+        body: {
+          id: REMINDER_ID,
+          service_type: 'oil_change',
+          interval_days: 365,
+          interval_km: null,
+          due_on: null,
+          baseline_at: '2026-01-01',
+          baseline_odometer_km: 1000,
+        },
+      },
+      { databaseName: DB_NAME },
+    )
+    await setOutboxStatus(
+      'op-reminder',
+      'failed',
+      { attempts: 1, last_error: 'access_revoked' },
+      DB_NAME,
+    )
+    vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined)
+
+    await applyConflictResolution(
+      vehicleConflict,
+      resolution({
+        conflict: apiConflict({
+          id: 'conflict-vehicle',
+          resolution: 'local',
+        }),
+        record: {
+          id: VEHICLE_ID,
+          name: 'Device car',
+          make: 'Honda',
+          model: 'Civic',
+          year: 2020,
+          license_plate: null,
+          starting_odometer_km: 1000,
+          notes: null,
+          archived_at: null,
+          created_at: NOW,
+          updated_at: NOW,
+          server_revision: 9,
+        },
+        deleted: false,
+        revision: 9,
+      }),
+    )
+
+    const outbox = await listOutbox(DB_NAME)
+    expect(
+      outbox.find((record) => record.id === 'op-reminder')?.status,
+    ).toBe('pending')
+  })
+
   it('requeues access_revoked operations after keeping a vehicle locally', async () => {
     const db = await openLocalDatabase(DB_NAME)
     await db.put('vehicles', vehicleRow({ sync_state: 'conflict' }))

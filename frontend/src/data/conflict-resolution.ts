@@ -187,6 +187,18 @@ export async function applyConflictResolution(
   } catch (error) {
     localError = error
   }
+
+  // Resolving a vehicle conflict from the detail screen must also unblock the
+  // child creates that were rejected while the vehicle was tombstoned. The
+  // bulk path does the same; keep the two paths consistent.
+  if (
+    conflict.entity === 'vehicle' &&
+    !result.deleted &&
+    result.conflict.resolution === 'local'
+  ) {
+    await retryFailedOperationsForVehicles([conflict.entity_id])
+  }
+
   await invalidateAndResume(conflict)
   if (localError) {
     throw localError

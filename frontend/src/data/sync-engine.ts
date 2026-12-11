@@ -32,6 +32,7 @@ import type {
 } from '../local/types'
 import { isLocalWorkspace } from '../local/workspace'
 import { recordServiceTypes } from '../maintenance-types'
+import { retryFailedOperationsForVehicles } from './repository'
 import {
   describeOp,
   listOutbox,
@@ -886,6 +887,23 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         runEpoch,
       )
       resultChanged.forEach((id) => changed.add(id))
+
+      // A vehicle that now exists can unblock child creates that failed with
+      // access_revoked while it was missing or tombstoned. Requeue them so the
+      // next loop iteration pushes them instead of leaving them failed.
+      const appliedVehicles = new Set(
+        response.results
+          .filter(
+            (result) =>
+              result.entity === 'vehicle' &&
+              (result.status === 'applied' || result.status === 'duplicate'),
+          )
+          .map((result) => result.entity_id),
+      )
+      if (appliedVehicles.size > 0) {
+        await retryFailedOperationsForVehicles(appliedVehicles)
+      }
+
       if (
         response.results.some(
           (result) =>

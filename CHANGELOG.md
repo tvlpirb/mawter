@@ -13,6 +13,19 @@ All notable changes to Mawter are recorded here. The format follows
   confirmed **Dismiss failed changes** bulk action, alongside **Retry failed
   changes**. Pending changes and conflicts are untouched.
 
+### Fixed
+
+- Prevent CDN and browser caching of the PWA shell. The origin sends
+  Cloudflare/CDN `no-store` headers for `sw.js`, `version.json`, the index/root,
+  and the manifest; the client registers the worker with
+  `updateViaCache: 'none'`; and version checks are cache-busted. Cloudflare
+  still needs a cache bypass for those paths (see the deploy README).
+- Re-imported records no longer stay stuck failed with `access_revoked`.
+  Resolving a vehicle conflict from the detail screen now requeues the child
+  creates that were blocked while the vehicle was tombstoned, and any vehicle
+  that syncs automatically requeues its failed child operations. The failed
+  item copy explains that the vehicle must exist on the server first.
+
 ## [1.3.0] - 2026-12-11
 
 ### Added
