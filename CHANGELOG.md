@@ -7,6 +7,45 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
+### Added
+
+- Bulk conflict review on `/sync`: conflicts group by vehicle and then by
+  entity/action, with per-row selection, select-all, and vehicle- or
+  category-level **Keep server** / **Keep device** actions. Confirmation shows
+  the count, resolution reports resolved, stale, forbidden, missing, and
+  network-failed results, and one sync runs after the batch.
+- Re-import reconciliation: after a deleted vehicle's device version is kept,
+  operations blocked with `access_revoked` are requeued and synced so the
+  remaining record conflicts can be reviewed in a second bulk step.
+- A Fuelio import that creates conflicts syncs once and links to the conflict
+  queue filtered to the imported records.
+- Settings → About shows the deployed commit (`Mawter <version> · build <sha>`).
+- The reminder form uses the same fuzzy-searchable service picker as the
+  maintenance form, including custom service text.
+
+### Changed
+
+- `./deploy/mawter-deploy` defaults to the head of the remote's default branch
+  (`origin/HEAD`, normally `origin/master`), prints the resolved commit, and
+  treats version tags as opt-in. The web build receives `VITE_BUILD_SHA`.
+- The PWA service worker uses `skipWaiting` and `clientsClaim`; the client
+  re-checks for updates on focus, resume, and reconnect, so a new build
+  activates instead of waiting for every tab to close.
+
+### Fixed
+
+- Sync conflict creation could snapshot and resolve against another account's
+  record when a create reused a known id, exposing or overwriting its fields.
+  Conflict snapshots are now access-checked and resolution authorizes against
+  the record's real vehicle.
+- Clerk access tokens are verified with 30 seconds of clock leeway, and
+  rejected tokens are logged at WARNING with the exact PyJWT reason instead of
+  an invisible INFO line.
+- The reminder form's four-way trigger control no longer overflows and clips
+  the form column on narrow phones.
+
 ## [1.1.0] - 2026-12-11
 
 ### Added

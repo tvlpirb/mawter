@@ -1,6 +1,6 @@
 [project]
 name = "mawter-backend"
-version = "1.1.0"
+version = "1.2.0"
 description = "Mawter backend API and persistence"
 license = { text = "Proprietary source-available; see the repository LICENSE file" }
 requires-python = ">=3.14"
