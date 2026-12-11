@@ -35,7 +35,8 @@ function parseVersion(value: unknown): DeployedVersion | null {
 /** Read the build currently served by the web container. */
 export async function fetchDeployedVersion(): Promise<DeployedVersion | null> {
   try {
-    const response = await fetch(VERSION_URL, {
+    // The timestamp also busts an edge/CDN cache that ignores no-store.
+    const response = await fetch(`${VERSION_URL}?ts=${Date.now()}`, {
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     })

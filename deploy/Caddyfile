@@ -11,11 +11,19 @@
 		Referrer-Policy strict-origin-when-cross-origin
 	}
 	header /sw.js Cache-Control "no-cache, no-store, must-revalidate"
+	header /sw.js Cloudflare-CDN-Cache-Control "no-store"
+	header /sw.js CDN-Cache-Control "no-store"
 	header /version.json Cache-Control "no-cache, no-store, must-revalidate"
+	header /version.json Cloudflare-CDN-Cache-Control "no-store"
+	header /version.json CDN-Cache-Control "no-store"
 	header / Cache-Control "no-cache"
+	header / Cloudflare-CDN-Cache-Control "no-store"
 	header /index.html Cache-Control "no-cache"
+	header /index.html Cloudflare-CDN-Cache-Control "no-store"
 	header /manifest.webmanifest Cache-Control "no-cache"
+	header /manifest.webmanifest Cloudflare-CDN-Cache-Control "no-store"
 	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	header /assets/* Cloudflare-CDN-Cache-Control "public, max-age=31536000, immutable"
 
 	route {
 		handle /__health {

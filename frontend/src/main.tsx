@@ -44,10 +44,18 @@ if (import.meta.env.PROD) {
 
   registerSW({
     immediate: true,
-    onRegisteredSW(_swUrl, registration) {
+    onRegisteredSW(swUrl, registration) {
       if (!registration) {
         return
       }
+      // Re-register with updateViaCache so future sw.js checks bypass the
+      // browser HTTP cache. A CDN must still bypass its edge cache for
+      // /sw.js; see deploy/Caddyfile and the deployment notes.
+      void navigator.serviceWorker
+        .register(swUrl, { updateViaCache: 'none' })
+        .catch(() => {
+          // The plugin's registration remains usable without this.
+        })
       const checkWhenVisible = (): void => {
         if (document.visibilityState === 'visible') {
           checkForUpdate(registration)

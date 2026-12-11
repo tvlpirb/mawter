@@ -196,6 +196,32 @@ If NPM cannot connect, test the same URL from inside the NPM container or use
 the host's LAN IP instead of loopback. The web port must be reachable from NPM
 but blocked from the public internet by the host firewall.
 
+### CDN caching
+
+The app shell must never be cached by a CDN. The origin sends `no-store` for
+`/`, `/index.html`, `/sw.js`, `/version.json`, and `/manifest.webmanifest`, plus
+`Cloudflare-CDN-Cache-Control` and `CDN-Cache-Control` equivalents. Hashed
+`/assets/*` files stay immutable.
+
+If the domain is proxied by Cloudflare (or another CDN), also:
+
+1. Purge the cache after every deploy, at least for the five shell URLs above.
+2. Add a **Cache Rule** that bypasses cache for those paths (or otherwise
+   excludes them from “Cache Everything”).
+3. Set **Browser Cache TTL** to **Respect Existing Headers**, not a fixed day.
+
+Verify after a deploy:
+
+```bash
+curl -sI https://mawter.skrollr.com/sw.js | grep -iE 'cache-control|cf-cache-status|age|expires'
+curl -s https://mawter.skrollr.com/ | grep -o 'assets/index-[^"]*\.js'
+curl -s https://mawter.skrollr.com/sw.js | grep -o 'index-[A-Za-z0-9_-]*\.js' | head
+```
+
+`cf-cache-status` should be `BYPASS` or `DYNAMIC`, and the asset named inside
+`sw.js` must match the live index. A `HIT` on `sw.js` with an old asset means
+devices will alternate between builds after a refresh.
+
 ## First deploy
 
 By default the script deploys the head of the remote's default branch
