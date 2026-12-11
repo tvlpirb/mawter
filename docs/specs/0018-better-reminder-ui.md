@@ -22,6 +22,8 @@ baseline all at once, making the common cases harder than they should be.
   and odometer freshness.
 - Give the form clear trigger modes (one-off date, days, distance, both),
   presets, and a live next-due preview.
+- Use the same fuzzy-searchable service picker as the maintenance form so
+  preset and custom service entry behaves consistently.
 - Add reminder summaries with counts and links on Home and the vehicle screen.
 
 ## Non-goals
@@ -45,6 +47,8 @@ baseline all at once, making the common cases harder than they should be.
       retaining Done, Edit, Delete, Log service, and View history.
 - [x] The reminder form offers **Date**, **Days**, **Distance**, and **Both**
       modes with only the relevant fields and common presets.
+- [x] The service field uses the shared fuzzy-searchable picker; presets and
+      custom text round-trip on edit, and Enter never submits the form.
 - [x] A live preview shows the next due value, status, and whether it is based
       on the last service or the baseline; invalid/incomplete input explains
       what is missing.
@@ -82,6 +86,8 @@ None. The fleet data hook gains reminder queries; no table or column changes.
   date-precedence ambiguity.
 - The form preview derives status from the same reminder logic the schedule
   uses, so the preview and saved reminder cannot disagree.
+- Service entry reuses the maintenance form's combobox instead of a native
+  select, so fuzzy search, custom text, and keyboard behavior match.
 - Home and the vehicle screen show counts and links backed by the same
   per-vehicle schedule data.
 

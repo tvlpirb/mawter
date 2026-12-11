@@ -15,6 +15,7 @@ import type { MaintenanceRecord } from '../api/maintenance'
 import type { MaintenanceReminder } from '../api/reminders'
 import { BackLink } from '../components/BackLink'
 import { SegmentedControl } from '../components/SegmentedControl'
+import { ServicePicker } from '../components/ServicePicker'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { formatDateOnly, todayISO } from '../dates'
 import {
@@ -445,28 +446,26 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
             error={fieldErrors.service_type}
             full
           >
-            <select
+            <ServicePicker
               id="reminder-type"
               value={values.typeMode}
-              onChange={change('typeMode')}
-              aria-invalid={Boolean(fieldErrors.service_type)}
-            >
-              {SERVICE_TYPE_PRESETS.map((preset) => (
-                <option key={preset.key} value={preset.key}>
-                  {preset.label}
-                </option>
-              ))}
-              <option value="custom">Custom…</option>
-            </select>
-            {values.typeMode === 'custom' ? (
-              <input
-                aria-label="Custom service type"
-                placeholder="Describe the service"
-                value={values.customType}
-                onChange={change('customType')}
-                autoComplete="off"
-              />
-            ) : null}
+              customValue={values.customType}
+              options={SERVICE_TYPE_PRESETS}
+              placeholder="Search services"
+              invalid={Boolean(fieldErrors.service_type)}
+              onChange={({ key, custom }) => {
+                setValues((current) => ({
+                  ...current,
+                  typeMode: key,
+                  customType: custom,
+                }))
+                setFieldErrors((current) => {
+                  const next = { ...current }
+                  delete next.service_type
+                  return next
+                })
+              }}
+            />
           </Field>
 
           <Field id="reminder-mode" label="When is it due?" full>
