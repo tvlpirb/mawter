@@ -28,7 +28,9 @@ import {
   listVehicles,
   readLocalConflicts,
 } from '../data/repository'
+import { resetAllData } from '../data/reset'
 import { refreshDefaultSyncStatus, syncNow } from '../data/sync-engine'
+import { useOnline } from '../offline/connectivity'
 import { useSyncStatus } from '../data/sync-status'
 import {
   isLocalWorkspace,
@@ -45,6 +47,7 @@ import {
 import { startWalkthrough } from '../walkthrough/store'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Modal } from '../components/Modal'
 import { SearchLink } from '../components/SearchLink'
 import { StoragePermission } from '../components/StoragePermission'
 import { CURRENCY_OPTIONS } from '../currency'
@@ -76,6 +79,7 @@ export function SettingsPage() {
   const { signOut, account } = useAppAuth()
   const { installed, canInstall, ios, install } = usePwaInstall()
   const local = isLocalWorkspace()
+  const online = useOnline()
   const storage = useStoragePersistence()
   const syncStatus = useSyncStatus()
   const [attachmentUsage, setAttachmentUsage] =
@@ -151,6 +155,10 @@ export function SettingsPage() {
   )
   const [forceRefreshOpen, setForceRefreshOpen] = useState(false)
   const [forceRefreshing, setForceRefreshing] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetConfirm, setResetConfirm] = useState('')
+  const [resetting, setResetting] = useState(false)
+  const [resetError, setResetError] = useState('')
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
 
@@ -272,6 +280,20 @@ export function SettingsPage() {
   const confirmForceRefresh = async () => {
     setForceRefreshing(true)
     await forceRefresh()
+  }
+
+  const confirmReset = async () => {
+    if (resetConfirm.trim().toUpperCase() !== 'DELETE' || (!local && !online)) {
+      return
+    }
+    setResetting(true)
+    setResetError('')
+    try {
+      await resetAllData({ account: !local })
+    } catch (error) {
+      setResetError(errorMessage(error))
+      setResetting(false)
+    }
   }
 
   const runBackup = async () => {
@@ -846,7 +868,91 @@ export function SettingsPage() {
             </p>
           ))}
         </fieldset>
+
+        <fieldset className="fieldset">
+          <legend>Danger zone</legend>
+          <p className="muted">
+            Permanently erase every vehicle, fill-up, service, reminder,
+            attachment, conflict, and queued change{' '}
+            {local
+              ? 'from this device'
+              : 'from this account and this device'}
+            .{local ? ' ' : ' Other devices clear their local copy on the next sync. '}
+            The account and sign-in stay.
+          </p>
+          {!local && !online ? (
+            <p className="muted">
+              Connect to the internet to reset account data.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="button button--danger"
+            disabled={!local && !online}
+            onClick={() => {
+              setResetConfirm('')
+              setResetError('')
+              setResetOpen(true)
+            }}
+          >
+            Clear all data
+          </button>
+        </fieldset>
       </div>
+
+      <Modal
+        open={resetOpen}
+        title="Clear all data?"
+        onClose={() => {
+          if (!resetting) {
+            setResetOpen(false)
+          }
+        }}
+      >
+        <p>
+          This permanently deletes the data listed above. There is no undo.
+          {local
+            ? ''
+            : ' Other signed-in devices will remove their local copy on their next sync.'}
+        </p>
+        <label className="field">
+          <span>Type DELETE to confirm</span>
+          <input
+            value={resetConfirm}
+            onChange={(event) => setResetConfirm(event.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Type DELETE to confirm"
+          />
+        </label>
+        {resetError ? (
+          <p className="field__error" role="alert">
+            {resetError}
+          </p>
+        ) : null}
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => setResetOpen(false)}
+            disabled={resetting}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="button button--danger"
+            onClick={() => void confirmReset()}
+            disabled={
+              resetting ||
+              resetConfirm.trim().toUpperCase() !== 'DELETE' ||
+              (!local && !online)
+            }
+          >
+            {resetting ? 'Clearing…' : 'Clear all data'}
+          </button>
+        </div>
+      </Modal>
 
       <ConfirmDialog
         open={forceRefreshOpen}

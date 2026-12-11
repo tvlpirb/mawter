@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Mawter API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Contract for the Mawter backend. This document is the authoritative,
     hand-written description of the HTTP API. It covers health, accounts,
@@ -146,6 +146,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/account/data:
+    delete:
+      operationId: clearAccountData
+      summary: Delete all data for the signed-in account
+      description: |
+        Hard-deletes the account's vehicles and their cascaded fill-ups,
+        maintenance records, reminders, and attachments; its shared-vehicle
+        memberships; sync receipts; and conflicts. The account, profile,
+        invites, registration policy, and admin configuration remain. Bumps
+        the access version so other devices prune their local scope on the
+        next pull.
+      tags:
+        - account
+      responses:
+        "204":
+          description: The account's data was deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/admin/registration:
     get:
       operationId: adminGetRegistration

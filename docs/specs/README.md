@@ -66,3 +66,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0027](0027-next-up-fleet-card.md) | Shipped | Next up fleet card |
 | [0028](0028-bulk-conflict-resolution.md) | In progress | Bulk conflict resolution and re-import handling |
 | [0029](0029-interactive-onboarding-walkthrough.md) | In progress | Interactive onboarding walkthrough |
+| [0030](0030-clear-account-and-device-data.md) | In progress | Clear all account and device data |

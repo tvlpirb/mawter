@@ -12,16 +12,24 @@ from functools import lru_cache
 from typing import Annotated, Any
 
 import jwt
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import DeletedAccount, User, Vehicle
+from app.models import (
+    Attachment,
+    DeletedAccount,
+    SyncConflict,
+    SyncOperation,
+    User,
+    Vehicle,
+    VehicleMember,
+)
 from app.registration import (
     INVITE_HEADER,
     InviteCodeRejected,
@@ -197,3 +205,35 @@ def read_current_user(user: CurrentUserDependency, settings: SettingsDependency)
         attachment_quota_bytes=user.attachment_quota_bytes,
         last_sync_at=user.last_sync_at,
     )
+
+
+@router.delete(
+    "/account/data",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+def clear_account_data(
+    user: CurrentUserDependency,
+    session: SessionDependency,
+) -> Response:
+    """Hard-delete the signed-in account's data and reset other devices.
+
+    The account, profile, invites, registration policy, and admin settings are
+    kept. The access-version bump makes every other device prune its local
+    scope on the next pull.
+    """
+    session.execute(delete(Vehicle).where(Vehicle.owner_id == user.id))
+    session.execute(delete(VehicleMember).where(VehicleMember.user_id == user.id))
+    session.execute(delete(Attachment).where(Attachment.owner_id == user.id))
+    session.execute(delete(SyncOperation).where(SyncOperation.user_id == user.id))
+    session.execute(delete(SyncConflict).where(SyncConflict.user_id == user.id))
+    session.execute(
+        update(User)
+        .where(User.id == user.id)
+        .values(
+            access_version=User.access_version + 1,
+            last_sync_at=None,
+        )
+    )
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+
+vi.mock('../src/data/reset', () => ({
+  resetAllData: vi.fn(),
+}))
 
 vi.mock('../src/pwa/updates', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/pwa/updates')>()
@@ -12,6 +22,7 @@ vi.mock('../src/pwa/updates', async (importOriginal) => {
   }
 })
 
+import { resetAllData } from '../src/data/reset'
 import { checkForUpdates } from '../src/pwa/updates'
 
 import { AuthContextProvider } from '../src/auth/AuthContextProvider'
@@ -23,6 +34,7 @@ import { SettingsPage } from '../src/pages/SettingsPage'
 
 afterEach(() => {
   vi.mocked(checkForUpdates).mockReset()
+  vi.mocked(resetAllData).mockReset()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   localStorage.clear()
@@ -280,6 +292,34 @@ describe('Settings about', () => {
     expect(
       screen.getByText('Latest available: 1.2.0 · abc1234'),
     ).toBeInTheDocument()
+  })
+
+  it('requires DELETE before clearing all data', async () => {
+    vi.mocked(resetAllData).mockResolvedValue(undefined)
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all data' }))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', {
+      name: 'Clear all data',
+    })
+    expect(confirm).toBeDisabled()
+
+    fireEvent.change(
+      within(dialog).getByLabelText('Type DELETE to confirm'),
+      { target: { value: 'delete' } },
+    )
+    expect(confirm).not.toBeDisabled()
+
+    fireEvent.click(confirm)
+
+    await waitFor(() => {
+      expect(resetAllData).toHaveBeenCalledWith({ account: true })
+    })
   })
 
   it('offers a reload when a newer build is served', async () => {

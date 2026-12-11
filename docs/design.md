@@ -86,7 +86,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out |
+| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -396,6 +396,11 @@ keyboard and screen-reader order. See
   email), persistent-storage status, sign-in availability, and a local-only
   iOS install warning. CSV export reads the local store, so it stays available
   as a manual backup.
+- Settings has a **Danger zone** that permanently clears every record on the
+  signed-in account and this browser (or the device only in local mode) after
+  typing `DELETE`. The account, Clerk session, invites, and admin settings
+  remain; other devices prune their local scope on the next pull. See
+  [spec 0030](specs/0030-clear-account-and-device-data.md).
 - The backend is an optional sync service: server revisions, a cursor, batched
   push/pull, and tombstones. See
   [ADR 0018](decisions/0018-server-issued-change-feed.md).

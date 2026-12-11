@@ -20,3 +20,8 @@ export function getCurrentAccount(inviteCode?: string): Promise<CurrentAccount> 
     headers: code ? { 'X-Mawter-Invite-Code': code } : undefined,
   })
 }
+
+/** Permanently delete the signed-in account's data on the server. */
+export function clearAccountData(): Promise<void> {
+  return apiRequest<void>('/api/v1/account/data', { method: 'DELETE' })
+}
