@@ -7,6 +7,27 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-11
+
+### Added
+
+- A no-cache `version.json` build manifest (`version` and commit `build`),
+  checked on launch, focus, resume, and reconnect. When the served build
+  differs, an in-app **A new version is available** prompt offers a reload.
+- Settings → About **Check for updates** reports the running and served
+  version/build, and **Force refresh** unregisters the service worker and
+  clears only its caches, leaving IndexedDB records and attachments untouched.
+
+### Fixed
+
+- Installed PWAs could keep serving an older build after deployment when the
+  previous worker waited for every client to close. The worker now activates
+  immediately and the client offers a reload. A client still stuck on 1.1.0
+  may need one manual service-worker unregister before this build takes over.
+- A running `dev` build now treats a real deployed commit SHA as an update, so
+  the first deploy made from the older script is detected even without a
+  version change.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
