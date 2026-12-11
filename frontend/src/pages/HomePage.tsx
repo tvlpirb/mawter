@@ -237,7 +237,7 @@ export function HomePage({ active = true }: Props) {
 
   return (
     <section className="page home">
-      <header className="home__header">
+      <header className="home__header" data-walkthrough="home-overview">
         <h1>Mawter</h1>
         <span className="home__header-actions">
           <SearchLink compact />
@@ -486,6 +486,7 @@ export function HomePage({ active = true }: Props) {
         ref={addButtonRef}
         type="button"
         className="fab"
+        data-walkthrough="home-add"
         aria-label="Add record"
         aria-haspopup="menu"
         aria-expanded={addOpen}

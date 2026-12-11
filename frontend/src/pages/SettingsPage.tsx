@@ -42,6 +42,7 @@ import {
   forceRefresh,
   type DeployedVersion,
 } from '../pwa/updates'
+import { startWalkthrough } from '../walkthrough/store'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SearchLink } from '../components/SearchLink'
@@ -467,13 +468,27 @@ export function SettingsPage() {
             Take the quick tour again, including storage protection and adding
             a vehicle.
           </p>
-          <Link
-            className="button button--ghost"
-            to="/welcome?replay=1"
-            viewTransition
-          >
-            Replay tutorial
-          </Link>
+          <div className="header-actions">
+            <Link
+              className="button button--ghost"
+              to="/welcome?replay=1"
+              viewTransition
+            >
+              Replay tutorial
+            </Link>
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() =>
+                void startWalkthrough({
+                  replay: true,
+                  returnTo: '/settings',
+                })
+              }
+            >
+              Replay walkthrough
+            </button>
+          </div>
         </fieldset>
 
         <fieldset className="fieldset">

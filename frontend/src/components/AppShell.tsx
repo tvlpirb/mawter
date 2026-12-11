@@ -6,6 +6,7 @@ import { VehiclesPage } from '../pages/VehiclesPage'
 import { DataPrefetch } from '../offline/prefetch'
 import { InstallNotice } from './InstallNotice'
 import { SyncStatus } from './SyncStatus'
+import { Walkthrough } from './Walkthrough'
 import {
   directionFromState,
   isTabRoot,
@@ -304,6 +305,7 @@ export function AppShell() {
           ))}
         </nav>
       </div>
+      <Walkthrough />
     </div>
   )
 }

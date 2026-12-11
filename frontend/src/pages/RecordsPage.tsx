@@ -151,7 +151,7 @@ export function RecordsPage() {
         <BackLink to="/settings">← Back</BackLink>
       </p>
 
-      <header className="page-header">
+      <header className="page-header" data-walkthrough="records-header">
         <div>
           <p className="eyebrow">Records</p>
           <h1>All records</h1>

@@ -190,6 +190,7 @@ export function VehicleDetailPage() {
             <Link
               className="button button--primary"
               to={`/vehicles/${vehicle.id}/maintenance/new`}
+              data-walkthrough="vehicle-log-service"
               viewTransition
             >
               Log service

@@ -1,6 +1,6 @@
 # 0029. Interactive onboarding walkthrough
 
-- Status: Ready
+- Status: In progress
 - Date: 2026-12-11
 - Parent: [0025 — First-run onboarding and permission repair](0025-first-run-onboarding-and-permissions.md)
 - Related ADRs: [0017 — IndexedDB local store and iOS persistence](../decisions/0017-indexeddb-local-store-ios-persistence.md),
@@ -59,71 +59,71 @@ walkthrough that points at the real controls once there is a vehicle to use.
 
 **Entry and lifetime**
 
-- [ ] Finishing the welcome (the action that hands off to the first-vehicle
+- [x] Finishing the welcome (the action that hands off to the first-vehicle
       form) arms the walkthrough for that new workspace.
-- [ ] Skipping the welcome marks the walkthrough done, so it does not start
+- [x] Skipping the welcome marks the walkthrough done, so it does not start
       later; Settings replay still works.
-- [ ] Once the first vehicle is saved, the walkthrough starts automatically on
+- [x] Once the first vehicle is saved, the walkthrough starts automatically on
       Home with no extra prompt.
-- [ ] A workspace with existing data never starts it automatically; its state
+- [x] A workspace with existing data never starts it automatically; its state
       remains absent until the user replays it.
-- [ ] The walkthrough does not start in local mode from an API call; account
+- [x] The walkthrough does not start in local mode from an API call; account
       mode still runs after the access gate and first sync are ready.
 
 **Steps**
 
-- [ ] Exactly six steps, in this order: Home overview; add a fill-up (the add
+- [x] Exactly six steps, in this order: Home overview; add a fill-up (the add
       button and Refuel/Log service chooser); Log service on the vehicle
       screen; reminders/Next up; Stats; Records & sync.
-- [ ] Each step has a title, one or two sentences of purpose, a step count
+- [x] Each step has a title, one or two sentences of purpose, a step count
       (“Step 3 of 6”), and points at the real control for that screen.
-- [ ] Steps 3–6 navigate to the screen that owns the control (vehicle,
+- [x] Steps 3–6 navigate to the screen that owns the control (vehicle,
       `/reminders`, `/stats`, `/records`) and explain how to return to Home.
-- [ ] Finishing or skipping returns the user to the screen where the tour
+- [x] Finishing or skipping returns the user to the screen where the tour
       started (Home for first run, Settings for replay).
-- [ ] If the anchor cannot be found, a centred callout with the same copy is
+- [x] If the anchor cannot be found, a centred callout with the same copy is
       shown and Next/Back still work.
 
 **Interaction and layout**
 
-- [ ] Back, Next, Skip, and Escape work; the count and progress are visible;
+- [x] Back, Next, Skip, and Escape work; the count and progress are visible;
       focus moves to the callout heading on each step; Next is always manual.
-- [ ] The highlighted control remains usable (the overlay does not swallow its
+- [x] The highlighted control remains usable (the overlay does not swallow its
       clicks or taps), so the user can open a real form and try it.
-- [ ] Opening the highlighted form or chooser does not end the tour; the
+- [x] Opening the highlighted form or chooser does not end the tour; the
       callout defers, and returning to the step's screen restores the same
       step. Navigation the tour itself performs also preserves progress.
 
 **Tutorial drafts**
 
-- [ ] A create made while the walkthrough is active writes the local row but
+- [x] A create made while the walkthrough is active writes the local row but
       does not enqueue an outbox operation, so it never pushes or leaves the
       device; edits and deletes of pre-existing records are not drafts.
-- [ ] Finishing or skipping with drafts shows a summary of what was added and
+- [x] Finishing or skipping with drafts shows a summary of what was added and
       removes them by default; **Keep** instead admits them to the outbox in
       account mode (or keeps them locally in local mode) and closes the tour.
-- [ ] Removing drafts deletes the local rows and any attachments made during
+- [x] Removing drafts deletes the local rows and any attachments made during
       the tour without issuing server operations.
-- [ ] If the walkthrough is abandoned (reload, browser Back, tab close), the
+- [x] If the walkthrough is abandoned (reload, browser Back, tab close), the
       pending drafts are removed on the next app start and never sync.
-- [ ] Signing out or switching accounts clears the tutorial session and
+- [x] Signing out or switching accounts clears the tutorial session and
       removes that account's pending drafts before the workspace is left.
-- [ ] A pull or push during the tour does not overwrite or transmit drafts;
+- [x] A pull or push during the tour does not overwrite or transmit drafts;
       drafts use new ids and have no outbox entry.
-- [ ] With no drafts, finish/skip proceeds without a cleanup prompt.
-- [ ] On mobile the callout is a sheet above the bottom tab bar; on desktop it
+- [x] With no drafts, finish/skip proceeds without a cleanup prompt.
+- [x] On mobile the callout is a sheet above the bottom tab bar; on desktop it
       is an anchored card beside the control. The anchor scrolls into view and
       the card stays inside the viewport at 320px.
-- [ ] Reduced-motion users get instant positioning and no spotlight animation.
-- [ ] No new permission prompt is triggered by the tour.
+- [x] Reduced-motion users get instant positioning and no spotlight animation.
+- [x] No new permission prompt is triggered by the tour.
 
 **Replay and persistence**
 
-- [ ] Settings shows **Replay walkthrough** in local and account modes; it
+- [x] Settings shows **Replay walkthrough** in local and account modes; it
       starts at step 1 and returns to Settings when finished or skipped.
-- [ ] Completion is stored under `mawter.walkthrough.v1` (values `pending` and
+- [x] Completion is stored under `mawter.walkthrough.v1` (values `pending` and
       `done`); replay does not reset the first-run welcome flag.
-- [ ] The walkthrough is covered by unit/component tests and leaves existing
+- [x] The walkthrough is covered by unit/component tests and leaves existing
       onboarding, navigation, and settings tests green.
 
 ## API contract delta
@@ -169,6 +169,10 @@ No Alembic migration. Add a device-local key:
   access gate; replay from Settings; phone (bottom tabs, 320px) and desktop
   (left rail); keyboard-only and reduced-motion passes.
 - Full `./scripts/check.sh`.
+
+Automated verification passes. A manual device pass (phone bottom tabs,
+desktop rail, keyboard-only, and reduced motion) remains before marking this
+Shipped.
 
 ## Decisions
 

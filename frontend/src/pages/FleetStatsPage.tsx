@@ -156,7 +156,7 @@ export function FleetStatsPage() {
 
   return (
     <section className="page">
-      <header className="page-header">
+      <header className="page-header" data-walkthrough="stats-header">
         <div>
           <p className="eyebrow">Statistics</p>
           <h1>{scopeTitle}</h1>

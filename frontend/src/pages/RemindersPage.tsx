@@ -76,7 +76,7 @@ export function RemindersPage() {
         <BackLink to="/">← Back</BackLink>
       </p>
 
-      <header className="page-header">
+      <header className="page-header" data-walkthrough="reminders-header">
         <div>
           <p className="eyebrow">Maintenance</p>
           <h1>Reminders</h1>

@@ -25,6 +25,7 @@ import {
   completeOnboarding,
 } from '../src/onboarding/state'
 import { resetStoragePersistenceForTests } from '../src/pwa/storage'
+import { WALKTHROUGH_STORAGE_KEY } from '../src/walkthrough/state'
 import { appRoutes } from '../src/routes'
 import { UnitsProvider } from '../src/UnitsProvider'
 import { TestQueryProvider } from './test-utils'
@@ -122,6 +123,7 @@ describe('first-run onboarding', () => {
 
     expect(await screen.findByText('Vehicle form')).toBeInTheDocument()
     expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe('done')
+    expect(localStorage.getItem(WALKTHROUGH_STORAGE_KEY)).toBe('pending')
   })
 
   it('marks the tour complete when skipped', async () => {
@@ -131,6 +133,7 @@ describe('first-run onboarding', () => {
 
     expect(await screen.findByText('Home screen')).toBeInTheDocument()
     expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe('done')
+    expect(localStorage.getItem(WALKTHROUGH_STORAGE_KEY)).toBe('done')
   })
 
   it('sends a brand-new workspace to the tour', async () => {
@@ -180,6 +183,7 @@ describe('first-run onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
 
     expect(await screen.findByText('Settings screen')).toBeInTheDocument()
+    expect(localStorage.getItem(WALKTHROUGH_STORAGE_KEY)).toBeNull()
   })
 
   it('requests storage protection from the guide', async () => {

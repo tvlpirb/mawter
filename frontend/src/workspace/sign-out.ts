@@ -1,6 +1,8 @@
 import { resetSyncEngine } from '../data/sync-engine'
 import { accountDatabaseName, deleteLocalDatabase } from '../local/db'
 import { clearPersistedQueryCache, queryClient } from '../query-client'
+import { removeTutorialDrafts } from '../walkthrough/drafts'
+import { endWalkthrough } from '../walkthrough/store'
 
 export type SignOutChoice = 'keep' | 'delete'
 
@@ -25,6 +27,10 @@ export async function applySignOutChoice(
   // Stop any in-flight sync before the account database may be deleted, so a
   // late pull cannot reopen or repopulate it.
   resetSyncEngine()
+  // Tutorial drafts are temporary in every sign-out choice; never leave them
+  // behind for the next account on this device.
+  endWalkthrough()
+  await removeTutorialDrafts().catch(() => 0)
   if (choice === 'keep') {
     return
   }

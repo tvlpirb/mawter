@@ -89,7 +89,7 @@ Labels used below:
 | Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
-| Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; replayable from Settings; not a tab |
+| Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
 | Sign-in | Optional account sign-in for sync and sharing; when registration is closed, a new identity must claim a single-use invite before an account or sync starts; a local workspace is available without an account |
 | Link workspace | Signed-in merge preview for attaching a local workspace to an account; confirms what is added and what stays on the device |
 
@@ -138,6 +138,13 @@ content area and denser tables/lists.
   data skips it, and Settings can replay it at any time. The guide's storage
   step and Settings share one **Fix** action for persistent storage. See
   [spec 0025](specs/0025-first-run-onboarding-and-permissions.md).
+- After the first vehicle is saved, a six-step anchored walkthrough points at
+  the real Home, add, Log service, reminders, Stats, and Records controls.
+  Manual Next leaves the highlighted control usable; creates made during the
+  tour are local-only drafts that are removed by default when it ends (with a
+  Keep option). It is replayable from Settings and never auto-starts for
+  existing workspaces. See
+  [spec 0029](specs/0029-interactive-onboarding-walkthrough.md).
 - Tablet and desktop: persistent left rail with the same destinations. Desktop
   gets a true wide layout with denser lists and tables, not a stretched mobile
   column.
@@ -166,14 +173,6 @@ content area and denser tables/lists.
   Home with no in-app history exits the installed app. See
   [spec 0017](specs/0017-native-back-swipe.md).
 - Installed/standalone mode respects safe-area insets.
-
-**Proposed**
-
-- After the first vehicle is saved, a six-step anchored walkthrough
-  highlights the real Home add button, **Log service**, Next up/reminders,
-  Stats, and Records controls, with progress, Back/Next/Skip, and a Settings
-  replay. It does not auto-start for existing workspaces. See
-  [spec 0029](specs/0029-interactive-onboarding-walkthrough.md).
 
 Structural routing changes should be recorded in an ADR and reflected here.
 

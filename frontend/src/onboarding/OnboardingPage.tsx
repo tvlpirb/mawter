@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { StoragePermission } from '../components/StoragePermission'
+import {
+  armWalkthrough,
+  completeWalkthrough,
+} from '../walkthrough/state'
 import { completeOnboarding, hasCompletedOnboarding } from './state'
 
 type StepKind = 'garage' | 'chart' | 'device' | 'shield' | 'vehicle'
@@ -268,6 +272,10 @@ export function OnboardingPage() {
 
   const finish = () => {
     completeOnboarding()
+    if (!replay) {
+      // The vehicle form is next; the walkthrough starts once it is saved.
+      armWalkthrough()
+    }
     navigate(replay ? '/settings' : '/vehicles/new?onboarding=1', {
       replace: true,
       viewTransition: true,
@@ -277,6 +285,7 @@ export function OnboardingPage() {
   const skip = () => {
     if (!replay) {
       completeOnboarding()
+      completeWalkthrough()
     }
     navigate(replay ? '/settings' : '/', {
       replace: true,

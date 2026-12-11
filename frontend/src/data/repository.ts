@@ -46,6 +46,10 @@ import {
 import { isOnline } from '../offline/connectivity'
 import { enqueueOp, listOutbox, removeOp, setOutboxStatus } from '../offline/queue'
 import { noteMeaningfulWrite } from '../pwa/storage'
+import {
+  isTutorialDrafting,
+  recordTutorialDraft,
+} from '../walkthrough/drafts'
 
 /**
  * The repository is the one data entry point for queries and mutations.
@@ -471,7 +475,8 @@ async function putLocalVehicle(vehicle: LocalVehicle): Promise<void> {
 export async function createVehicle(input: VehicleInput): Promise<Vehicle> {
   const id = input.id ?? newId()
   const body: VehicleInput & { id: string } = { ...input, id }
-  if (await apiEnabled()) {
+  const drafting = isTutorialDrafting()
+  if (!drafting && (await apiEnabled())) {
     const created = await vehicleApi.createVehicle(body)
     await mirrorVehicle(created)
     return created
@@ -479,7 +484,11 @@ export async function createVehicle(input: VehicleInput): Promise<Vehicle> {
 
   const vehicle = vehicleFromInput(body)
   await putLocalVehicle(vehicle)
-  await enqueueOp({ id: newId(), kind: 'create-vehicle', body })
+  if (drafting) {
+    recordTutorialDraft({ entity: 'vehicle', id, vehicleId: id })
+  } else {
+    await enqueueOp({ id: newId(), kind: 'create-vehicle', body })
+  }
   afterLocalWrite()
   return vehicle
 }
@@ -652,7 +661,8 @@ export async function createFillUp(
 ): Promise<FillUp> {
   const id = input.id ?? newId()
   const body: FillUpInput & { id: string } = { ...input, id }
-  if (await apiEnabled()) {
+  const drafting = isTutorialDrafting()
+  if (!drafting && (await apiEnabled())) {
     const created = await fillUpApi.createFillUp(vehicleId, body)
     await mirrorFillUp(created)
     return created
@@ -660,7 +670,11 @@ export async function createFillUp(
   const fillUp = fillUpFromInput(vehicleId, body)
   const db = await openLocalDatabase()
   await db.put('fill_ups', fillUp)
-  await enqueueOp({ id: newId(), kind: 'create-fill-up', vehicleId, body })
+  if (drafting) {
+    recordTutorialDraft({ entity: 'fill_up', id, vehicleId })
+  } else {
+    await enqueueOp({ id: newId(), kind: 'create-fill-up', vehicleId, body })
+  }
   afterLocalWrite()
   return fillUp
 }
@@ -781,7 +795,8 @@ export async function createMaintenance(
 ): Promise<MaintenanceRecord> {
   const id = input.id ?? newId()
   const body: MaintenanceInput & { id: string } = { ...input, id }
-  if (await apiEnabled()) {
+  const drafting = isTutorialDrafting()
+  if (!drafting && (await apiEnabled())) {
     const created = await maintenanceApi.createMaintenance(vehicleId, body)
     await mirrorMaintenance(created)
     return created
@@ -789,12 +804,16 @@ export async function createMaintenance(
   const record = maintenanceFromInput(vehicleId, body)
   const db = await openLocalDatabase()
   await db.put('maintenance', record)
-  await enqueueOp({
-    id: newId(),
-    kind: 'create-maintenance',
-    vehicleId,
-    body,
-  })
+  if (drafting) {
+    recordTutorialDraft({ entity: 'maintenance', id, vehicleId })
+  } else {
+    await enqueueOp({
+      id: newId(),
+      kind: 'create-maintenance',
+      vehicleId,
+      body,
+    })
+  }
   afterLocalWrite()
   return record
 }
@@ -920,7 +939,8 @@ export async function createReminder(
 ): Promise<MaintenanceReminder> {
   const id = input.id ?? newId()
   const body: ReminderInput & { id: string } = { ...input, id }
-  if (await apiEnabled()) {
+  const drafting = isTutorialDrafting()
+  if (!drafting && (await apiEnabled())) {
     const created = await reminderApi.createReminder(vehicleId, body)
     await mirrorReminder(created)
     return created
@@ -928,7 +948,11 @@ export async function createReminder(
   const reminder = reminderFromInput(vehicleId, body)
   const db = await openLocalDatabase()
   await db.put('reminders', reminder)
-  await enqueueOp({ id: newId(), kind: 'create-reminder', vehicleId, body })
+  if (drafting) {
+    recordTutorialDraft({ entity: 'reminder', id, vehicleId })
+  } else {
+    await enqueueOp({ id: newId(), kind: 'create-reminder', vehicleId, body })
+  }
   afterLocalWrite()
   return reminder
 }

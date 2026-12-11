@@ -106,9 +106,10 @@ export async function listAttachments(
 
 export async function listAttachmentsForVehicle(
   vehicleId: string,
+  databaseName?: string,
 ): Promise<LocalAttachment[]> {
   try {
-    const db = await openLocalDatabase()
+    const db = await openLocalDatabase(databaseName)
     const attachments = await db.getAllFromIndex(
       'attachments',
       'by_vehicle',
@@ -131,9 +132,10 @@ export async function listAttachmentsForVehicle(
 export async function listAttachmentsForEntity(
   entityType: AttachmentEntityType,
   entityId: string,
+  databaseName?: string,
 ): Promise<LocalAttachment[]> {
   try {
-    const db = await openLocalDatabase()
+    const db = await openLocalDatabase(databaseName)
     return await db.getAllFromIndex('attachments', 'by_entity', [
       entityType,
       entityId,
@@ -247,11 +249,14 @@ export async function deleteAttachment(id: string): Promise<void> {
   await transaction.done
 }
 
-async function deleteMany(attachments: LocalAttachment[]): Promise<void> {
+async function deleteMany(
+  attachments: LocalAttachment[],
+  databaseName?: string,
+): Promise<void> {
   if (attachments.length === 0) {
     return
   }
-  const db = await openLocalDatabase()
+  const db = await openLocalDatabase(databaseName)
   const transaction = db.transaction(
     ['attachments', 'attachment_files'],
     'readwrite',
@@ -273,16 +278,22 @@ async function deleteMany(attachments: LocalAttachment[]): Promise<void> {
 export async function deleteAttachmentsForEntity(
   entityType: AttachmentEntityType,
   entityId: string,
+  databaseName?: string,
 ): Promise<void> {
-  const attachments = await listAttachmentsForEntity(entityType, entityId)
-  await deleteMany(attachments)
+  const attachments = await listAttachmentsForEntity(
+    entityType,
+    entityId,
+    databaseName,
+  )
+  await deleteMany(attachments, databaseName)
 }
 
 export async function deleteAttachmentsForVehicle(
   vehicleId: string,
+  databaseName?: string,
 ): Promise<void> {
-  const attachments = await listAttachmentsForVehicle(vehicleId)
-  await deleteMany(attachments)
+  const attachments = await listAttachmentsForVehicle(vehicleId, databaseName)
+  await deleteMany(attachments, databaseName)
 }
 
 export async function countAttachmentsForVehicle(
