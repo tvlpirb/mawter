@@ -7,6 +7,28 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-11
+
+### Added
+
+- A six-step anchored onboarding walkthrough after the first vehicle: Home
+  overview, the add chooser, **Log service**, reminders, Stats, and
+  Records/sync. Manual Back/Next/Skip, step progress, focus management, a
+  mobile sheet above the tab bar, a desktop anchored card, and reduced-motion
+  handling. Replayable from Settings → Getting started.
+- Tutorial drafts: records created during the walkthrough are written locally
+  but never enter the outbox or reach the API. Finishing or skipping offers
+  **Remove entries** (default) or **Keep entries**; abandoned drafts are
+  cleaned on the next start and sign-out removes them. Edits to existing
+  records remain real.
+
+### Changed
+
+- Finishing the welcome arms the walkthrough; skipping the welcome opts out.
+  Existing workspaces with data never auto-start it.
+- The walkthrough state is stored under `mawter.walkthrough.v1`, separate from
+  the first-run onboarding flag.
+
 ## [1.2.1] - 2026-12-11
 
 ### Added
