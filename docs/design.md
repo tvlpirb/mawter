@@ -167,6 +167,14 @@ content area and denser tables/lists.
   [spec 0017](specs/0017-native-back-swipe.md).
 - Installed/standalone mode respects safe-area insets.
 
+**Proposed**
+
+- After the first vehicle is saved, a six-step anchored walkthrough
+  highlights the real Home add button, **Log service**, Next up/reminders,
+  Stats, and Records controls, with progress, Back/Next/Skip, and a Settings
+  replay. It does not auto-start for existing workspaces. See
+  [spec 0029](specs/0029-interactive-onboarding-walkthrough.md).
+
 Structural routing changes should be recorded in an ADR and reflected here.
 
 ## 6. Visual language
