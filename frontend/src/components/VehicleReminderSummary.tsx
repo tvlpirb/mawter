@@ -49,7 +49,7 @@ export function VehicleReminderSummary({ vehicle }: { vehicle: Vehicle }) {
   return (
     <Link
       className="vehicle-reminder-summary"
-      to={`/reminders?vehicle=${vehicle.id}`}
+      to={`/service?vehicle=${vehicle.id}`}
       viewTransition
     >
       <span className="vehicle-reminder-summary__counts">{summary}</span>

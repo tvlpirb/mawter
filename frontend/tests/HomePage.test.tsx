@@ -180,7 +180,7 @@ describe('HomePage maintenance', () => {
     )
     expect(
       within(nextUp).getByRole('link', { name: 'All reminders' }),
-    ).toHaveAttribute('href', '/reminders')
+    ).toHaveAttribute('href', '/service')
   })
 
   it('prompts for starter reminders when the fleet has none', async () => {

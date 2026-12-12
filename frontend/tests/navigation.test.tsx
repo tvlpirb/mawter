@@ -112,7 +112,7 @@ describe('persistent tab navigation', () => {
   it('opens the fleet statistics from the Stats tab', async () => {
     const router = renderApp('/')
 
-    fireEvent.click(tabLink('Stats'))
+    fireEvent.click(tabLink('Insights'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
     expect(
       await screen.findByRole('heading', { name: 'All vehicles' }),
@@ -340,7 +340,7 @@ describe('persistent tab navigation', () => {
   it('returns to the tab you came from when pressing back', async () => {
     const router = renderApp('/')
 
-    fireEvent.click(tabLink('Stats'))
+    fireEvent.click(tabLink('Insights'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
 
     await router.navigate(-1)
@@ -352,10 +352,10 @@ describe('persistent tab navigation', () => {
 
     fireEvent.click(tabLink('Vehicles'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/vehicles'))
-    fireEvent.click(tabLink('Stats'))
+    fireEvent.click(tabLink('Insights'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
-    fireEvent.click(tabLink('Settings'))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+    fireEvent.click(tabLink('Activity'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/activity'))
 
     await router.navigate(-1)
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
@@ -367,8 +367,8 @@ describe('persistent tab navigation', () => {
     // Build a history where every root was pushed, as older sessions did.
     await router.navigate('/vehicles')
     await router.navigate('/stats')
-    await router.navigate('/settings')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
+    await router.navigate('/service')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/service'))
 
     await router.navigate(-1)
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))

@@ -1,9 +1,8 @@
-import { useMemo } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useFleetData } from '../api/queries'
-import { BackLink } from '../components/BackLink'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { ReminderCard } from '../components/ReminderCard'
 import { formatDateOnly } from '../dates'
@@ -24,8 +23,10 @@ import { useUnits } from '../units-context'
 /** Every configured reminder across the fleet, grouped by urgency. */
 export function RemindersPage() {
   const { units } = useUnits()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const fleet = useFleetData('active')
+  const [serviceMenuOpen, setServiceMenuOpen] = useState(false)
 
   const requestedVehicle = searchParams.get('vehicle')
   const vehicle =
@@ -46,6 +47,7 @@ export function RemindersPage() {
   const summary = reminderSummaryText(counts)
 
   const selectVehicle = (id: string) => {
+    setServiceMenuOpen(false)
     const params = new URLSearchParams(searchParams)
     if (id) {
       params.set('vehicle', id)
@@ -55,6 +57,31 @@ export function RemindersPage() {
     setSearchParams(params, { replace: true })
   }
 
+  useEffect(() => {
+    if (!serviceMenuOpen) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setServiceMenuOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [serviceMenuOpen])
+
+  const serviceVehicle =
+    vehicle ??
+    (fleet.entries.length === 1 ? (fleet.entries[0]?.vehicle ?? null) : null)
+
+  const openService = () => {
+    if (serviceVehicle) {
+      navigate(`/vehicles/${serviceVehicle.id}/maintenance/new`)
+      return
+    }
+    setServiceMenuOpen((open) => !open)
+  }
+
   if (fleet.pending) {
     return <LoadingState label="Loading reminders…" />
   }
@@ -62,9 +89,6 @@ export function RemindersPage() {
   if (fleet.error) {
     return (
       <section className="page">
-        <p className="breadcrumb">
-          <BackLink to="/">← Back</BackLink>
-        </p>
         <ErrorState message={errorMessage(fleet.error)} />
       </section>
     )
@@ -72,26 +96,31 @@ export function RemindersPage() {
 
   return (
     <section className="page">
-      <p className="breadcrumb">
-        <BackLink to="/">← Back</BackLink>
-      </p>
-
-      <header className="page-header" data-walkthrough="reminders-header">
+      <header className="page-header" data-walkthrough="service-header">
         <div>
           <p className="eyebrow">Maintenance</p>
-          <h1>Reminders</h1>
+          <h1>Service</h1>
           <p className="subtitle">
-            {summary ?? 'Upcoming maintenance across your vehicles'}
+            {summary ?? 'What is due across your vehicles'}
           </p>
         </div>
         {vehicle ? (
-          <Link
-            className="button button--primary button--sm"
-            to={`/vehicles/${vehicle.id}/reminders/new`}
-            viewTransition
-          >
-            Add reminder
-          </Link>
+          <div className="header-actions">
+            <Link
+              className="button button--primary button--sm"
+              to={`/vehicles/${vehicle.id}/maintenance/new`}
+              viewTransition
+            >
+              Log service
+            </Link>
+            <Link
+              className="button button--ghost button--sm"
+              to={`/vehicles/${vehicle.id}/reminders/new`}
+              viewTransition
+            >
+              Add reminder
+            </Link>
+          </div>
         ) : null}
       </header>
 
@@ -163,10 +192,10 @@ export function RemindersPage() {
 
       {rows.length === 0 ? (
         <div className="empty-state">
-          <h2>No reminders yet</h2>
+          <h2>No service schedule yet</h2>
           <p>
-            Add a reminder from a vehicle’s Maintenance tab to start tracking
-            what is due next.
+            Add a reminder from a vehicle’s maintenance schedule to start
+            tracking what is due next.
           </p>
           <Link className="button button--primary" to="/vehicles" viewTransition>
             Go to vehicles
@@ -199,6 +228,68 @@ export function RemindersPage() {
           </section>
         ))
       )}
+
+      {fleet.entries.length > 0 ? (
+        <>
+          {serviceMenuOpen ? (
+            <>
+              <button
+                type="button"
+                className="menu-backdrop"
+                aria-label="Close service menu"
+                onClick={() => setServiceMenuOpen(false)}
+              />
+              <div
+                id="service-add-menu"
+                className="fab-menu"
+                role="menu"
+                aria-label="Log service"
+              >
+                <p className="fab-menu__title">Log service for…</p>
+                {fleet.entries.map((entry) => (
+                  <Link
+                    key={entry.vehicle.id}
+                    className="fab-menu__item"
+                    role="menuitem"
+                    to={`/vehicles/${entry.vehicle.id}/maintenance/new`}
+                    viewTransition
+                    onClick={() => setServiceMenuOpen(false)}
+                  >
+                    <span className="fab-menu__text">
+                      <strong>{entry.vehicle.name}</strong>
+                      <small>
+                        {entry.vehicle.make} {entry.vehicle.model}
+                      </small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="fab fab--label"
+            aria-label="Log service"
+            aria-haspopup={serviceVehicle ? undefined : 'menu'}
+            aria-expanded={serviceVehicle ? undefined : serviceMenuOpen}
+            aria-controls={serviceVehicle ? undefined : 'service-add-menu'}
+            onClick={openService}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L4 17l3 3 5.3-5.3a4 4 0 0 0 5.2-5.2l-2.5 2.5-2-2 2.5-2.5Z" />
+            </svg>
+            Log service
+          </button>
+        </>
+      ) : null}
     </section>
   )
 }

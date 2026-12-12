@@ -313,7 +313,7 @@ export function MaintenanceSchedule({
           ) : null}
           <Link
             className="button button--ghost button--sm"
-            to={`/reminders?vehicle=${vehicle.id}`}
+            to={`/service?vehicle=${vehicle.id}`}
             viewTransition
           >
             {variant === 'compact' ? 'View all' : 'All reminders'}

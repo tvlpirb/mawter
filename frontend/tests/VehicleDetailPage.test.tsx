@@ -95,7 +95,7 @@ describe('VehicleDetailPage', () => {
     )
   })
 
-  it('shows a reminder summary linking to the reminders screen', async () => {
+  it('shows a reminder summary linking to the Service screen', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: unknown) => {
@@ -133,7 +133,7 @@ describe('VehicleDetailPage', () => {
     expect(await screen.findByText(/1 overdue/)).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /1 overdue/ }),
-    ).toHaveAttribute('href', '/reminders?vehicle=abc')
+    ).toHaveAttribute('href', '/service?vehicle=abc')
   })
 
   it('restores an archived vehicle', async () => {

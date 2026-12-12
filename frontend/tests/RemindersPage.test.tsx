@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { RemindersPage } from '../src/pages/RemindersPage'
@@ -90,9 +96,9 @@ function stubApi() {
 function renderPage() {
   return render(
     <TestQueryProvider>
-      <MemoryRouter initialEntries={['/reminders']}>
+      <MemoryRouter initialEntries={['/service']}>
         <Routes>
-          <Route path="/reminders" element={<RemindersPage />} />
+          <Route path="/service" element={<RemindersPage />} />
         </Routes>
       </MemoryRouter>
     </TestQueryProvider>,
@@ -105,12 +111,25 @@ afterEach(() => {
 })
 
 describe('RemindersPage', () => {
+  it('offers a quick Log service action with a vehicle chooser', async () => {
+    stubApi()
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Service' })
+    fireEvent.click(screen.getByRole('button', { name: 'Log service' }))
+
+    const menu = await screen.findByRole('menu', { name: 'Log service' })
+    expect(
+      within(menu).getByRole('menuitem', { name: /Daily/ }),
+    ).toHaveAttribute('href', '/vehicles/v1/maintenance/new')
+  })
+
   it('groups reminders across vehicles and filters by vehicle', async () => {
     stubApi()
     renderPage()
 
     expect(
-      await screen.findByRole('heading', { name: 'Reminders' }),
+      await screen.findByRole('heading', { name: 'Service' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: /Overdue/ }),
@@ -145,6 +164,6 @@ describe('RemindersPage', () => {
     )
     renderPage()
 
-    expect(await screen.findByText('No reminders yet')).toBeInTheDocument()
+    expect(await screen.findByText('No service schedule yet')).toBeInTheDocument()
   })
 })

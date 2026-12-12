@@ -47,7 +47,7 @@ export function NextUpCard({ selectedVehicleId }: Props) {
           </div>
           <Link
             className="button button--ghost button--sm"
-            to="/reminders"
+            to="/service"
             viewTransition
           >
             All reminders
@@ -82,7 +82,7 @@ export function NextUpCard({ selectedVehicleId }: Props) {
         </div>
         <Link
           className="button button--ghost button--sm"
-          to="/reminders"
+          to="/service"
           viewTransition
         >
           All reminders

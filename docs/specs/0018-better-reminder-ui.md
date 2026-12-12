@@ -35,7 +35,7 @@ baseline all at once, making the common cases harder than they should be.
 
 ## Acceptance criteria
 
-- [x] `/reminders` lists every configured reminder across active vehicles,
+- [x] `/service` (with `/reminders` as a legacy redirect) lists every configured reminder across active vehicles,
       grouped by Overdue, Due soon, Upcoming, Not started, and Completed.
 - [x] A vehicle filter narrows the screen; the filter is URL-addressable.
 - [x] Rows show the service, vehicle, status, last service, separate date and
@@ -79,7 +79,8 @@ None. The fleet data hook gains reminder queries; no table or column changes.
 
 ## Decisions
 
-- The fleet overview is a route (`/reminders`) opened from Home and vehicle
+- The fleet overview is the Service tab (`/service`, with `/reminders`
+  redirecting) opened from Home and vehicle
   schedules, not a sixth bottom tab.
 - Trigger modes are explicit: one-off date, days, distance, or both intervals.
   A one-off date and a recurring interval are not mixed, avoiding the backend's

@@ -18,7 +18,8 @@
   max-width: 960px;
   /* One internal scroller keeps the document at scroll 0, so mobile URL-bar
      and snapshot behaviour cannot move the page during transitions. */
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -92,7 +93,7 @@
   left: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface);
@@ -236,6 +237,7 @@
 
 .home__header {
   display: flex;
+  flex-wrap: wrap;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
@@ -248,8 +250,12 @@
 
 .home__header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
+  min-width: 0;
+  margin-left: auto;
 }
 
 /* Global search */
@@ -1661,6 +1667,25 @@
   line-height: 1;
   box-shadow: var(--shadow);
   cursor: pointer;
+}
+
+/* Must beat the later square .fab rule, which has the same specificity. */
+.fab.fab--label {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.fab--label svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
 .fab-menu {
@@ -4685,7 +4710,7 @@ a.maintenance-entry__also:hover {
   position: absolute;
   top: 0;
   left: 0;
-  width: calc(100% / 5);
+  width: calc(100% / 6);
   height: 2px;
   background: var(--accent);
   pointer-events: none;
@@ -4715,6 +4740,26 @@ html:active-view-transition .tabbar__indicator {
 .tabbar__link--active {
   border-top-color: transparent;
   color: var(--text-h);
+}
+
+.tabbar__link--icon {
+  display: grid;
+  place-items: center;
+  padding-inline: 0.1rem;
+}
+
+.tabbar__link--icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* Six columns get tight on small phones; keep the labels inside their cells. */
+@media (max-width: 420px) {
+  .tabbar__link {
+    padding-inline: 0.1rem;
+    font-size: 0.53rem;
+    letter-spacing: 0.02em;
+  }
 }
 
 .page {

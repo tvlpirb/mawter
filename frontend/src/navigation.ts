@@ -1,4 +1,10 @@
-export type TabKey = 'home' | 'vehicles' | 'stats' | 'activity' | 'settings'
+export type TabKey =
+  | 'home'
+  | 'vehicles'
+  | 'service'
+  | 'insights'
+  | 'activity'
+  | 'settings'
 
 export interface TabDef {
   key: TabKey
@@ -6,11 +12,17 @@ export interface TabDef {
   label: string
 }
 
+/**
+ * Settings is deliberately not a tab: it lives behind the header gear and the
+ * desktop rail footer so Service can be a first-class destination.
+ */
 export const TABS: readonly TabDef[] = [
   { key: 'home', root: '/', label: 'Home' },
   { key: 'vehicles', root: '/vehicles', label: 'Vehicles' },
-  { key: 'stats', root: '/stats', label: 'Stats' },
+  { key: 'service', root: '/service', label: 'Service' },
+  { key: 'insights', root: '/stats', label: 'Insights' },
   { key: 'activity', root: '/activity', label: 'Activity' },
+  // A utility destination in the same bar, rendered as a gear icon only.
   { key: 'settings', root: '/settings', label: 'Settings' },
 ]
 
@@ -22,10 +34,13 @@ export function tabKeyFromPath(pathname: string): TabKey | null {
   if (pathname.startsWith('/vehicles')) {
     return 'vehicles'
   }
+  if (pathname === '/service' || pathname.startsWith('/service/')) {
+    return 'service'
+  }
   // Per-vehicle statistics (/vehicles/:id/stats) belong to Vehicles; the
-  // fleet page is the top-level /stats tab.
+  // fleet page is the top-level /stats destination, labelled Insights.
   if (pathname === '/stats') {
-    return 'stats'
+    return 'insights'
   }
   if (pathname.startsWith('/activity')) {
     return 'activity'

@@ -1,4 +1,4 @@
-import { Route } from 'react-router-dom'
+import { Navigate, Route, useLocation } from 'react-router-dom'
 
 import { AppShell } from './components/AppShell'
 import { OnboardingGate } from './onboarding/OnboardingGate'
@@ -22,6 +22,12 @@ import { SyncPage } from './pages/SyncPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { VehicleDetailPage } from './pages/VehicleDetailPage'
 import { VehicleFormPage } from './pages/VehicleFormPage'
+
+/** Keep old /reminders bookmarks and links working with their query filter. */
+function RemindersRedirect() {
+  const location = useLocation()
+  return <Navigate to={`/service${location.search}`} replace />
+}
 
 /** Route tree, exported so tests can build an isolated memory router. */
 export const appRoutes = (
@@ -72,7 +78,8 @@ export const appRoutes = (
           <Route path=":vehicleId/templates" element={<TemplatesPage />} />
         </Route>
         <Route path="activity" element={<ActivityPage />} />
-        <Route path="reminders" element={<RemindersPage />} />
+        <Route path="service" element={<RemindersPage />} />
+        <Route path="reminders" element={<RemindersRedirect />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="records" element={<RecordsPage />} />
         <Route path="settings" element={<SettingsPage />} />

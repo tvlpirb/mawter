@@ -67,3 +67,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0028](0028-bulk-conflict-resolution.md) | In progress | Bulk conflict resolution and re-import handling |
 | [0029](0029-interactive-onboarding-walkthrough.md) | In progress | Interactive onboarding walkthrough |
 | [0030](0030-clear-account-and-device-data.md) | In progress | Clear all account and device data |
+| [0031](0031-service-navigation-and-settings-access.md) | In progress | Service navigation and Settings access |

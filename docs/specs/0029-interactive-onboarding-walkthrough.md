@@ -78,7 +78,7 @@ walkthrough that points at the real controls once there is a vehicle to use.
 - [x] Each step has a title, one or two sentences of purpose, a step count
       (“Step 3 of 6”), and points at the real control for that screen.
 - [x] Steps 3–6 navigate to the screen that owns the control (vehicle,
-      `/reminders`, `/stats`, `/records`) and explain how to return to Home.
+      `/service`, `/stats`, `/records`) and explain how to return to Home.
 - [x] Finishing or skipping returns the user to the screen where the tour
       started (Home for first run, Settings for replay).
 - [x] If the anchor cannot be found, a centred callout with the same copy is
@@ -186,7 +186,7 @@ Shipped.
 - Records created during the tour are local-only drafts. Remove is the default
   at the end, with Keep for anyone who entered real data; edits to existing
   records are always real.
-- Reminders use `/reminders` as the stable anchor and mention the Home Next up
+- Service uses `/service` as the stable anchor and mentions the Home Next up
   card, since a brand-new vehicle may have no Next up data yet.
 
 ## Open questions

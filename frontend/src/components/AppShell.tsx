@@ -5,6 +5,7 @@ import { HomePage } from '../pages/HomePage'
 import { VehiclesPage } from '../pages/VehiclesPage'
 import { DataPrefetch } from '../offline/prefetch'
 import { InstallNotice } from './InstallNotice'
+import { SettingsIcon } from './SettingsIcon'
 import { SyncStatus } from './SyncStatus'
 import { Walkthrough } from './Walkthrough'
 import {
@@ -211,10 +212,8 @@ export function AppShell() {
     return () => element.removeEventListener('scroll', onScroll)
   }, [])
 
-  const activeIndex = Math.max(
-    0,
-    TABS.findIndex((tab) => tab.key === activeKey),
-  )
+  // Settings is not a tab; no tab is active while it is open.
+  const activeIndex = TABS.findIndex((tab) => tab.key === activeKey)
   const tabPaths = loadTabPaths()
   const navItems = TABS.map((tab) => {
     const active = tab.key === activeKey
@@ -285,11 +284,13 @@ export function AppShell() {
           {atHome || atVehiclesRoot ? null : <Outlet />}
         </main>
         <nav className="tabbar" aria-label="Primary">
-          <span
-            className="tabbar__indicator"
-            style={{ transform: `translateX(${activeIndex * 100}%)` }}
-            aria-hidden="true"
-          />
+          {activeIndex >= 0 ? (
+            <span
+              className="tabbar__indicator"
+              style={{ transform: `translateX(${activeIndex * 100}%)` }}
+              aria-hidden="true"
+            />
+          ) : null}
           {navItems.map((item) => (
             <Link
               key={item.key}
@@ -298,9 +299,13 @@ export function AppShell() {
               state={item.state}
               viewTransition
               aria-current={item.active ? 'page' : undefined}
-              className={`tabbar__link${item.active ? ' tabbar__link--active' : ''}`}
+              aria-label={item.key === 'settings' ? 'Settings' : undefined}
+              title={item.key === 'settings' ? 'Settings' : undefined}
+              className={`tabbar__link${
+                item.key === 'settings' ? ' tabbar__link--icon' : ''
+              }${item.active ? ' tabbar__link--active' : ''}`}
             >
-              {item.label}
+              {item.key === 'settings' ? <SettingsIcon /> : item.label}
             </Link>
           ))}
         </nav>

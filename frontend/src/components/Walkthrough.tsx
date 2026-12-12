@@ -68,8 +68,8 @@ const STEPS: WalkthroughStep[] = [
     key: 'reminders',
     title: 'See what is due next',
     body: 'Reminders ranks overdue and upcoming services across vehicles. Home and the vehicle screen summarise the next one.',
-    anchor: 'reminders-header',
-    path: () => '/reminders',
+    anchor: 'service-header',
+    path: () => '/service',
   },
   {
     key: 'stats',

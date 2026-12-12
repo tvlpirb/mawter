@@ -79,14 +79,14 @@ Labels used below:
 | --- | --- |
 | Home | Fleet-wide Next up card with the most urgent services, recent activity, connection state, and a floating add chooser for refuel or service log |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
-| Stats | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts |
+| Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
+| Insights | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts; route `/stats` |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
-| Reminders | Fleet-wide reminder overview grouped by urgency, with a vehicle filter and links to services |
 | Sync | Sync status, manual retry, bulk and per-record open-conflict review, resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data |
+| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; reached from the gear-only utility item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -125,9 +125,13 @@ content area and denser tables/lists.
 
 **Known**
 
-- Mobile: bottom tab bar with **Home**, **Vehicles**, **Stats**, **Activity**,
-  **Settings**. A contextual **Add** action lives on the relevant list screen
-  rather than in a global floating button.
+- Mobile: bottom tab bar with **Home**, **Vehicles**, **Service**, **Insights**,
+  **Activity**, plus a gear-only **Settings** utility item at the far right.
+  Settings has no visible label and adds no extra bar; the desktop rail shows
+  it as the last nav item. A contextual **Add** action lives on the relevant
+  list screen rather than in a global floating button. The five destinations are unconditional; there is no
+  fuel/maintenance focus preference. See
+  [ADR 0030](decisions/0030-service-first-navigation-and-settings-access.md).
 - First launch offers a local workspace or sign-in. The tab bar is available in
   local mode; signing out asks whether to keep or delete the local workspace.
   Accounts are optional and used for sync and sharing. See
@@ -156,8 +160,9 @@ content area and denser tables/lists.
   its vehicle with a monogram, name, and make/model above the fields.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
-  `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/activity`,
-  `/records`, `/search`, `/settings`, `/admin`, `/welcome`, `/sync`, and
+  `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/service`
+  (`/reminders` redirects here), `/stats`, `/activity`, `/records`, `/search`,
+  `/settings`, `/admin`, `/welcome`, `/sync`, and
   `/sync/conflicts/:conflictId`. Client-side routing uses React Router (see
   [ADR 0007](decisions/0007-client-side-routing.md)).
 - Search is a top-level screen, opened from a control on every tab or with
@@ -254,7 +259,7 @@ offers ZIP backup/restore. Stage 2 begins with server-side metadata, a default
 [spec 0020](specs/0020-local-attachments-and-records.md) and
 [spec 0021](specs/0021-server-attachment-sync-and-admin-quotas.md).
 
-Reminders have a status-first overview at `/reminders` with a vehicle filter;
+Service has a status-first maintenance overview at `/service` with a vehicle filter;
 vehicle schedules and Home show counts and links into it. Rows explain the
 date and distance countdown, source, progress, and odometer freshness. The
 reminder form uses explicit Date / Days / Distance / Both modes and previews
