@@ -76,7 +76,7 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
       </div>
       <button
         type="button"
-        className="button button--primary button--sm"
+        className="button button--primary"
         onClick={() => void fix()}
         disabled={fixing}
       >

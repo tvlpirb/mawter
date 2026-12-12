@@ -1,7 +1,7 @@
 # Mawter — design overview
 
 - Status: Draft
-- Last updated: 2026-12-10
+- Last updated: 2026-12-12
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -77,10 +77,10 @@ Labels used below:
 
 | Screen | Purpose |
 | --- | --- |
-| Home | Fleet-wide Next up card with the most urgent services, recent activity, connection state, and a floating add chooser for refuel or service log |
+| Home | Fleet-wide Next up card limited to services due within 60 days, recent activity, connection state, and a floating add chooser for refuel or service log |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
-| Insights | Fleet-wide statistics with a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts; route `/stats` |
+| Insights | Fleet-wide statistics titled **Insights**, with the selected vehicle scope in the subtitle, a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts; route `/stats` |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Sync | Sync status, manual retry, bulk and per-record open-conflict review, resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
@@ -96,22 +96,24 @@ Labels used below:
 Activity is one destination with type filters or tabs for fill-ups,
 maintenance, and trips rather than three separate top-level screens.
 
-Maintenance lives on the vehicle screen: a service log with an add/edit form,
-derived due/overdue reminders, plus a per-service history screen opened from a
-record or the schedule. Home opens with a fleet-wide **Next up** card that
-ranks overdue, due-soon, upcoming, and not-started services across active
-vehicles, with direct **Log service** actions; the full per-vehicle schedule
-lives on the vehicle screen so Home does not repeat it. The floating add button
-offers **Refuel** or **Log service**, and the vehicle header and service
-history use the same primary label. Starter maintenance templates preselect
-oil change, oil filter, tires, and inspection. The log is searchable by
-service, vendor, notes, item, or date. One record can cover several services —
-an oil change may include the oil filter — and each included service's history
-and reminder treats it as its last service, while the job stays one entry in
-Activity and totals. See [spec 0009](specs/0009-car-maintenance.md),
-[spec 0012](specs/0012-maintenance-search.md), and
-[spec 0026](specs/0026-maintenance-quick-add-and-defaults.md). It is not a
-top-level tab.
+Maintenance lives on both the Service destination and the vehicle screen: the
+fleet view groups due/overdue reminders across vehicles, while the vehicle
+screen keeps the per-vehicle service log, add/edit form, derived reminders, and
+a per-service history opened from a record or the schedule. Home opens with a
+fleet-wide **Next up** card that ranks overdue and due-soon services plus
+upcoming work due within 60 days across active vehicles, with direct **Log
+service** actions; later and not-started work stays on Service and the vehicle
+screen so Home does not repeat the full schedule. The floating add button offers **Refuel** or **Log service**,
+and the vehicle header and service history use the same primary label. Starter
+maintenance templates preselect oil change, oil filter, tires, and inspection.
+The log is searchable by service, vendor, notes, item, or date. One record can
+cover several services — an oil change may include the oil filter — and each
+included service's history and reminder treats it as its last service, while
+the job stays one entry in Activity and totals. See
+[spec 0009](specs/0009-car-maintenance.md),
+[spec 0012](specs/0012-maintenance-search.md),
+[spec 0026](specs/0026-maintenance-quick-add-and-defaults.md), and
+[ADR 0030](decisions/0030-service-first-navigation-and-settings-access.md).
 
 Mobile screens are single-column. Desktop uses the same screens with a wider
 content area and denser tables/lists.
@@ -133,6 +135,10 @@ content area and denser tables/lists.
   global floating button. The five destinations are unconditional; there is no
   fuel/maintenance focus preference. See
   [ADR 0030](decisions/0030-service-first-navigation-and-settings-access.md).
+- Home's **Next up** card is explicitly fleet-wide and labelled **Fleet next
+  up**; it only lists overdue/due-soon work and upcoming work within 60 days.
+  The stat grid below follows the selected vehicle. This keeps the two scopes
+  from reading as one filter and keeps far-future work off Home.
 - First launch offers a local workspace or sign-in. The tab bar is available in
   local mode; signing out asks whether to keep or delete the local workspace.
   Accounts are optional and used for sync and sharing. See
@@ -187,11 +193,15 @@ Structural routing changes should be recorded in an ADR and reflected here.
 **Known**
 
 - **Workshop ledger**: a printed-logbook direction built on warm paper
-  (`#efeae0`), soft surface (`#f8f4eb`), ink (`#1b1814`), muted body text
-  (`#615a4f`), a rust accent (`#b4451f`), and hairline rules (`#d1c8b8`).
+  (`#f4efe6`), soft surface (`#fffcf5`), ink (`#12100c`), body text
+  (`#524b41`), a rust accent (`#a13a15`), and stronger hairline rules
+  (`#a0937d`).
 - **Night shift** is the dark counterpart, applied with
-  `data-theme="carbon"` on `<html>`: warm near-black surfaces, light ink, and
-  a brighter rust accent.
+  `data-theme="carbon"` on `<html>`: deeper warm near-black surfaces
+  (`#100e0b`), a raised surface (`#191611`), brighter body text (`#c9bfae`),
+  and a brighter rust accent (`#f07a48`).
+- Both themes use the higher-contrast token set: body text measures 7.5–10.6:1
+  against its background and rules 2.6–2.9:1 against their surface.
 - Typography pairs a serif display face for headings with the system sans
   for body copy and monospace tabular figures for odometers, money, and
   durations.
@@ -335,8 +345,31 @@ keyboard and screen-reader order. See
 
 - Component library versus plain CSS and design tokens. Decide with an ADR.
 - Which date and number pickers are acceptable without heavy dependencies?
+- One page-header contract: which editorial eyebrow pairs with each title, and
+  whether header actions share one height. **Service** pairs with
+  “Maintenance” and **Activity** with “Logbook”, which may be intentional
+  editorial framing rather than a mismatch.
+- A shared empty-state component with one heading level, optional action, and
+  consistent wording; current empty states use h1, h2, and h3 and some have no
+  next action.
+- One section-heading scale. The vehicle screen renders “Documents” as a
+  1rem h2 and “Fill-ups” as a 1.25rem h2.
+- Whether the service and reminder forms should repeat the fill-up form’s
+  vehicle identity banner, and whether desktop forms should use the empty
+  left side for context or preview instead of right-aligning the panel.
+- Whether the Home and Service floating actions stay floating or become docked
+  header actions on mobile and desktop; they currently cover charts and rows
+  mid-scroll.
 
 ## 8. Accessibility and input modes
+
+**Known**
+
+- Mobile bottom-bar links use a 44px minimum height, and the tab labels stay
+  at 0.61rem down to 320px rather than shrinking on small phones.
+- At mobile widths and on coarse pointers, segmented controls and compact row
+  actions (Back, Edit, row menus, and file controls) use a 44px minimum hit
+  area.
 
 **Proposed baseline**
 
@@ -503,6 +536,7 @@ keyboard and screen-reader order. See
 | [0027](decisions/0027-admin-allowlist-verified-user-ids.md) | Accepted | Admin allowlist uses verified user IDs |
 | [0028](decisions/0028-clerk-webhooks-account-lifecycle.md) | Accepted | Clerk webhooks for account lifecycle |
 | [0029](decisions/0029-single-host-podman-deployment.md) | Accepted | Single-host Podman deployment behind Nginx Proxy Manager |
+| [0030](decisions/0030-service-first-navigation-and-settings-access.md) | Accepted | Service-first navigation with a Settings cog utility item |
 
 Pending ADR candidates:
 

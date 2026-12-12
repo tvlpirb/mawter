@@ -4,7 +4,11 @@ import { useFleetData } from '../api/queries'
 import { formatDateOnly } from '../dates'
 import { nextServiceText } from '../maintenance-schedule'
 import { maintenanceTypeLabel } from '../maintenance-types'
-import { buildNextUpRows } from '../next-up'
+import {
+  NEXT_UP_HORIZON_DAYS,
+  NEXT_UP_LIMIT,
+  selectNextUpRows,
+} from '../next-up'
 import {
   buildReminderRows,
   countReminders,
@@ -31,8 +35,9 @@ export function NextUpCard({ selectedVehicleId }: Props) {
   }
 
   const rows = buildReminderRows(fleet.entries)
-  const counts = countReminders(rows)
-  const nextUp = buildNextUpRows(rows)
+  const candidates = selectNextUpRows(rows)
+  const counts = countReminders(candidates)
+  const nextUp = candidates.slice(0, NEXT_UP_LIMIT)
   const fallbackVehicle =
     fleet.entries.find((entry) => entry.vehicle.id === selectedVehicleId)
       ?.vehicle ?? fleet.entries[0]?.vehicle
@@ -43,7 +48,7 @@ export function NextUpCard({ selectedVehicleId }: Props) {
         <div className="next-up__header">
           <div>
             <p className="eyebrow">Companion</p>
-            <h2 id="next-up-title">Next up</h2>
+            <h2 id="next-up-title">Fleet next up</h2>
           </div>
           <Link
             className="button button--ghost button--sm"
@@ -70,14 +75,16 @@ export function NextUpCard({ selectedVehicleId }: Props) {
     )
   }
 
-  const summary = reminderSummaryText(counts)
+  const summary =
+    reminderSummaryText(counts) ??
+    `Nothing due in the next ${NEXT_UP_HORIZON_DAYS} days`
 
   return (
     <section className="next-up" aria-labelledby="next-up-title">
       <div className="next-up__header">
         <div>
           <p className="eyebrow">Companion</p>
-          <h2 id="next-up-title">Next up</h2>
+          <h2 id="next-up-title">Fleet next up</h2>
           <p className="next-up__summary">{summary ?? 'All caught up'}</p>
         </div>
         <Link
@@ -150,7 +157,9 @@ export function NextUpCard({ selectedVehicleId }: Props) {
           })}
         </ul>
       ) : (
-        <p className="next-up__empty-copy">Nothing due right now.</p>
+        <p className="next-up__empty-copy">
+          Later work stays on the Service page.
+        </p>
       )}
     </section>
   )

@@ -4736,6 +4736,8 @@ html:active-view-transition .tabbar__indicator {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  min-height: 2.75rem;
   padding: 0.7rem 0.2rem calc(0.62rem + env(safe-area-inset-bottom));
   border-top: 2px solid transparent;
   color: var(--text);
@@ -4757,19 +4759,40 @@ html:active-view-transition .tabbar__indicator {
   padding-inline: 0.1rem;
 }
 
-/* Scale the cog with the tab label size (0.61rem, or 0.53rem on small
-   phones) so it reads at the same visual weight instead of looking oversized. */
+/* Scale the cog with the tab label size so it reads at the same visual weight
+   instead of looking oversized. */
 .tabbar__link--icon svg {
   width: 1.5em;
   height: 1.5em;
 }
 
-/* Five content columns get tight on small phones; keep the labels inside. */
+/* The narrower Settings cell leaves enough room for the labels at 320px; only
+   trim the inline padding so “Vehicles” and “Insights” stay inside the cell. */
 @media (max-width: 420px) {
   .tabbar__link {
     padding-inline: 0.1rem;
-    font-size: 0.53rem;
-    letter-spacing: 0.02em;
+  }
+}
+
+/* Touch devices get 44px targets for the compact controls that would
+   otherwise be smaller than the app's own accessibility baseline. */
+@media (pointer: coarse), (max-width: 767px) {
+  .segmented__item {
+    box-sizing: border-box;
+    min-height: 2.75rem;
+  }
+
+  .breadcrumb a,
+  .reminder-card__actions a,
+  .log-card__files,
+  .log-menu__toggle,
+  .schedule-menu__toggle {
+    display: inline-flex;
+    box-sizing: border-box;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
   }
 }
 

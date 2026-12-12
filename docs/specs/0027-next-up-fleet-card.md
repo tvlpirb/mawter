@@ -16,8 +16,9 @@ rather than buried.
 ## Goals
 
 - Add a fleet-wide **Next up** card at the top of Home.
-- Rank overdue, due-soon, upcoming, and not-started service reminders across
-  active vehicles.
+- Rank overdue and due-soon service reminders plus upcoming work due within 60
+  days across active vehicles. Later and not-started work stays on the full
+  Service screen.
 - Show the vehicle, service, due state, and a direct **Log service** action for
   the most urgent few items.
 - Link to the full Reminders screen.
@@ -36,15 +37,15 @@ rather than buried.
 - [x] Home shows a **Next up** card when there is at least one active vehicle.
 - [x] The card aggregates reminders across all active vehicles, not just the
   selected one.
-- [x] The card ranks overdue, then due-soon, then upcoming, then not-started
-  reminders, and shows at most three rows.
+- [x] The card ranks overdue, then due-soon, then upcoming reminders due within
+  60 days, and shows at most three rows. Not-started and later work is omitted.
 - [x] Each row shows the service, vehicle when there is more than one, the due
   date/distance context, and a **Log service** link that opens that vehicle's
   maintenance form with the service preselected.
 - [x] The header links to **All reminders** and shows a concise overdue/due-soon
   summary.
-- [x] When reminders exist but none are urgent, the card shows the nearest
-  upcoming services or an all-caught-up state.
+- [x] When reminders exist but none fall inside the 60-day horizon, the card
+  shows an all-caught-up state and points later work to Service.
 - [x] When no reminders exist, the card offers to set up starter maintenance for
   the selected or first active vehicle.
 - [x] Fleet loading or errors never break the rest of Home; the card is hidden

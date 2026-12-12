@@ -14,7 +14,6 @@ import { formatEconomy, loadEconomyUnit, type EconomyUnit } from '../economy'
 import { buildFleetBreakdown } from '../stats'
 import {
   isDateSpanValid,
-  timeRangeLabel,
   timeRangeSpan,
   type TimeRange,
 } from '../time-range'
@@ -158,10 +157,10 @@ export function FleetStatsPage() {
     <section className="page">
       <header className="page-header" data-walkthrough="stats-header">
         <div>
-          <p className="eyebrow">Statistics</p>
-          <h1>{scopeTitle}</h1>
+          <p className="eyebrow">Fleet</p>
+          <h1>Insights</h1>
           <p className="subtitle">
-            {timeRangeLabel(range)} · {spanText(span.from, span.to)}
+            {scopeTitle} · {spanText(span.from, span.to)}
           </p>
         </div>
         <SearchLink />

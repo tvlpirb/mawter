@@ -167,7 +167,7 @@ describe('HomePage maintenance', () => {
 
     renderHome()
 
-    const nextUp = await screen.findByRole('region', { name: 'Next up' })
+    const nextUp = await screen.findByRole('region', { name: 'Fleet next up' })
     const serviceLink = within(nextUp).getByRole('link', { name: 'Oil change' })
     expect(serviceLink.getAttribute('href')).toBe(
       '/vehicles/v1?log=maintenance&service=oil_change',
@@ -248,7 +248,7 @@ describe('HomePage maintenance', () => {
 
     renderHome()
 
-    const nextUp = await screen.findByRole('region', { name: 'Next up' })
+    const nextUp = await screen.findByRole('region', { name: 'Fleet next up' })
     expect(
       within(nextUp).getByText('1 overdue · 1 due soon'),
     ).toBeInTheDocument()

@@ -7,8 +7,26 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Both themes use a higher-contrast palette. Workshop body text rises from
+  6.2:1 to 8.4:1 and rules from 1.4:1 to 2.9:1 against the surface; Night shift
+  body text rises from 7.4:1 to 9.9:1. Theme swatches follow the new accents.
+- Home’s service card is labelled **Fleet next up** so its fleet-wide scope is
+  clear beside the vehicle switcher, and it now shows only overdue/due-soon
+  work plus upcoming work within 60 days. Later and not-started work stays on
+  Service. The Insights page is titled **Insights** with the selected vehicle
+  scope in its subtitle, and the Service header now includes the same
+  **Search** action as the other content tabs.
+
 ### Fixed
 
+- Service’s **Next** card ranks overdue and due-soon reminders ahead of later
+  work instead of showing the first fleet row. It now shares Home’s urgency
+  ordering.
+- Mobile bottom-bar links use a 44px minimum height and keep 0.61rem labels at
+  320px; mobile-width and coarse-pointer segmented controls and compact row
+  actions also meet the 44px hit-area baseline.
 - The mobile Settings cog gets a narrower `0.8fr` utility cell (44.1px vs
   55.2px content cells at 320px) and is sized from the tab label font
   (`1.5em`) in the same flex-centered row, so it no longer looks oversized,

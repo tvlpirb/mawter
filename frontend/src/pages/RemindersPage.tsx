@@ -5,6 +5,7 @@ import { errorMessage } from '../api/client'
 import { useFleetData } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { ReminderCard } from '../components/ReminderCard'
+import { SearchLink } from '../components/SearchLink'
 import { formatDateOnly } from '../dates'
 import { maintenanceTypeLabel } from '../maintenance-types'
 import {
@@ -104,24 +105,27 @@ export function RemindersPage() {
             {summary ?? 'What is due across your vehicles'}
           </p>
         </div>
-        {vehicle ? (
-          <div className="header-actions">
-            <Link
-              className="button button--primary button--sm"
-              to={`/vehicles/${vehicle.id}/maintenance/new`}
-              viewTransition
-            >
-              Log service
-            </Link>
-            <Link
-              className="button button--ghost button--sm"
-              to={`/vehicles/${vehicle.id}/reminders/new`}
-              viewTransition
-            >
-              Add reminder
-            </Link>
-          </div>
-        ) : null}
+        <div className="header-actions">
+          <SearchLink />
+          {vehicle ? (
+            <>
+              <Link
+                className="button button--primary button--sm"
+                to={`/vehicles/${vehicle.id}/maintenance/new`}
+                viewTransition
+              >
+                Log service
+              </Link>
+              <Link
+                className="button button--ghost button--sm"
+                to={`/vehicles/${vehicle.id}/reminders/new`}
+                viewTransition
+              >
+                Add reminder
+              </Link>
+            </>
+          ) : null}
+        </div>
       </header>
 
       <div className="reminders-overview">

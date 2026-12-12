@@ -1,19 +1,20 @@
 :root {
   /* Workshop ledger: warm paper, ink, rust, and hairlines. */
-  --bg: #efeae0;
-  --surface: #f8f4eb;
-  --text: #615a4f;
-  --text-h: #1b1814;
-  --border: #d1c8b8;
-  --code-bg: #e5ded1;
-  --accent: #b4451f;
-  --accent-bg: rgba(180, 69, 31, 0.09);
-  --accent-border: rgba(180, 69, 31, 0.38);
-  --on-accent: #f8f3e8;
-  --danger: #9b3024;
+  /* Higher-contrast prototype: lighter paper, darker ink and rules. */
+  --bg: #f4efe6;
+  --surface: #fffcf5;
+  --text: #524b41;
+  --text-h: #12100c;
+  --border: #a0937d;
+  --code-bg: #e8e0d2;
+  --accent: #a13a15;
+  --accent-bg: rgba(161, 58, 21, 0.09);
+  --accent-border: rgba(161, 58, 21, 0.42);
+  --on-accent: #fffaf0;
+  --danger: #8a281c;
   --danger-bg: #f5e7e3;
-  --danger-border: #d8b3aa;
-  --success: #466b4c;
+  --danger-border: #c99f94;
+  --success: #345238;
   --shadow: none;
   --radius: 0.125rem;
 
@@ -50,20 +51,21 @@
 }
 
 [data-theme='carbon'] {
-  --bg: #161411;
-  --surface: #1e1b15;
-  --text: #b3a998;
-  --text-h: #f0e8d9;
-  --border: #3a342a;
-  --code-bg: #262119;
-  --accent: #e16a3c;
-  --accent-bg: rgba(225, 106, 60, 0.12);
-  --accent-border: rgba(225, 106, 60, 0.4);
+  /* Higher-contrast prototype: deeper ground, brighter ink and rules. */
+  --bg: #100e0b;
+  --surface: #191611;
+  --text: #c9bfae;
+  --text-h: #f8f0e1;
+  --border: #655a49;
+  --code-bg: #221d16;
+  --accent: #f07a48;
+  --accent-bg: rgba(240, 122, 72, 0.14);
+  --accent-border: rgba(240, 122, 72, 0.46);
   --on-accent: #17130f;
-  --danger: #df7061;
-  --danger-bg: rgba(155, 48, 36, 0.17);
-  --danger-border: rgba(216, 179, 170, 0.35);
-  --success: #86a783;
+  --danger: #f08575;
+  --danger-bg: rgba(155, 48, 36, 0.2);
+  --danger-border: rgba(216, 179, 170, 0.42);
+  --success: #9dbd99;
   --shadow: none;
   --radius: 0.125rem;
 

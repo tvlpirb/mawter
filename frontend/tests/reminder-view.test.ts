@@ -6,6 +6,7 @@ import {
   buildReminderRows,
   countReminders,
   groupReminderRows,
+  nextReminderRow,
   reminderDateCountdown,
   reminderDistanceCountdown,
   reminderSourceText,
@@ -75,6 +76,42 @@ describe('reminder view helpers', () => {
       'upcoming',
     ])
     expect(reminderSummaryText(countReminders(rows))).toBe('1 overdue')
+  })
+
+  it('picks the most urgent fleet reminder, not the first input row', () => {
+    const rows = buildReminderRows(
+      [
+        {
+          vehicle: { ...vehicle, id: 'v-slow', name: 'Slow' },
+          reminders: [
+            reminder({
+              id: 'r-slow',
+              vehicle_id: 'v-slow',
+              interval_days: 365,
+              baseline_at: '2026-01-01',
+            }),
+          ],
+          maintenance: [],
+          fillUps: [],
+        },
+        {
+          vehicle: { ...vehicle, id: 'v-urgent', name: 'Urgent' },
+          reminders: [
+            reminder({
+              id: 'r-urgent',
+              vehicle_id: 'v-urgent',
+              interval_days: 30,
+              baseline_at: '2025-12-01',
+            }),
+          ],
+          maintenance: [],
+          fillUps: [],
+        },
+      ],
+      '2026-02-01',
+    )
+
+    expect(nextReminderRow(rows)?.vehicle.name).toBe('Urgent')
   })
 
   it('formats countdowns and source', () => {

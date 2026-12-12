@@ -115,7 +115,7 @@ describe('persistent tab navigation', () => {
     fireEvent.click(tabLink('Insights'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/stats'))
     expect(
-      await screen.findByRole('heading', { name: 'All vehicles' }),
+      await screen.findByRole('heading', { name: 'Insights' }),
     ).toBeInTheDocument()
   })
 

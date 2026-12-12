@@ -138,11 +138,39 @@ export function reminderSummaryText(counts: ReminderCounts): string | null {
   return counts.total > 0 ? 'All reminders up to date' : null
 }
 
+const STATUS_RANK: Record<ReminderStatus | 'untracked', number> = {
+  overdue: 0,
+  due_soon: 1,
+  upcoming: 2,
+  not_started: 3,
+  completed: 4,
+  untracked: 5,
+}
+
+function remainingScore(entry: ReminderRowView): number {
+  return (
+    entry.row.due?.daysRemaining ??
+    entry.row.due?.kmRemaining ??
+    Number.POSITIVE_INFINITY
+  )
+}
+
+/** Rank fleet reminders by urgency, then by the nearest remaining trigger. */
+export function rankReminderRows(rows: ReminderRowView[]): ReminderRowView[] {
+  return [...rows].sort(
+    (a, b) =>
+      STATUS_RANK[a.row.status] - STATUS_RANK[b.row.status] ||
+      remainingScore(a) - remainingScore(b) ||
+      a.vehicle.name.localeCompare(b.vehicle.name) ||
+      a.row.serviceType.localeCompare(b.row.serviceType),
+  )
+}
+
 export function nextReminderRow(
   rows: ReminderRowView[],
 ): ReminderRowView | null {
   return (
-    rows.find(
+    rankReminderRows(rows).find(
       (entry) =>
         entry.row.status === 'overdue' ||
         entry.row.status === 'due_soon' ||

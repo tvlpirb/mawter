@@ -177,8 +177,9 @@ describe('FleetStatsPage', () => {
     renderPage()
 
     expect(
-      await screen.findByRole('heading', { name: 'All vehicles' }),
+      await screen.findByRole('heading', { name: 'Insights' }),
     ).toBeInTheDocument()
+    expect(screen.getByText(/^All vehicles · /)).toBeInTheDocument()
     expect(cardValue('Fill-ups')).toBe('5')
     expect(cardValue('Maintenance')).toBe('$100.00')
     expect(cardValue('Total spend')).toBe('$400.00')
@@ -195,13 +196,11 @@ describe('FleetStatsPage', () => {
 
   it('scopes the totals to the selected vehicles', async () => {
     renderPage()
-    await screen.findByRole('heading', { name: 'All vehicles' })
+    await screen.findByRole('heading', { name: 'Insights' })
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Corolla' }))
 
-    expect(
-      await screen.findByRole('heading', { name: 'Civic' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/^Civic · /)).toBeInTheDocument()
     expect(cardValue('Fill-ups')).toBe('3')
     expect(cardValue('Maintenance')).toBe('$100.00')
     expect(cardValue('Total spend')).toBe('$280.00')
@@ -212,12 +211,12 @@ describe('FleetStatsPage', () => {
 
   it('shows an empty scope when no vehicles are included', async () => {
     renderPage()
-    await screen.findByRole('heading', { name: 'All vehicles' })
+    await screen.findByRole('heading', { name: 'Insights' })
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'All vehicles' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'No vehicles selected' }),
+      await screen.findByText(/^No vehicles selected · /),
     ).toBeInTheDocument()
     expect(
       screen.getByText(/Select at least one vehicle/),
@@ -226,7 +225,7 @@ describe('FleetStatsPage', () => {
 
   it('recomputes for a finer preset and seeds custom dates', async () => {
     renderPage()
-    await screen.findByRole('heading', { name: 'All vehicles' })
+    await screen.findByRole('heading', { name: 'Insights' })
 
     const period = screen.getByRole('combobox', { name: 'Period' })
     fireEvent.change(period, { target: { value: 'month' } })
