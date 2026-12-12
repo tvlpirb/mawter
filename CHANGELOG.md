@@ -5,7 +5,7 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-12
 
 ### Added
 
@@ -16,6 +16,12 @@ All notable changes to Mawter are recorded here. The format follows
   linkage, magic bytes, per-file limits, and the per-user quota; content is
   stored once by SHA-256 and reclaimed when the last live attachment is
   deleted. Local workspaces remain device-only.
+
+### Fixed
+
+- Downloaded remote images generate a local thumbnail, and linking a local
+  workspace carries device-only attachments whose parent survives the merge
+  into the account upload queue.
 
 ## [1.7.0] - 2026-12-12
 
