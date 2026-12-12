@@ -1,6 +1,6 @@
 [project]
 name = "mawter-backend"
-version = "1.6.1"
+version = "1.7.0"
 description = "Mawter backend API and persistence"
 license = { text = "Proprietary source-available; see the repository LICENSE file" }
 requires-python = ">=3.14"
@@ -11,6 +11,7 @@ dependencies = [
     "alembic>=1.18,<2",
     "pydantic-settings>=2.13,<3",
     "pyjwt[crypto]>=2.9,<3",
+    "pywebpush>=2.0,<3",
 ]
 
 [dependency-groups]

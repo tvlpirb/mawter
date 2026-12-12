@@ -7826,3 +7826,23 @@ a.sync-status {
 .next-up__row > .button {
   margin-left: auto;
 }
+
+.notification-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.notification-settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0;
+  border-block: 1px solid var(--border);
+}
+
+.notification-settings__row p {
+  margin: 0;
+}

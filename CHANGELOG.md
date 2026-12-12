@@ -5,6 +5,18 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [1.7.0] - 2026-12-12
+
+### Added
+
+- Account notifications: a daily digest of due/overdue service reminders at
+  the account's chosen local hour, with a Monday weekly summary of upcoming
+  work. Web Push subscriptions are per device; email is an optional
+  account-wide opt-in and only sends when SMTP is configured. Settings gains
+  notification controls and a test action, the service worker handles push and
+  notification clicks, and migration 0015 adds subscription storage and digest
+  preferences. Push requires VAPID keys in the environment.
+
 ## [1.6.1] - 2026-12-12
 
 ### Fixed

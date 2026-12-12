@@ -7,6 +7,7 @@ from datetime import date as date_type
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -775,3 +776,74 @@ class ConflictResolution(BaseModel):
     record: dict[str, Any] | None
     deleted: bool
     revision: int | None
+
+
+class NotificationSettingsRead(BaseModel):
+    """Account digest preferences and available delivery channels."""
+
+    push_enabled: bool
+    email_enabled: bool
+    vapid_public_key: str
+    digest_hour: int
+    timezone: str
+    notify_due: bool
+    notify_weekly: bool
+    email_notifications: bool
+    push_devices: int
+
+
+class NotificationSettingsUpdate(BaseModel):
+    """Partial update for notification preferences."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    digest_hour: int | None = Field(default=None, ge=0, le=23)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    notify_due: bool | None = None
+    notify_weekly: bool | None = None
+    email_notifications: bool | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as error:
+            raise ValueError("timezone must be a valid IANA time zone") from error
+        return value
+
+
+class PushSubscriptionKeys(BaseModel):
+    """Encryption keys for a browser push subscription."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    p256dh: str = Field(min_length=1)
+    auth: str = Field(min_length=1)
+
+
+class PushSubscriptionCreate(BaseModel):
+    """A browser subscription to store for the current account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(min_length=1, max_length=4096)
+    keys: PushSubscriptionKeys
+    user_agent: str | None = Field(default=None, max_length=255)
+
+
+class PushSubscriptionDelete(BaseModel):
+    """Remove one browser subscription by its endpoint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(min_length=1, max_length=4096)
+
+
+class NotificationTestResult(BaseModel):
+    """What the test action attempted."""
+
+    push: int
+    email: bool

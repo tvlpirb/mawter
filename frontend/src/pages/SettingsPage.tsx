@@ -48,6 +48,7 @@ import { startWalkthrough } from '../walkthrough/store'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Modal } from '../components/Modal'
+import { NotificationSettingsPanel } from '../components/NotificationSettingsPanel'
 import { SearchLink } from '../components/SearchLink'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { StoragePermission } from '../components/StoragePermission'
@@ -739,6 +740,15 @@ export function SettingsPage() {
               {option.label}
             </label>
           ))}
+        </fieldset>
+
+        <fieldset className="fieldset" data-settings-group="preferences">
+          <legend>Notifications</legend>
+          <NotificationSettingsPanel
+            local={local}
+            signedIn={Boolean(account)}
+            active={settingsSection === 'preferences'}
+          />
         </fieldset>
 
         <fieldset className="fieldset" data-settings-group="data">

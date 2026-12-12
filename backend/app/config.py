@@ -50,6 +50,20 @@ class Settings(BaseSettings):
     # Where content-addressed attachment files are stored. Relative paths are
     # resolved from the backend working directory.
     attachment_storage_dir: str = "var/attachments"
+    # Web Push VAPID keys. Generate with `npx web-push generate-vapid-keys`
+    # (or py-vapid). Empty keys leave push disabled.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:notifications@mawter.local"
+    # Optional SMTP delivery. Email stays disabled until a host and From
+    # address are configured; every field is off by default.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
 
     @field_validator("cors_origins", "admin_emails", "admin_user_ids", mode="before")
     @classmethod
@@ -75,6 +89,16 @@ class Settings(BaseSettings):
         if subject and any(subject == admin.strip() for admin in self.admin_user_ids):
             return True
         return self.is_admin_email(email)
+
+    @property
+    def push_enabled(self) -> bool:
+        """Whether Web Push can be offered to clients."""
+        return bool(self.vapid_public_key.strip() and self.vapid_private_key.strip())
+
+    @property
+    def email_enabled(self) -> bool:
+        """Whether SMTP delivery can be offered to clients."""
+        return bool(self.smtp_host.strip() and self.smtp_from.strip())
 
     def resolved_issuer(self) -> str:
         """Return the token issuer, deriving it from the publishable key."""

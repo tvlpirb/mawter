@@ -92,6 +92,10 @@ export default defineConfig(({ mode }) => {
           // auto-update client (which reloads on `activated`) never fires.
           skipWaiting: true,
           clientsClaim: true,
+          // Push/notificationclick handlers live beside the generated worker.
+          // The query string ties the imported script to the build so a new
+          // deployment is not served a stale handler.
+          importScripts: [`push-sw.js?v=${buildSha}`],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
           // Attachment viewers are lazy chunks; they are cached on first use
           // instead of bloating the install-time precache.

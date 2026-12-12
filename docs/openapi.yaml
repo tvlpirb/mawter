@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Mawter API
-  version: 1.6.1
+  version: 1.7.0
   description: |
     Contract for the Mawter backend. This document is the authoritative,
     hand-written description of the HTTP API. It covers health, accounts,
@@ -20,6 +20,7 @@ tags:
   - name: fill-ups
   - name: maintenance
   - name: sync
+  - name: notifications
 paths:
   /health:
     get:
@@ -162,6 +163,124 @@ paths:
       responses:
         "204":
           description: The account's data was deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/notifications/settings:
+    get:
+      operationId: getNotificationSettings
+      summary: Read notification preferences and channel availability
+      description: |
+        Returns the account's digest hour and time zone, due/weekly switches,
+        email opt-in, per-device push state count, and whether push and email
+        are configured on this server.
+      tags:
+        - notifications
+      responses:
+        "200":
+          description: Notification settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettingsRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: updateNotificationSettings
+      summary: Update notification preferences
+      description: |
+        Updates the digest hour (0-23), IANA time zone, due reminders, weekly
+        summary, or email opt-in. Enabling email while SMTP is not configured
+        returns 409. An invalid time zone returns 422.
+      tags:
+        - notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+      responses:
+        "200":
+          description: Updated notification settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettingsRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Email delivery is not configured on this server.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/notifications/subscriptions:
+    post:
+      operationId: savePushSubscription
+      summary: Store or refresh this browser's push subscription
+      description: |
+        Upserts a Web Push subscription for the signed-in account. The same
+        endpoint may move to another account on the same browser only when its
+        stored encryption keys match. Returns 409 when push is not configured.
+      tags:
+        - notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionCreate"
+      responses:
+        "204":
+          description: Subscription stored.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Push is not configured, or the endpoint belongs to another account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      operationId: removePushSubscription
+      summary: Remove this browser's push subscription
+      description: Removes one subscription belonging to the signed-in account.
+      tags:
+        - notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionDelete"
+      responses:
+        "204":
+          description: Subscription removed, or it did not exist.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/notifications/test:
+    post:
+      operationId: sendTestNotification
+      summary: Send a test notification
+      description: |
+        Sends a test notification to every active push subscription and, when
+        configured and opted in, the account email. Reports how many push
+        devices and whether email was attempted.
+      tags:
+        - notifications
+      responses:
+        "200":
+          description: Test delivery result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationTestResult"
         "401":
           $ref: "#/components/responses/Unauthorized"
   /api/v1/admin/registration:
@@ -932,6 +1051,112 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    NotificationSettingsRead:
+      type: object
+      additionalProperties: false
+      required:
+        - push_enabled
+        - email_enabled
+        - vapid_public_key
+        - digest_hour
+        - timezone
+        - notify_due
+        - notify_weekly
+        - email_notifications
+        - push_devices
+      properties:
+        push_enabled:
+          type: boolean
+        email_enabled:
+          type: boolean
+        vapid_public_key:
+          type: string
+        digest_hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        timezone:
+          type: string
+        notify_due:
+          type: boolean
+        notify_weekly:
+          type: boolean
+        email_notifications:
+          type: boolean
+        push_devices:
+          type: integer
+          minimum: 0
+    NotificationSettingsUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        digest_hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        notify_due:
+          type: boolean
+        notify_weekly:
+          type: boolean
+        email_notifications:
+          type: boolean
+    PushSubscriptionKeys:
+      type: object
+      additionalProperties: false
+      required:
+        - p256dh
+        - auth
+      properties:
+        p256dh:
+          type: string
+          minLength: 1
+        auth:
+          type: string
+          minLength: 1
+    PushSubscriptionCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - endpoint
+        - keys
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          minLength: 1
+          maxLength: 4096
+        keys:
+          $ref: "#/components/schemas/PushSubscriptionKeys"
+        user_agent:
+          type: [string, "null"]
+          maxLength: 255
+    PushSubscriptionDelete:
+      type: object
+      additionalProperties: false
+      required:
+        - endpoint
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          minLength: 1
+          maxLength: 4096
+    NotificationTestResult:
+      type: object
+      additionalProperties: false
+      required:
+        - push
+        - email
+      properties:
+        push:
+          type: integer
+          minimum: 0
+        email:
+          type: boolean
     WebhookAck:
       type: object
       additionalProperties: false

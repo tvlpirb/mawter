@@ -5,15 +5,25 @@ export type AppPermissionResult = {
 }
 
 /**
- * Request every browser permission Mawter currently needs.
+ * Request the browser permissions Mawter currently needs.
  *
- * Persistent storage is the only one today. Notification, camera, microphone,
- * and location permissions are deliberately not requested because no feature
- * uses them yet; add any future permission here and to the shared UI rather
- * than scattering prompts through screens.
+ * Persistent storage is part of the shared Settings/onboarding Fix action.
+ * Notification permission is requested separately when the user explicitly
+ * enables push, because it must follow a user gesture and a clear choice.
+ * Camera, microphone, and location are still deliberately unused.
  */
 export async function requestAppPermissions(): Promise<AppPermissionResult> {
   return {
     persistentStorage: await requestPersistentStorage(),
   }
+}
+
+/** Ask for notification permission from the push-enable action. */
+export async function requestNotificationPermission(): Promise<
+  NotificationPermission | 'unsupported'
+> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported'
+  }
+  return Notification.requestPermission()
 }

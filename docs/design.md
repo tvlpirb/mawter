@@ -86,7 +86,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -333,7 +333,9 @@ manual. See [spec 0016](specs/0016-interactive-service-map.md).
 Settings uses four equal segments — **Workspace**, **Preferences**, **Data**,
 and **About** — and shows only the selected group's fieldsets. The split keeps
 account, appearance, storage, and version/help work short without moving any
-settings to a new route.
+settings to a new route. **Preferences** also holds notification settings:
+digest hour and time zone, due/weekly switches, email opt-in, and the
+per-device push control.
 
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile
@@ -448,6 +450,14 @@ keyboard and screen-reader order. See
 - The backend is an optional sync service: server revisions, a cursor, batched
   push/pull, and tombstones. See
   [ADR 0018](decisions/0018-server-issued-change-feed.md).
+- Account workspaces can receive a daily notification digest of due and
+  overdue service reminders at the account's chosen local hour; Mondays append
+  a weekly summary. Push is per device and email is one account-wide opt-in,
+  enabled only when the server has VAPID keys or SMTP configured. Local
+  workspaces explain that notifications need an account. The scheduler runs
+  in the single API process. See
+  [ADR 0031](decisions/0031-notification-scheduler-and-delivery.md) and
+  [spec 0032](specs/0032-pwa-notifications.md).
 - Same-record edits and delete-versus-edit surface a manual conflict review;
   out-of-order fill-ups are quarantined and excluded from totals until
   resolved. Both queues are server-owned so every device sees the same review
@@ -542,6 +552,7 @@ keyboard and screen-reader order. See
 | [0028](decisions/0028-clerk-webhooks-account-lifecycle.md) | Accepted | Clerk webhooks for account lifecycle |
 | [0029](decisions/0029-single-host-podman-deployment.md) | Accepted | Single-host Podman deployment behind Nginx Proxy Manager |
 | [0030](decisions/0030-service-first-navigation-and-settings-access.md) | Accepted | Service-first navigation with a Settings cog utility item |
+| [0031](decisions/0031-notification-scheduler-and-delivery.md) | Accepted | In-process notification scheduler with web push and optional email |
 
 Pending ADR candidates:
 

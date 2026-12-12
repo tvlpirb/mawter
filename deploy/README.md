@@ -64,6 +64,13 @@ At minimum set:
 - `DATABASE_URL=sqlite:////data/mawter.db`.
 - `ATTACHMENT_STORAGE_DIR=/data/attachments`.
 - `CORS_ORIGINS=https://mawter.skrollr.com`.
+- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` from
+  `npx web-push generate-vapid-keys` to enable Web Push. Set
+  `VAPID_SUBJECT` to a contact `mailto:` address. Leave the keys empty to
+  disable push.
+- Optional `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `SMTP_FROM`, `SMTP_STARTTLS`, and `SMTP_SSL` to enable account email
+  digests. Leave `SMTP_HOST` and `SMTP_FROM` empty to disable email.
 
 Create the public web build file:
 

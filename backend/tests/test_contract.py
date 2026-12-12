@@ -464,3 +464,20 @@ def test_account_and_admin_payloads_match_contract(app, client: TestClient) -> N
             "200",
         ),
     )
+
+
+def test_notification_settings_payload_matches_contract(client: TestClient) -> None:
+    contract = _load_contract()
+
+    response = client.get("/api/v1/notifications/settings")
+
+    assert response.status_code == 200
+    jsonschema.validate(
+        response.json(),
+        _schema_for(
+            contract,
+            "/api/v1/notifications/settings",
+            "get",
+            "200",
+        ),
+    )
