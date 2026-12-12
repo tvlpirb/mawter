@@ -4502,6 +4502,24 @@ a.maintenance-entry__also:hover {
   text-decoration: none;
 }
 
+.reminder-card__actions a.reminder-card__action {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.reminder-card__actions a.reminder-card__action:hover {
+  border-color: var(--border);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
 .reminder-card__facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
@@ -5009,6 +5027,33 @@ html:active-view-transition .tabbar__indicator {
     font-size: 0.6rem;
     letter-spacing: 0.03em;
   }
+}
+
+/* Settings is too long as one page; four equal filters keep each view short. */
+.settings-page .settings-sections {
+  width: 100%;
+  max-width: 32rem;
+  box-sizing: border-box;
+}
+
+.settings-page .settings-sections .segmented__item {
+  padding-inline: 0.4rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 420px) {
+  .settings-page .settings-sections .segmented__item {
+    padding-inline: 0.2rem;
+    font-size: 0.56rem;
+  }
+}
+
+.settings-page[data-section='workspace'] .fieldset:not([data-settings-group='workspace']),
+.settings-page[data-section='preferences'] .fieldset:not([data-settings-group='preferences']),
+.settings-page[data-section='data'] .fieldset:not([data-settings-group='data']),
+.settings-page[data-section='about'] .fieldset:not([data-settings-group='about']) {
+  display: none;
 }
 
 /* Surfaces --------------------------------------------------------------- */

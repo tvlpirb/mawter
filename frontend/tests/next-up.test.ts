@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { FillUp } from '../src/api/fill-ups'
 import type { MaintenanceReminder } from '../src/api/reminders'
 import type { Vehicle } from '../src/api/vehicles'
 import { buildNextUpRows, selectNextUpRows } from '../src/next-up'
@@ -34,6 +35,22 @@ function reminder(overrides: Partial<MaintenanceReminder>): MaintenanceReminder 
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
     ...overrides,
+  }
+}
+
+function fillUp(vehicleId: string, odometerKm: number): FillUp {
+  return {
+    id: `fill-${vehicleId}`,
+    vehicle_id: vehicleId,
+    filled_at: '2026-01-20T09:00:00Z',
+    odometer_km: odometerKm,
+    volume_l: 40,
+    price_per_liter: 1.5,
+    is_partial: false,
+    station: null,
+    notes: null,
+    created_at: '2026-01-20T09:00:00Z',
+    updated_at: '2026-01-20T09:00:00Z',
   }
 }
 
@@ -78,6 +95,55 @@ describe('Home next-up horizon', () => {
       selectNextUpRows(rows).map((entry) => entry.row.serviceType),
     ).toEqual(['brakes', 'tires'])
     expect(buildNextUpRows(rows)).toHaveLength(2)
+  })
+
+  it('keeps distance-based work within 1,500 km', () => {
+    const near = { ...vehicle, id: 'near', name: 'Near' }
+    const far = { ...vehicle, id: 'far', name: 'Far' }
+    const distanceReminder = (
+      id: string,
+      vehicleId: string,
+      serviceType: string,
+    ) =>
+      reminder({
+        id,
+        vehicle_id: vehicleId,
+        service_type: serviceType,
+        interval_days: null,
+        interval_km: 10000,
+        baseline_at: '2026-01-01',
+        baseline_odometer_km: 1000,
+      })
+
+    const rows = buildReminderRows(
+      [
+        {
+          vehicle: far,
+          reminders: [distanceReminder('far', 'far', 'brakes')],
+          maintenance: [],
+          fillUps: [fillUp('far', 8000)],
+        },
+        {
+          vehicle: near,
+          reminders: [distanceReminder('near', 'near', 'tires')],
+          maintenance: [],
+          fillUps: [fillUp('near', 9800)],
+        },
+      ],
+      TODAY,
+    )
+
+    expect(
+      rows.find((entry) => entry.row.serviceType === 'tires')?.row.due
+        ?.kmRemaining,
+    ).toBe(1200)
+    expect(
+      rows.find((entry) => entry.row.serviceType === 'brakes')?.row.due
+        ?.kmRemaining,
+    ).toBe(3000)
+    expect(
+      selectNextUpRows(rows).map((entry) => entry.row.serviceType),
+    ).toEqual(['tires'])
   })
 
   it('drops reminders that have never started', () => {

@@ -12,10 +12,14 @@ All notable changes to Mawter are recorded here. The format follows
 - Both themes use a higher-contrast palette. Workshop body text rises from
   6.2:1 to 8.4:1 and rules from 1.4:1 to 2.9:1 against the surface; Night shift
   body text rises from 7.4:1 to 9.9:1. Theme swatches follow the new accents.
+- Settings is split into **Workspace**, **Preferences**, **Data**, and
+  **About** segments instead of one long page, and Service reminder rows use a
+  44px pencil edit action instead of a small text link.
 - Home’s service card is labelled **Fleet next up** so its fleet-wide scope is
   clear beside the vehicle switcher, and it now shows only overdue/due-soon
-  work plus upcoming work within 60 days. Later and not-started work stays on
-  Service. The Insights page is titled **Insights** with the selected vehicle
+  work plus upcoming work within 60 days or 1,500 km. Later and not-started
+  work stays on Service. The Insights page is titled **Insights** with the
+  selected vehicle
   scope in its subtitle, and the Service header now includes the same
   **Search** action as the other content tabs.
 

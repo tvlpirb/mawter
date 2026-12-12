@@ -49,6 +49,7 @@ import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Modal } from '../components/Modal'
 import { SearchLink } from '../components/SearchLink'
+import { SegmentedControl } from '../components/SegmentedControl'
 import { StoragePermission } from '../components/StoragePermission'
 import { CURRENCY_OPTIONS } from '../currency'
 import { useCurrency } from '../currency-context'
@@ -73,6 +74,15 @@ type PendingImport = {
   preview: ImportPreview
 }
 
+type SettingsSection = 'workspace' | 'preferences' | 'data' | 'about'
+
+const SETTINGS_SECTIONS: Array<{ value: SettingsSection; label: string }> = [
+  { value: 'workspace', label: 'Workspace' },
+  { value: 'preferences', label: 'Preferences' },
+  { value: 'data', label: 'Data' },
+  { value: 'about', label: 'About' },
+]
+
 export function SettingsPage() {
   const { units, setUnits } = useUnits()
   const { symbol, setSymbol } = useCurrency()
@@ -82,6 +92,8 @@ export function SettingsPage() {
   const online = useOnline()
   const storage = useStoragePersistence()
   const syncStatus = useSyncStatus()
+  const [settingsSection, setSettingsSection] =
+    useState<SettingsSection>('workspace')
   const [attachmentUsage, setAttachmentUsage] =
     useState<AttachmentUsage | null>(null)
   const [browserStorage, setBrowserStorage] =
@@ -380,10 +392,10 @@ export function SettingsPage() {
               : ''
 
   return (
-    <section className="page">
+    <section className="page settings-page" data-section={settingsSection}>
       <header className="page-header">
         <div>
-          <p className="eyebrow">Preferences</p>
+          <p className="eyebrow">App</p>
           <h1>Settings</h1>
         </div>
         <div className="header-actions">
@@ -400,8 +412,17 @@ export function SettingsPage() {
         </div>
       </header>
 
-      <div className="panel">
-        <fieldset className="fieldset">
+      <SegmentedControl<SettingsSection>
+        ariaLabel="Settings sections"
+        role="group"
+        className="settings-sections"
+        value={settingsSection}
+        onChange={setSettingsSection}
+        options={SETTINGS_SECTIONS}
+      />
+
+      <div className="panel" hidden={settingsSection === 'preferences'}>
+        <fieldset className="fieldset" data-settings-group="workspace">
           <legend>Workspace</legend>
           {local ? (
             <>
@@ -454,7 +475,7 @@ export function SettingsPage() {
           )}
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="workspace">
           <legend>Sync</legend>
           {local ? (
             <p className="muted">
@@ -484,7 +505,7 @@ export function SettingsPage() {
           </Link>
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="about">
           <legend>Getting started</legend>
           <p className="muted">
             Take the quick tour again, including storage protection and adding
@@ -513,7 +534,7 @@ export function SettingsPage() {
           </div>
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="data">
           <legend>Records &amp; storage</legend>
           <p className="muted">
             {attachmentCount} attachment{attachmentCount === 1 ? '' : 's'} ·{' '}
@@ -614,7 +635,7 @@ export function SettingsPage() {
         </fieldset>
 
         {local ? (
-          <fieldset className="fieldset">
+          <fieldset className="fieldset" data-settings-group="data">
             <legend>Storage</legend>
             <p className="muted" role="status">
               {storageDescription}
@@ -633,8 +654,8 @@ export function SettingsPage() {
         ) : null}
       </div>
 
-      <div className="panel">
-        <fieldset className="fieldset">
+      <div className="panel" hidden={settingsSection !== 'preferences'}>
+        <fieldset className="fieldset" data-settings-group="preferences">
           <legend>Theme</legend>
           <p className="muted">One workshop palette, or a warm night mode.</p>
           {THEME_OPTIONS.map((option) => (
@@ -656,7 +677,7 @@ export function SettingsPage() {
           ))}
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="preferences">
           <legend>Density</legend>
           <p className="muted">How much space each row and section takes.</p>
           {DENSITY_OPTIONS.map((option) => (
@@ -675,8 +696,8 @@ export function SettingsPage() {
         </fieldset>
       </div>
 
-      <div className="panel">
-        <fieldset className="fieldset">
+      <div className="panel" hidden={settingsSection === 'workspace'}>
+        <fieldset className="fieldset" data-settings-group="preferences">
           <legend>Units</legend>
           <p className="muted">
             Used across every vehicle for distances, volumes, and prices.
@@ -703,7 +724,7 @@ export function SettingsPage() {
           </label>
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="preferences">
           <legend>Currency</legend>
           <p className="muted">Shown before prices; amounts are stored as numbers.</p>
           {CURRENCY_OPTIONS.map((option) => (
@@ -720,7 +741,7 @@ export function SettingsPage() {
           ))}
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="data">
           <legend>Data</legend>
           <p className="muted">
             Export or import in the Fuelio-compatible CSV format.
@@ -775,7 +796,7 @@ export function SettingsPage() {
           ) : null}
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="about">
           <legend>Install app</legend>
           {installed ? (
             <p className="muted">
@@ -803,7 +824,7 @@ export function SettingsPage() {
           )}
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="about">
           <legend>About</legend>
           <p className="muted">
             Mawter {__APP_VERSION__} · build {__BUILD_SHA__}
@@ -869,7 +890,7 @@ export function SettingsPage() {
           ))}
         </fieldset>
 
-        <fieldset className="fieldset">
+        <fieldset className="fieldset" data-settings-group="data">
           <legend>Danger zone</legend>
           <p className="muted">
             Permanently erase every vehicle, fill-up, service, reminder,

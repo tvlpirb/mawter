@@ -6,6 +6,7 @@ import { nextServiceText } from '../maintenance-schedule'
 import { maintenanceTypeLabel } from '../maintenance-types'
 import {
   NEXT_UP_HORIZON_DAYS,
+  NEXT_UP_HORIZON_KM,
   NEXT_UP_LIMIT,
   selectNextUpRows,
 } from '../next-up'
@@ -77,7 +78,7 @@ export function NextUpCard({ selectedVehicleId }: Props) {
 
   const summary =
     reminderSummaryText(counts) ??
-    `Nothing due in the next ${NEXT_UP_HORIZON_DAYS} days`
+    `Nothing due in the next ${NEXT_UP_HORIZON_DAYS} days or ${NEXT_UP_HORIZON_KM.toLocaleString()} km`
 
   return (
     <section className="next-up" aria-labelledby="next-up-title">

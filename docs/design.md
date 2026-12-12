@@ -77,7 +77,7 @@ Labels used below:
 
 | Screen | Purpose |
 | --- | --- |
-| Home | Fleet-wide Next up card limited to services due within 60 days, recent activity, connection state, and a floating add chooser for refuel or service log |
+| Home | Fleet-wide Next up card limited to services due within 60 days or 1,500 km, recent activity, connection state, and a floating add chooser for refuel or service log |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
 | Insights | Fleet-wide statistics titled **Insights**, with the selected vehicle scope in the subtitle, a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts; route `/stats` |
@@ -86,7 +86,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -101,9 +101,9 @@ fleet view groups due/overdue reminders across vehicles, while the vehicle
 screen keeps the per-vehicle service log, add/edit form, derived reminders, and
 a per-service history opened from a record or the schedule. Home opens with a
 fleet-wide **Next up** card that ranks overdue and due-soon services plus
-upcoming work due within 60 days across active vehicles, with direct **Log
-service** actions; later and not-started work stays on Service and the vehicle
-screen so Home does not repeat the full schedule. The floating add button offers **Refuel** or **Log service**,
+upcoming work due within 60 days or 1,500 km across active vehicles, with direct
+**Log service** actions; later and not-started work stays on Service and the
+vehicle screen so Home does not repeat the full schedule. The floating add button offers **Refuel** or **Log service**,
 and the vehicle header and service history use the same primary label. Starter
 maintenance templates preselect oil change, oil filter, tires, and inspection.
 The log is searchable by service, vendor, notes, item, or date. One record can
@@ -136,9 +136,9 @@ content area and denser tables/lists.
   fuel/maintenance focus preference. See
   [ADR 0030](decisions/0030-service-first-navigation-and-settings-access.md).
 - Home's **Next up** card is explicitly fleet-wide and labelled **Fleet next
-  up**; it only lists overdue/due-soon work and upcoming work within 60 days.
-  The stat grid below follows the selected vehicle. This keeps the two scopes
-  from reading as one filter and keeps far-future work off Home.
+  up**; it only lists overdue/due-soon work and upcoming work within 60 days or
+  1,500 km. The stat grid below follows the selected vehicle. This keeps the two
+  scopes from reading as one filter and keeps far-future work off Home.
 - First launch offers a local workspace or sign-in. The tab bar is available in
   local mode; signing out asks whether to keep or delete the local workspace.
   Accounts are optional and used for sync and sharing. See
@@ -272,10 +272,10 @@ offers ZIP backup/restore. Stage 2 begins with server-side metadata, a default
 
 Service has a status-first maintenance overview at `/service` with a vehicle filter;
 vehicle schedules and Home show counts and links into it. Rows explain the
-date and distance countdown, source, progress, and odometer freshness. The
-reminder form uses explicit Date / Days / Distance / Both modes and previews
-the next due from the same derivation logic. See
-[spec 0018](specs/0018-better-reminder-ui.md).
+date and distance countdown, source, progress, and odometer freshness, and use
+a 44px pencil action to edit the reminder. The reminder form uses explicit
+Date / Days / Distance / Both modes and previews the next due from the same
+derivation logic. See [spec 0018](specs/0018-better-reminder-ui.md).
 
 Statistics share one period picker: last 3, 6, or 12 months, this month, this
 year, last year, all time, or a custom start/end window. The fleet view adds a
@@ -329,6 +329,11 @@ status, history, and next due, with links to log the service or manage its
 reminder. The model is a guide, not an OEM workshop diagram, and the caption
 credits the model authors and tells owners to verify locations in their
 manual. See [spec 0016](specs/0016-interactive-service-map.md).
+
+Settings uses four equal segments — **Workspace**, **Preferences**, **Data**,
+and **About** — and shows only the selected group's fieldsets. The split keeps
+account, appearance, storage, and version/help work short without moving any
+settings to a new route.
 
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile

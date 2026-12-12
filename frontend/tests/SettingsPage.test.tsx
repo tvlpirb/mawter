@@ -43,6 +43,36 @@ afterEach(() => {
   delete root.dataset.density
 })
 
+function selectSection(name: 'Workspace' | 'Preferences' | 'Data' | 'About') {
+  fireEvent.click(screen.getByRole('button', { name }))
+}
+
+describe('Settings sections', () => {
+  it('shows one section group at a time', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('group', { name: 'Workspace' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('group', { name: 'Theme' }),
+    ).not.toBeInTheDocument()
+
+    selectSection('Preferences')
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('group', { name: 'Workspace' }),
+    ).not.toBeInTheDocument()
+
+    selectSection('Data')
+    expect(
+      screen.getByRole('group', { name: 'Danger zone' }),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('Settings install', () => {
   it('shows install guidance when the browser offers no prompt', () => {
     render(
@@ -50,6 +80,8 @@ describe('Settings install', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+
+    selectSection('About')
 
     expect(screen.getByRole('group', { name: 'Install app' })).toBeInTheDocument()
     expect(screen.getByText(/Add to Home screen/i)).toBeInTheDocument()
@@ -70,6 +102,7 @@ describe('Settings install', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('About')
 
     expect(screen.getByText(/standalone app/i)).toBeInTheDocument()
   })
@@ -112,6 +145,8 @@ describe('Settings onboarding', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+
+    selectSection('About')
 
     expect(screen.getByRole('link', { name: 'Replay tutorial' })).toHaveAttribute(
       'href',
@@ -260,6 +295,7 @@ describe('Settings about', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('About')
 
     expect(
       screen.getByText(`Mawter ${__APP_VERSION__} · build ${__BUILD_SHA__}`),
@@ -283,6 +319,7 @@ describe('Settings about', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('About')
 
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
 
@@ -301,6 +338,7 @@ describe('Settings about', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('Data')
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear all data' }))
     const dialog = await screen.findByRole('dialog')
@@ -332,6 +370,7 @@ describe('Settings about', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('About')
 
     fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }))
 
@@ -349,6 +388,7 @@ describe('Settings appearance', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('Preferences')
 
     fireEvent.click(screen.getByLabelText(/Night shift/))
     expect(document.documentElement.dataset.theme).toBe('carbon')
@@ -364,6 +404,7 @@ describe('Settings appearance', () => {
         <SettingsPage />
       </MemoryRouter>,
     )
+    selectSection('Preferences')
 
     fireEvent.click(screen.getByLabelText(/Comfortable/))
     expect(document.documentElement.dataset.density).toBe('comfortable')
