@@ -26,15 +26,14 @@ users are syncing and how much space they use.
   attachment count/usage, plus quota editing.
 - Expose REST list/upload/download/delete endpoints that the local-first
   client can use for content transfer.
+- Upload account-workspace attachments when online, download attachments from
+  other devices, and retry pending uploads/deletes after reconnects.
 - Keep the sync feed's JSON batches free of binary data; attachment metadata
   carries revisions and tombstones so it can join the change feed later.
-- Preserve stage 1 local-first attachment behaviour for existing users while
-  the client upload/download queue is built.
+- Preserve local-only attachment behaviour for local workspaces.
 
 ## Non-goals
 
-- The client-side attachment upload/download queue and automatic multi-device
-  attachment sync (next phase).
 - Sharing attachments with people who cannot access the vehicle.
 - OCR, PDF annotation, thumbnails generated server-side, or virus scanning.
 - Object storage, multiple API replicas, or a CDN.
@@ -44,8 +43,9 @@ users are syncing and how much space they use.
 
 ## Acceptance criteria
 
-Phase A (admin interface, metadata foundation, and sync visibility) is
-implemented. Server content transfer and quota enforcement remain.
+The admin interface, server content transfer, quota enforcement, and the
+local-first client transfer path are implemented. Multi-device manual QA
+remains before marking the brief shipped.
 
 **Admin interface**
 
@@ -64,11 +64,11 @@ implemented. Server content transfer and quota enforcement remain.
 
 **Server storage**
 
-- [ ] Uploading an attachment validates the vehicle scope, entity link, magic
+- [x] Uploading an attachment validates the vehicle scope, entity link, magic
   bytes, per-file cap, and remaining quota before writing metadata or bytes.
-- [ ] Content is stored once by SHA-256 and downloaded with the correct MIME
+- [x] Content is stored once by SHA-256 and downloaded with the correct MIME
   type; users without vehicle access get 404.
-- [ ] Deleting an attachment tombstones it and reclaims content only when no
+- [x] Deleting an attachment tombstones it and reclaims content only when no
   live attachment references the same hash.
 - [x] Attachment metadata includes a globally unique revision and tombstone for
   the later sync-feed phase.
@@ -80,14 +80,25 @@ implemented. Server content transfer and quota enforcement remain.
 - [x] The admin list distinguishes never-synced accounts from recently synced
   ones.
 
+**Client transfer**
+
+- [x] Account-workspace attachments are marked pending, uploaded when the
+      account is signed in and online, and marked synced on success.
+- [x] Other devices download server metadata and content into the local store;
+      local-only workspaces keep all evidence on the device.
+- [x] Deleting a synced attachment queues a server tombstone; the local row and
+      bytes are removed only after the server accepts it (or returns 404).
+- [x] Rows show **Synced**, **On this device**, or **Not synced**, and local
+      backup/restore continues to work.
+- [x] Upload and delete retries run on startup, reconnect, focus, and after an
+      attachment write.
+
 **Compatibility and data**
 
 - [x] The migration adds the user quota/timestamp columns and the attachments
   table without touching existing rows or local-only stage 1 data.
-- [ ] The contract in `docs/openapi.yaml` covers the new `/me` fields, the
-  admin endpoints, and the attachment REST endpoints. (The `/me` and admin
-  portions are in place; the attachment endpoints follow with content
-  transfer.)
+- [x] The contract in `docs/openapi.yaml` covers the new `/me` fields, the
+  admin endpoints, and the attachment REST endpoints.
 - [x] Existing authenticated, sync, and attachment behaviour stays green.
 
 ## API contract delta
@@ -128,8 +139,9 @@ implemented. Server content transfer and quota enforcement remain.
   access for owner/editor/viewer/outsider; magic-byte, entity-link, per-file,
   and quota rejection before writes; dedupe and last-reference cleanup;
   last-sync timestamps; migration and contract tests.
-- Frontend: admin page rendering, forbidden state, quota editing, and Settings
-  gating; existing attachment and sync suites.
+- Frontend: admin page rendering, forbidden state, quota editing, Settings
+  gating, attachment upload/download reconciliation, queued deletes, sync
+  status labels, and existing attachment and backup suites.
 - Manual: sign in as an allowlisted admin, list users, lower a quota below
   current usage, restore it, and confirm a non-admin cannot open `/admin`.
 - Full `./scripts/check.sh`.

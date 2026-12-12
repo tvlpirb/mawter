@@ -847,3 +847,54 @@ class NotificationTestResult(BaseModel):
 
     push: int
     email: bool
+
+
+class AttachmentEntityType(StrEnum):
+    """A record type that can own an attachment."""
+
+    vehicle = "vehicle"
+    fill_up = "fill_up"
+    maintenance = "maintenance"
+
+
+class AttachmentKind(StrEnum):
+    """The user-facing attachment category."""
+
+    receipt = "receipt"
+    invoice = "invoice"
+    document = "document"
+    photo = "photo"
+
+
+class AttachmentRead(BaseModel):
+    """Live attachment metadata returned by the API."""
+
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+
+    id: UUID
+    vehicle_id: UUID
+    entity_type: AttachmentEntityType
+    entity_id: UUID
+    kind: AttachmentKind
+    filename: str
+    mime_type: str
+    size_bytes: int
+    sha256: str
+    width: int | None
+    height: int | None
+    caption: str | None
+    server_revision: int
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("created_at", "updated_at")
+    def _serialize_utc(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
+class AttachmentList(BaseModel):
+    """Envelope for a vehicle's live attachment metadata."""
+
+    items: list[AttachmentRead]

@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react
 import { HomePage } from '../pages/HomePage'
 import { VehiclesPage } from '../pages/VehiclesPage'
 import { DataPrefetch } from '../offline/prefetch'
+import { AttachmentSync } from './AttachmentSync'
 import { InstallNotice } from './InstallNotice'
 import { SettingsIcon } from './SettingsIcon'
 import { SyncStatus } from './SyncStatus'
@@ -238,6 +239,7 @@ export function AppShell() {
       <SyncStatus />
       <InstallNotice />
       <DataPrefetch />
+      <AttachmentSync />
       <aside className="rail">
         <Link className="brand" to="/" viewTransition>
           <span className="brand__mark" aria-hidden="true">

@@ -13,6 +13,15 @@ import {
 } from '../attachments/constants'
 import { readBlobBytes } from '../attachments/blob'
 import { ensureAttachmentCapacity } from '../attachments/storage'
+import { isLocalWorkspace } from '../local/workspace'
+
+export const ATTACHMENT_WRITE_EVENT = 'mawter:attachment-write'
+
+function notifyAttachmentWrite(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(ATTACHMENT_WRITE_EVENT))
+  }
+}
 
 export type AttachmentFilter = {
   vehicleId?: string
@@ -61,6 +70,9 @@ export async function listAttachments(
     const needle = filter.search?.trim().toLowerCase() ?? ''
     return attachments
       .filter((attachment) => {
+        if (attachment.deleted_at) {
+          return false
+        }
         if (
           filter.vehicleId !== undefined &&
           attachment.vehicle_id !== filter.vehicleId
@@ -115,7 +127,9 @@ export async function listAttachmentsForVehicle(
       'by_vehicle',
       vehicleId,
     )
-    return attachments.sort((a, b) =>
+    return attachments
+      .filter((attachment) => !attachment.deleted_at)
+      .sort((a, b) =>
       a.created_at === b.created_at
         ? a.id < b.id
           ? -1
@@ -136,10 +150,11 @@ export async function listAttachmentsForEntity(
 ): Promise<LocalAttachment[]> {
   try {
     const db = await openLocalDatabase(databaseName)
-    return await db.getAllFromIndex('attachments', 'by_entity', [
+    const attachments = await db.getAllFromIndex('attachments', 'by_entity', [
       entityType,
       entityId,
     ])
+    return attachments.filter((attachment) => !attachment.deleted_at)
   } catch {
     return []
   }
@@ -207,7 +222,7 @@ export async function saveAttachment(
     thumbnail_type: thumbnailType,
     created_at: now,
     updated_at: now,
-    sync_state: 'local',
+    sync_state: isLocalWorkspace() ? 'local' : 'pending',
   }
 
   const db = await openLocalDatabase()
@@ -225,6 +240,9 @@ export async function saveAttachment(
   }
   await transaction.objectStore('attachments').put(attachment)
   await transaction.done
+  if (!isLocalWorkspace()) {
+    notifyAttachmentWrite()
+  }
   return attachment
 }
 
@@ -239,14 +257,27 @@ export async function deleteAttachment(id: string): Promise<void> {
     'readwrite',
   )
   const store = transaction.objectStore('attachments')
-  await store.delete(id)
-  const remaining = await store.index('by_sha').count(attachment.sha256)
-  if (remaining === 0) {
-    await transaction
-      .objectStore('attachment_files')
-      .delete(attachment.sha256)
+  if (!isLocalWorkspace()) {
+    // Keep the bytes until the server accepts the tombstone.
+    await store.put({
+      ...attachment,
+      deleted_at: new Date().toISOString(),
+      sync_state: 'pending',
+      updated_at: new Date().toISOString(),
+    })
+  } else {
+    await store.delete(id)
+    const remaining = await store.index('by_sha').count(attachment.sha256)
+    if (remaining === 0) {
+      await transaction
+        .objectStore('attachment_files')
+        .delete(attachment.sha256)
+    }
   }
   await transaction.done
+  if (!isLocalWorkspace()) {
+    notifyAttachmentWrite()
+  }
 }
 
 async function deleteMany(
@@ -262,10 +293,20 @@ async function deleteMany(
     'readwrite',
   )
   const store = transaction.objectStore('attachments')
+  const hashes = new Set<string>()
   for (const attachment of attachments) {
-    await store.delete(attachment.id)
+    if (!isLocalWorkspace()) {
+      await store.put({
+        ...attachment,
+        deleted_at: new Date().toISOString(),
+        sync_state: 'pending',
+        updated_at: new Date().toISOString(),
+      })
+    } else {
+      await store.delete(attachment.id)
+      hashes.add(attachment.sha256)
+    }
   }
-  const hashes = new Set(attachments.map((attachment) => attachment.sha256))
   for (const sha256 of Array.from(hashes)) {
     const remaining = await store.index('by_sha').count(sha256)
     if (remaining === 0) {
@@ -273,6 +314,9 @@ async function deleteMany(
     }
   }
   await transaction.done
+  if (!isLocalWorkspace()) {
+    notifyAttachmentWrite()
+  }
 }
 
 export async function deleteAttachmentsForEntity(
@@ -315,6 +359,9 @@ export async function cleanupOrphanAttachments(): Promise<number> {
     const attachments = await db.getAll('attachments')
     const orphans: LocalAttachment[] = []
     for (const attachment of attachments) {
+      if (attachment.deleted_at) {
+        continue
+      }
       const parent =
         attachment.entity_type === 'vehicle'
           ? await db.get('vehicles', attachment.entity_id)

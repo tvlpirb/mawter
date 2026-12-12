@@ -539,8 +539,10 @@ export function SettingsPage() {
           <legend>Records &amp; storage</legend>
           <p className="muted">
             {attachmentCount} attachment{attachmentCount === 1 ? '' : 's'} ·{' '}
-            {formatBytes(attachmentBytes)}. Stored on this device only and
-            included in a backup.
+            {formatBytes(attachmentBytes)}.{' '}
+            {local
+              ? 'Stored on this device only and included in a backup.'
+              : 'Stored on this device and synced to your account when online.'}
           </p>
           <p className="muted">
             {browserStorage?.usage !== null &&

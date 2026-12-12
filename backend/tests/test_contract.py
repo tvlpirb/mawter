@@ -481,3 +481,36 @@ def test_notification_settings_payload_matches_contract(client: TestClient) -> N
             "200",
         ),
     )
+
+
+def test_attachment_payload_matches_contract(
+    app,
+    client: TestClient,
+    tmp_path,
+) -> None:
+    contract = _load_contract()
+    app.state.settings.attachment_storage_dir = str(tmp_path / "attachments")
+    vehicle = client.post(
+        "/api/v1/vehicles",
+        json={"name": "Contract car", "make": "Honda", "model": "Civic", "year": 2021},
+    ).json()
+
+    uploaded = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/attachments",
+        files={"file": ("receipt.pdf", b"%PDF-1.7\nreceipt", "application/pdf")},
+        data={
+            "entity_type": "vehicle",
+            "entity_id": vehicle["id"],
+            "kind": "document",
+        },
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    jsonschema.validate(
+        uploaded.json(),
+        _schema_for(
+            contract,
+            "/api/v1/vehicles/{vehicle_id}/attachments",
+            "post",
+            "201",
+        ),
+    )

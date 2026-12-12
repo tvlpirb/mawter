@@ -10,11 +10,13 @@ import {
 } from '../api/queries'
 import { AttachmentThumbnail } from '../attachments/AttachmentThumbnail'
 import { AttachmentViewer } from '../attachments/AttachmentViewer'
+import { attachmentStatusLabel } from '../attachments/status'
 import {
   ATTACHMENT_KINDS,
 } from '../attachments/constants'
 import { formatBytes } from '../attachments/storage'
 import { BackLink } from '../components/BackLink'
+import { isLocalWorkspace } from '../local/workspace'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { cleanupOrphanAttachments } from '../data/attachments'
@@ -156,7 +158,9 @@ export function RecordsPage() {
           <p className="eyebrow">Records</p>
           <h1>All records</h1>
           <p className="subtitle">
-            Every attachment on this device, across all vehicles.
+            {isLocalWorkspace()
+              ? 'Every attachment on this device, across all vehicles.'
+              : 'Every attachment on this device and in your account, across all vehicles.'}
           </p>
         </div>
       </header>
@@ -249,6 +253,9 @@ export function RecordsPage() {
                     {attachment.kind} ·{' '}
                     {formatBytes(attachment.size_bytes)} ·{' '}
                     {formatDateShort(attachment.created_at)}
+                    {attachmentStatusLabel(attachment)
+                      ? ` · ${attachmentStatusLabel(attachment)}`
+                      : ''}
                   </span>
                 </span>
               </button>

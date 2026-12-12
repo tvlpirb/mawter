@@ -9,17 +9,18 @@ import hmac
 import json
 import logging
 import time
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.access import bump_vehicle_access_versions
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import DeletedAccount, User, Vehicle
+from app.models import Attachment, DeletedAccount, User, Vehicle
 from app.schemas import WebhookAck
 
 logger = logging.getLogger(__name__)
@@ -156,16 +157,41 @@ def _apply_profile_update(session: Session, data: dict[str, Any], subject: str) 
     session.commit()
 
 
-def _apply_deletion(session: Session, subject: str) -> None:
+def _apply_deletion(session: Session, subject: str, settings: Settings) -> None:
     if session.get(DeletedAccount, subject) is None:
         session.add(DeletedAccount(provider_subject=subject))
     user = session.scalar(select(User).where(User.provider_subject == subject))
+    hashes: set[str] = set()
     if user is not None:
         # Members lose these vehicles when the owner's account is deleted.
-        for vehicle in session.scalars(select(Vehicle).where(Vehicle.owner_id == user.id)):
+        owned_vehicles = list(session.scalars(select(Vehicle).where(Vehicle.owner_id == user.id)))
+        hashes = set(
+            session.scalars(
+                select(Attachment.sha256).where(
+                    or_(
+                        Attachment.owner_id == user.id,
+                        Attachment.vehicle_id.in_(
+                            select(Vehicle.id).where(Vehicle.owner_id == user.id)
+                        ),
+                    )
+                )
+            )
+        )
+        for vehicle in owned_vehicles:
             bump_vehicle_access_versions(session, vehicle)
         session.delete(user)
     session.commit()
+    for sha256 in hashes:
+        live = session.scalar(
+            select(func.count())
+            .select_from(Attachment)
+            .where(
+                Attachment.sha256 == sha256,
+                Attachment.deleted_at.is_(None),
+            )
+        )
+        if not live:
+            Path(settings.attachment_storage_dir, sha256).unlink(missing_ok=True)
 
 
 @router.post("/webhooks/clerk", response_model=WebhookAck)
@@ -220,5 +246,5 @@ def clerk_webhook(
     if event.type == "user.updated":
         _apply_profile_update(session, event.data, subject)
     else:
-        _apply_deletion(session, subject)
+        _apply_deletion(session, subject, settings)
     return WebhookAck()

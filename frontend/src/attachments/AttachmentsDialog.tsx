@@ -33,7 +33,9 @@ import {
   type ProcessedImage,
 } from './image'
 import { sniffFileType } from './sniff'
+import { attachmentStatusLabel } from './status'
 import { formatBytes } from './storage'
+import { isLocalWorkspace } from '../local/workspace'
 import { AttachmentViewer } from './AttachmentViewer'
 
 type ImageDraft = {
@@ -319,7 +321,9 @@ export function AttachmentsDialog({
     <>
       <Modal open={open} onClose={close} title={`Files · ${entityLabel}`}>
         <p className="muted attachment-note">
-          Stored on this device only. Include them in a backup from Settings.
+          {isLocalWorkspace()
+            ? 'Stored on this device only. Include them in a backup from Settings.'
+            : 'Stored on this device and synced to your account when online.'}
         </p>
 
         {!readOnly ? (
@@ -467,6 +471,9 @@ export function AttachmentsDialog({
                     <span className="muted">
                       {attachment.kind} · {formatBytes(attachment.size_bytes)} ·{' '}
                       {formatDateShort(attachment.created_at)}
+                      {attachmentStatusLabel(attachment)
+                        ? ` · ${attachmentStatusLabel(attachment)}`
+                        : ''}
                     </span>
                   </span>
                 </button>

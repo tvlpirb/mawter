@@ -139,8 +139,9 @@ async function readSnapshot(vehicleId: string | null): Promise<{
   const selectedReminders = reminders.filter((reminder) =>
     vehicleIds.has(reminder.vehicle_id),
   )
-  const selectedAttachments = allAttachments.filter((attachment) =>
-    vehicleIds.has(attachment.vehicle_id),
+  const selectedAttachments = allAttachments.filter(
+    (attachment) =>
+      !attachment.deleted_at && vehicleIds.has(attachment.vehicle_id),
   )
   const selectedHashes = new Set(
     selectedAttachments.map((attachment) => attachment.sha256),

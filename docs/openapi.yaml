@@ -21,6 +21,7 @@ tags:
   - name: maintenance
   - name: sync
   - name: notifications
+  - name: attachments
 paths:
   /health:
     get:
@@ -283,6 +284,105 @@ paths:
                 $ref: "#/components/schemas/NotificationTestResult"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/vehicles/{vehicle_id}/attachments:
+    get:
+      operationId: listAttachments
+      summary: List a vehicle's attachment metadata
+      description: Returns live attachment metadata for a vehicle the caller can read.
+      tags:
+        - attachments
+      parameters:
+        - $ref: "#/components/parameters/VehicleId"
+      responses:
+        "200":
+          description: Attachment metadata, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: uploadAttachment
+      summary: Upload attachment metadata and content
+      description: |
+        Validates the vehicle scope, entity link, magic bytes, per-file cap, and
+        remaining quota before writing. Content is stored once by SHA-256.
+        A repeated id is idempotent while the attachment is live.
+      tags:
+        - attachments
+      parameters:
+        - $ref: "#/components/parameters/VehicleId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AttachmentUpload"
+      responses:
+        "201":
+          description: Stored attachment metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttachmentRead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: The file or attachment quota is too large.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/attachments/{attachment_id}/content:
+    get:
+      operationId: downloadAttachment
+      summary: Download attachment content
+      description: Streams the stored file with its sniffed MIME type after an access check.
+      tags:
+        - attachments
+      parameters:
+        - $ref: "#/components/parameters/AttachmentId"
+      responses:
+        "200":
+          description: The attachment bytes.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/attachments/{attachment_id}:
+    delete:
+      operationId: deleteAttachment
+      summary: Delete an attachment
+      description: |
+        Tombstones the attachment. Content is removed only when no other live
+        attachment references the same hash.
+      tags:
+        - attachments
+      parameters:
+        - $ref: "#/components/parameters/AttachmentId"
+      responses:
+        "204":
+          description: Attachment deleted.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/admin/registration:
     get:
       operationId: adminGetRegistration
@@ -1027,8 +1127,17 @@ components:
       schema:
         type: string
         format: uuid
+    AttachmentId:
+      name: attachment_id
+      in: path
+      required: true
+      description: Attachment UUID.
+      schema:
+        type: string
+        format: uuid
   responses:
     ValidationError:
+
       description: Request validation failed.
       content:
         application/json:
@@ -1157,6 +1266,111 @@ components:
           minimum: 0
         email:
           type: boolean
+    AttachmentRead:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - vehicle_id
+        - entity_type
+        - entity_id
+        - kind
+        - filename
+        - mime_type
+        - size_bytes
+        - sha256
+        - width
+        - height
+        - caption
+        - server_revision
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        entity_type:
+          type: string
+          enum: [vehicle, fill_up, maintenance]
+        entity_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [receipt, invoice, document, photo]
+        filename:
+          type: string
+        mime_type:
+          type: string
+        size_bytes:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        width:
+          type: [integer, "null"]
+        height:
+          type: [integer, "null"]
+        caption:
+          type: [string, "null"]
+        server_revision:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AttachmentList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentRead"
+    AttachmentUpload:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+        - entity_type
+        - entity_id
+        - kind
+      properties:
+        file:
+          type: string
+          format: binary
+        entity_type:
+          type: string
+          enum: [vehicle, fill_up, maintenance]
+        entity_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [receipt, invoice, document, photo]
+        id:
+          type: string
+          format: uuid
+        caption:
+          type: [string, "null"]
+          maxLength: 200
+        sha256:
+          type: string
+          pattern: "^[0-9a-fA-F]{64}$"
+        width:
+          type: [integer, "null"]
+          minimum: 0
+        height:
+          type: [integer, "null"]
+          minimum: 0
     WebhookAck:
       type: object
       additionalProperties: false

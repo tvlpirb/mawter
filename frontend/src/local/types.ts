@@ -169,6 +169,9 @@ export type AttachmentEntityType = 'vehicle' | 'fill_up' | 'maintenance'
 
 export type AttachmentKind = 'receipt' | 'invoice' | 'document' | 'photo'
 
+/** Local attachment upload state; local-only workspaces stay `local`. */
+export type AttachmentSyncState = 'local' | 'pending' | 'synced' | 'failed'
+
 /**
  * A sanitized file attached to a vehicle, fill-up, or maintenance record.
  * Bytes are local-only and content-addressed; the record keeps a small
@@ -192,7 +195,10 @@ export type LocalAttachment = {
   thumbnail_type: string | null
   created_at: string
   updated_at: string
-  sync_state: 'local'
+  sync_state: AttachmentSyncState
+  server_revision?: number | null
+  deleted_at?: string | null
+  sync_error?: string | null
 }
 
 /** Content-addressed bytes shared by identical processed files. */

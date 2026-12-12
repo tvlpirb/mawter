@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Any
 
 import jwt
@@ -226,6 +227,7 @@ def read_current_user(user: CurrentUserDependency, settings: SettingsDependency)
 def clear_account_data(
     user: CurrentUserDependency,
     session: SessionDependency,
+    settings: SettingsDependency,
 ) -> Response:
     """Hard-delete the signed-in account's data and reset other devices.
 
@@ -233,6 +235,7 @@ def clear_account_data(
     kept. The access-version bump makes every other device prune its local
     scope on the next pull.
     """
+    hashes = set(session.scalars(select(Attachment.sha256).where(Attachment.owner_id == user.id)))
     member_ids = set(
         session.scalars(
             select(VehicleMember.user_id)
@@ -255,4 +258,15 @@ def clear_account_data(
         )
     )
     session.commit()
+    for sha256 in hashes:
+        live = session.scalar(
+            select(func.count())
+            .select_from(Attachment)
+            .where(
+                Attachment.sha256 == sha256,
+                Attachment.deleted_at.is_(None),
+            )
+        )
+        if not live:
+            Path(settings.attachment_storage_dir, sha256).unlink(missing_ok=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

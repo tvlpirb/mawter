@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app._version import __version__
 from app.admin import router as admin_router
+from app.attachments import router as attachments_router
 from app.auth import router as account_router
 from app.config import Settings, get_settings
 from app.db import build_engine, build_session_factory
@@ -136,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(fill_ups_router)
     app.include_router(maintenance_router)
     app.include_router(maintenance_reminders_router)
+    app.include_router(attachments_router)
     app.include_router(notifications_router)
     app.include_router(sync_router)
     app.include_router(admin_router)

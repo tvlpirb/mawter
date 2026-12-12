@@ -981,6 +981,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       )
       await refreshStatus()
       notifyQueue()
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('mawter:sync-complete'))
+      }
       return { handled: true }
     } catch (error) {
       if (error instanceof SyncAbort) {

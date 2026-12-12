@@ -263,10 +263,13 @@ locally, and defaults to a 1600px long edge with a Full HD preview option.
 Identical files are deduplicated by SHA-256. Images open in a zoomable viewer;
 PDFs render through a lazy `pdf.js` canvas with scripting and external links
 disabled. A `/records` library lists every attachment with filters and parent
-links. Stage 1 is device-only: Settings shows attachment and quota warnings and
-offers ZIP backup/restore. Stage 2 begins with server-side metadata, a default
-50 MiB per-user quota, and an admin account list with editable quotas at
-`/admin`; cross-device content transfer follows. See
+links. Attachments are local-first. Account workspaces upload evidence when
+online, download attachments created on other devices, and label each row
+**Synced**, **On this device**, or **Not synced**; local workspaces stay
+device-only. Server content is content-addressed by SHA-256, scoped through
+vehicle access, and charged against a default 50 MiB per-user quota that an
+admin can edit at `/admin`. Settings still shows storage warnings and offers
+ZIP backup/restore. See
 [spec 0020](specs/0020-local-attachments-and-records.md) and
 [spec 0021](specs/0021-server-attachment-sync-and-admin-quotas.md).
 
