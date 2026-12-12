@@ -7,6 +7,37 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
+### Added
+
+- A **Service** tab: the fleet maintenance workspace with due, due-soon,
+  upcoming, and not-started reminders, counts, a vehicle filter, the next due
+  action, and selected-vehicle **Log service** / **Add reminder** actions.
+- A floating **Log service** quick action on Service. It opens the form
+  directly for the filtered or only vehicle, and shows a vehicle chooser when
+  several are in scope.
+- The legacy `/reminders` route redirects to `/service`, keeping the `vehicle`
+  filter.
+
+### Changed
+
+- Navigation is now Home, Vehicles, Service, Insights, Activity, plus a
+  gear-only Settings utility item at the far right of the same mobile bar.
+  Settings is no longer one of the five content tabs; the desktop rail keeps
+  it as the last item. The Stats tab is labelled Insights while `/stats` stays
+  the URL.
+- Settings uses one consistent gear placement instead of page-specific header
+  gears; no extra app bar. The walkthrough's reminder step targets Service.
+- Reminders remain unconditional; no Fuel/Maintenance/Both lens was added.
+
+### Fixed
+
+- The Home header action row wraps so the Settings entry cannot clip on narrow
+  phones.
+- The Service floating action is a proper pill; the later square `.fab` rule
+  no longer overrides its width and height, so “Log service” is fully visible.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added
