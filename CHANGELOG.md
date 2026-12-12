@@ -5,7 +5,7 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
-## [Unreleased]
+## [1.6.0] - 2026-12-12
 
 ### Changed
 
@@ -19,9 +19,8 @@ All notable changes to Mawter are recorded here. The format follows
   clear beside the vehicle switcher, and it now shows only overdue/due-soon
   work plus upcoming work within 60 days or 1,500 km. Later and not-started
   work stays on Service. The Insights page is titled **Insights** with the
-  selected vehicle
-  scope in its subtitle, and the Service header now includes the same
-  **Search** action as the other content tabs.
+  selected vehicle scope in its subtitle, and the Service header now includes
+  the same **Search** action as the other content tabs.
 
 ### Fixed
 
