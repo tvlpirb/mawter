@@ -364,3 +364,58 @@ describe('FillUpFormPage', () => {
     ).toBe(false)
   })
 })
+
+describe('backdated fill-ups', () => {
+  it('allows a fill-up between two existing entries', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/fill-ups')) {
+        if (init?.method === 'POST') {
+          return Promise.resolve(jsonResponse({ ...fillUp({ id: 'new' }) }, 201))
+        }
+        return Promise.resolve(
+          jsonResponse({
+            items: [
+              fillUp({
+                id: 'jan',
+                filled_at: '2026-01-01T10:00:00',
+                odometer_km: 1000,
+              }),
+              fillUp({
+                id: 'feb',
+                filled_at: '2026-02-01T10:00:00',
+                odometer_km: 1200,
+              }),
+            ],
+          }),
+        )
+      }
+      return Promise.resolve(jsonResponse(vehicle))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderCreate()
+    await screen.findByText(/Last known odometer/)
+
+    fireEvent.change(screen.getByLabelText(/^Date/), {
+      target: { value: '2026-01-15' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Odometer/), {
+      target: { value: '1100' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Volume/), {
+      target: { value: '40' },
+    })
+    fireEvent.change(screen.getByLabelText(/^Price/), {
+      target: { value: '1.5' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save fill-up' }))
+
+    expect(await screen.findByText('Vehicle detail')).toBeInTheDocument()
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toMatchObject({
+      filled_at: expect.stringMatching(/^2026-01-15T/),
+      odometer_km: 1100,
+    })
+  })
+})

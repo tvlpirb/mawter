@@ -261,6 +261,24 @@ def _vehicle_for_write(
     return vehicle
 
 
+def _vehicle_for_conflict(session: Session, user: User, vehicle_id: UUID) -> Vehicle:
+    """Authorize a write that may surface a conflict, including a tombstone.
+
+    Access is checked before the tombstone so a non-member cannot distinguish
+    a deleted vehicle from a live one. Editors can surface a conflict, but
+    resolution still restricts resurrection to the owner.
+    """
+    vehicle = session.get(Vehicle, vehicle_id)
+    if vehicle is None:
+        raise _Reject("missing_record", "The record no longer exists.")
+    if vehicle.owner_id == user.id:
+        return vehicle
+    member = session.get(VehicleMember, (vehicle_id, user.id))
+    if member is None or member.role == "viewer":
+        raise _Reject("access_revoked", "You do not have write access to this vehicle.")
+    return vehicle
+
+
 def _resolve_vehicle_for_write(session: Session, user: User, vehicle_id: UUID) -> Vehicle:
     """Write access for conflict review, including tombstoned vehicles."""
     vehicle = session.get(Vehicle, vehicle_id)
@@ -320,7 +338,14 @@ def _store_conflict(
     server = session.get(ENTITY_MODELS[op.entity], op.entity_id)
     vehicle_id = op.vehicle_id if op.entity is not SyncEntity.vehicle else op.entity_id
     visible = server is not None and _server_record_visible(session, user, op.entity, server)
-    server_payload = _snapshot(op.entity, server) if visible and server.deleted_at is None else None
+    server_payload = None
+    if visible and server.deleted_at is None:
+        try:
+            server_payload = _snapshot(op.entity, server)
+        except _Reject:
+            # A legacy row can violate a derived invariant; never turn a
+            # conflict into a 500 or roll back the whole push batch.
+            server_payload = None
     server_deleted = bool(visible and server is not None and server.deleted_at is not None)
     server_revision = server.revision if visible else None
 
@@ -463,9 +488,9 @@ def _apply_update(session: Session, user: User, op: SyncOperationRequest) -> Syn
         existing = session.get(Vehicle, op.entity_id)
         if existing is None:
             raise _Reject("missing_record", "The record no longer exists.")
+        _vehicle_for_conflict(session, user, op.entity_id)
         if existing.deleted_at is not None:
             raise _ConflictSignal(incoming_payload=incoming)
-        _vehicle_for_write(session, user, op.entity_id)
     else:
         vehicle_id = _vehicle_id_for(session, user, op)
         _vehicle_for_write(session, user, vehicle_id)
@@ -514,9 +539,9 @@ def _apply_archive(session: Session, user: User, op: SyncOperationRequest) -> Sy
     vehicle = session.get(Vehicle, op.entity_id)
     if vehicle is None:
         raise _Reject("missing_record", "The record no longer exists.")
+    _vehicle_for_conflict(session, user, op.entity_id)
     if vehicle.deleted_at is not None:
         raise _ConflictSignal(incoming_payload=incoming)
-    vehicle = _vehicle_for_write(session, user, op.entity_id)
     archive = op.action is SyncAction.archive
     if (vehicle.archived_at is not None) == archive:
         return _duplicate(op, vehicle)
@@ -909,6 +934,35 @@ def _apply_local_resolution(
         session.flush()
         return None, True
 
+    if conflict.action in ("archive", "restore"):
+        if entity is not SyncEntity.vehicle:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Only vehicles can be archived or restored.",
+            )
+        was_deleted = current.deleted_at is not None
+        payload = None
+        if conflict.incoming_payload is not None:
+            try:
+                payload = _validate_payload(entity, conflict.incoming_payload)
+            except _Reject as rejection:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=rejection.message,
+                ) from rejection
+            _apply_fields(current, payload)
+        current.archived_at = utcnow() if conflict.action == "archive" else None
+        current.deleted_at = None
+        current.updated_at = utcnow()
+        current.revision = next_revision(session)
+        if was_deleted:
+            for model in (FillUp, MaintenanceRecord, MaintenanceReminder):
+                for child in session.scalars(select(model).where(model.vehicle_id == current.id)):
+                    child.revision = next_revision(session)
+            bump_vehicle_access_versions(session, current)
+        session.flush()
+        return current, False
+
     try:
         payload = _validate_payload(entity, conflict.incoming_payload)
     except _Reject as rejection:
@@ -1019,6 +1073,19 @@ def resolve_conflict(
             record=None if deleted else _entity_payload(entity, current),
             deleted=deleted,
             revision=current.revision,
+        )
+
+    # Only the owner may keep a local version that resurrects a deleted
+    # vehicle; editors must not undo a permanent owner delete.
+    if (
+        entity is SyncEntity.vehicle
+        and not conflict.incoming_deleted
+        and current.deleted_at is not None
+        and current.owner_id != user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owner may restore a deleted vehicle.",
         )
 
     # Local choice: apply the stored incoming snapshot.

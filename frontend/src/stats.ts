@@ -3,7 +3,10 @@ import type { Vehicle } from './api/vehicles'
 import type { MaintenanceRecord } from './api/maintenance'
 import { formatDateShort, todayISO } from './dates'
 import { convertKmPerL, deriveEconomies, type EconomyUnit } from './economy'
-import { buildFillUpSummary, type FillUpSummary } from './fillup-log'
+import {
+  averageEconomyKmPerL,
+  type FillUpSummary,
+} from './fillup-log'
 import { isDateInSpan, type DateSpan } from './time-range'
 import {
   convertKilometersToDisplay,
@@ -181,12 +184,17 @@ export function buildStatSeries(
   return { economy, spend, price, distance }
 }
 
-/** Whole-vehicle totals, averages, and a chronological per-fill-up series. */
+/**
+ * Whole-vehicle totals, averages, and a chronological per-fill-up series.
+ * `span` scopes the totals and returned series but keeps deriving distance and
+ * economy from the full log, so the first in-window fill-up still carries the
+ * segment from its predecessor.
+ */
 export function buildStats(
   fillUps: FillUp[],
   maintenance: MaintenanceRecord[] = [],
+  span?: DateSpan,
 ): VehicleStats {
-  const summary = buildFillUpSummary(fillUps)
   const ordered = [...fillUps].sort((a, b) =>
     a.filled_at === b.filled_at
       ? a.odometer_km - b.odometer_km
@@ -196,12 +204,12 @@ export function buildStats(
   )
   const economies = deriveEconomies(fillUps)
 
-  const series: StatPoint[] = []
+  const allSeries: StatPoint[] = []
   let previousOdometer: number | null = null
   for (const fillUp of ordered) {
     const distanceKm =
       previousOdometer === null ? null : fillUp.odometer_km - previousOdometer
-    series.push({
+    allSeries.push({
       fillUp,
       distanceKm,
       economyKmPerL: economies.get(fillUp.id) ?? null,
@@ -211,23 +219,48 @@ export function buildStats(
     previousOdometer = fillUp.odometer_km
   }
 
-  const economyValues = series
-    .map((point) => point.economyKmPerL)
-    .filter((value): value is number => value !== null)
+  const series = span
+    ? allSeries.filter((point) =>
+        isDateInSpan(point.fillUp.filled_at, span),
+      )
+    : allSeries
+  const scopedMaintenance = span
+    ? maintenance.filter((record) =>
+        isDateInSpan(record.performed_at, span),
+      )
+    : maintenance
 
-  const maintenanceCost = maintenance.reduce(
+  const totalDistanceKm = series.reduce(
+    (sum, point) => sum + (point.distanceKm ?? 0),
+    0,
+  )
+  const totalVolumeL = series.reduce(
+    (sum, point) => sum + point.fillUp.volume_l,
+    0,
+  )
+  const totalCost = series.reduce((sum, point) => sum + point.cost, 0)
+  const maintenanceCost = scopedMaintenance.reduce(
     (sum, record) => sum + (record.cost ?? 0),
     0,
   )
-  const combinedCost = summary.totalCost + maintenanceCost
+  const combinedCost = totalCost + maintenanceCost
+  const economyValues = series
+    .map((point) => point.economyKmPerL)
+    .filter((value): value is number => value !== null)
+  const newest = allSeries[allSeries.length - 1] ?? null
 
   return {
-    ...summary,
-    fillUpCount: fillUps.length,
+    currentOdometerKm: newest?.fillUp.odometer_km ?? null,
+    totalDistanceKm,
+    totalVolumeL,
+    totalCost,
+    averageEconomyKmPerL: averageEconomyKmPerL(series),
+    lastFilledAt: newest?.fillUp.filled_at ?? null,
+    fillUpCount: series.length,
     costPerDistance:
-      summary.totalDistanceKm > 0 ? summary.totalCost / summary.totalDistanceKm : null,
+      totalDistanceKm > 0 ? totalCost / totalDistanceKm : null,
     averagePricePerLiter:
-      summary.totalVolumeL > 0 ? summary.totalCost / summary.totalVolumeL : null,
+      totalVolumeL > 0 ? totalCost / totalVolumeL : null,
     bestEconomyKmPerL:
       economyValues.length > 0 ? Math.max(...economyValues) : null,
     worstEconomyKmPerL:
@@ -235,9 +268,9 @@ export function buildStats(
     maintenanceCost,
     combinedCost,
     maintenanceCostPerDistance:
-      summary.totalDistanceKm > 0 ? maintenanceCost / summary.totalDistanceKm : null,
+      totalDistanceKm > 0 ? maintenanceCost / totalDistanceKm : null,
     combinedCostPerDistance:
-      summary.totalDistanceKm > 0 ? combinedCost / summary.totalDistanceKm : null,
+      totalDistanceKm > 0 ? combinedCost / totalDistanceKm : null,
     series,
   }
 }
@@ -319,7 +352,7 @@ export function buildFleetStats(
     averageEconomyKmPerL:
       totalVolumeL > 0 ? totalDistanceKm / totalVolumeL : null,
     costPerDistance: totalDistanceKm > 0 ? totalCost / totalDistanceKm : null,
-    averagePricePerLiter: totalVolumeL > 0 ? totalCost / totalVolumeL : null,
+    averagePricePerLiter: totalVolumeL > 0 ? fuelCost / totalVolumeL : null,
     perVehicle: [...perVehicle].sort((a, b) => b.totalCost - a.totalCost),
   }
 }

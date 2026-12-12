@@ -17,7 +17,11 @@ import { BackLink } from '../components/BackLink'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { ServicePicker } from '../components/ServicePicker'
 import { ErrorState, LoadingState } from '../components/PageState'
-import { formatDateOnly, todayISO } from '../dates'
+import {
+  formatDateOnly,
+  localDateFromInstant,
+  todayISO,
+} from '../dates'
 import {
   SERVICE_TYPE_PRESETS,
   isPresetServiceType,
@@ -228,7 +232,7 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
     if (!vehicle) {
       return ''
     }
-    return vehicle.created_at.slice(0, 10)
+    return localDateFromInstant(vehicle.created_at)
   }, [vehicle])
 
   const preview = useMemo(() => {
@@ -265,8 +269,8 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
       due_on: values.triggerMode === 'date' ? dueOn : null,
       baseline_at: baselineAt,
       baseline_odometer_km: baselineOdometer,
-      created_at: editing?.created_at ?? `${todayISO()}T00:00:00Z`,
-      updated_at: editing?.updated_at ?? `${todayISO()}T00:00:00Z`,
+      created_at: editing?.created_at ?? `${todayISO()}T00:00:00`,
+      updated_at: editing?.updated_at ?? `${todayISO()}T00:00:00`,
     }
     return {
       reminder: previewReminder,
@@ -363,7 +367,9 @@ export function ReminderFormPage({ mode }: { mode: Mode }) {
       baseline_at: values.baselineAt.trim() || null,
       baseline_odometer_km: values.baselineOdometer.trim()
         ? Math.round(convertDisplayToKilometers(Number(values.baselineOdometer), units) * 10) / 10
-        : null,
+        : usesKm
+          ? (vehicle?.starting_odometer_km ?? null)
+          : null,
     }
 
     setSubmitting(true)

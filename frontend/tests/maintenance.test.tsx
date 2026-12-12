@@ -800,6 +800,34 @@ describe('ReminderFormPage', () => {
 
     expect(await screen.findByText(/Current odometer: 12,345 km/)).toBeInTheDocument()
   })
+
+  it('stores the vehicle starting odometer for a distance reminder with no baseline', async () => {
+    const fetchMock = stubApi([], [])
+    renderReminderForm()
+
+    const trigger = await screen.findByRole('group', {
+      name: 'Reminder trigger',
+    })
+    fireEvent.click(within(trigger).getByRole('button', { name: 'Distance' }))
+    fireEvent.change(screen.getByLabelText(/^Every \(km\)/), {
+      target: { value: '10000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save reminder' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/maintenance-reminders'),
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
+    )
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toMatchObject({
+      interval_km: 10000,
+      baseline_odometer_km: 1000,
+    })
+  })
 })
 
 

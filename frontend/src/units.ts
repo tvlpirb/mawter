@@ -1,3 +1,5 @@
+import { currencyPrefix } from './currency'
+
 export type UnitSystem = 'metric' | 'imperial'
 const STORAGE_KEY = 'mawter.units'
 const KILOMETERS_PER_MILE = 1.609344
@@ -136,5 +138,5 @@ export function formatCostPerDistance(
   symbol: string,
 ): string {
   const perDisplay = cost / convertKilometersToDisplay(distanceKm, units)
-  return `${symbol}${perDisplay.toFixed(3)}/${odometerUnitLabel(units)}`
+  return `${currencyPrefix(symbol)}${perDisplay.toFixed(3)}/${odometerUnitLabel(units)}`
 }

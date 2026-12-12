@@ -36,6 +36,7 @@ import { retryFailedOperationsForVehicles } from './repository'
 import {
   describeOp,
   listOutbox,
+  mergeDecision,
   notifyQueue,
   resetSendingOps,
   setOutboxStatus,
@@ -336,6 +337,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           return entityKey(meta.entity, meta.entity_id)
         }),
       )
+      const openConflictKeys = new Set(
+        page.conflicts.map((conflict) =>
+          entityKey(conflict.entity, conflict.entity_id),
+        ),
+      )
 
       for (const change of page.changes) {
         const key = entityKey(change.entity, change.id)
@@ -344,12 +350,22 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           // conflict instead.
           continue
         }
+        const store = storeOf(transaction, ENTITY_STORE[change.entity])
+        const localRow = (await store.get(change.id)) as LocalRow | undefined
+        if (
+          localRow?.sync_state === 'conflict' &&
+          openConflictKeys.has(key)
+        ) {
+          // The conflicting outbox op has already been removed, but the
+          // device version must survive while the server still lists the
+          // conflict. If it was resolved elsewhere, accept server truth.
+          continue
+        }
         if (change.vehicle_id) {
           changedVehicles.add(change.vehicle_id)
         } else if (change.entity === 'vehicle') {
           changedVehicles.add(change.id)
         }
-        const store = storeOf(transaction, ENTITY_STORE[change.entity])
         if (change.deleted) {
           await store.delete(change.id)
         } else if (change.payload) {
@@ -522,32 +538,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
             result.push(record)
             continue
           }
-          if (record.action === 'create') {
+          const decision = mergeDecision(last, record)
+          if (decision.kind === 'add') {
             result.push(record)
-          } else if (record.action === 'update') {
-            if (!(last.action === 'create' || last.action === 'update')) {
-              result.push(record)
-            }
-          } else if (record.action === 'delete') {
-            if (last.action === 'delete') {
-              continue
-            }
-            result[result.length - 1] = {
-              ...record,
-              seq: last.seq,
-              base_revision: last.base_revision ?? record.base_revision,
-            }
-          } else if (last.action === 'archive' || last.action === 'restore') {
-            if (last.action === record.action) {
-              continue
-            }
-            result[result.length - 1] = {
-              ...record,
-              seq: last.seq,
-              base_revision: last.base_revision ?? record.base_revision,
-            }
-          } else {
-            result.push(record)
+          } else if (decision.kind === 'replace') {
+            result[result.length - 1] = decision.record
           }
         }
         collapsed.push(...result)
@@ -569,7 +564,10 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           record.entity_id,
         )) as LocalRow | undefined
         if (!row) {
-          if (record.action === 'delete') {
+          if (record.action === 'delete' || record.snapshot) {
+            // Deletes need no row, and an archive/restore with a captured
+            // snapshot can outlive a following local delete.
+            await store.put(record)
             continue
           }
           await store.put({
@@ -647,7 +645,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     const sendable: OutboxRecord[] = []
     try {
       for (const record of records) {
-        if (record.action === 'create' || record.action === 'delete') {
+        if (
+          record.action === 'create' ||
+          record.action === 'delete' ||
+          record.snapshot
+        ) {
           sendable.push(record)
           continue
         }
@@ -686,10 +688,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       ENTITY_STORE[record.entity],
       record.entity_id,
     )) as LocalRow | undefined
+    const snapshot = (record.snapshot ?? row) as LocalRow | undefined
     const payload =
-      record.action === 'delete' || !row
+      record.action === 'delete' || !snapshot
         ? null
-        : entitySnapshot(record.entity, row)
+        : entitySnapshot(record.entity, snapshot)
     if (record.action !== 'delete' && !payload) {
       return null
     }
@@ -843,7 +846,16 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       }
       const operations: PushOperation[] = []
       const batch: OutboxRecord[] = []
+      const seenEntities = new Set<string>()
       for (const record of sendable) {
+        // Send one operation per entity per batch. The server applies them
+        // sequentially, so a later op with a stale base revision would
+        // conflict; leave it pending and rebase it from this result.
+        const key = entityKey(record.entity, record.entity_id)
+        if (seenEntities.has(key)) {
+          continue
+        }
+        seenEntities.add(key)
         const operation = await buildOperation(record)
         if (!operation) {
           await setOutboxStatus(

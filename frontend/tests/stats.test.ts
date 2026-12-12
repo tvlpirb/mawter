@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FillUp } from '../src/api/fill-ups'
+import type { MaintenanceRecord } from '../src/api/maintenance'
+import type { Vehicle } from '../src/api/vehicles'
 import {
   aggregateSeries,
+  buildFleetStats,
   buildMaintenanceSeries,
   buildStatSeries,
   buildStats,
@@ -183,5 +186,82 @@ describe('maintenance in stats', () => {
     expect(series).toHaveLength(1)
     expect(series[0]?.value).toBe(120)
     expect(series[0]?.date).toBe('2026-02-01')
+  })
+})
+
+describe('buildStats with a date span', () => {
+  it('carries the first in-window distance from its predecessor', () => {
+    const fillUps = [
+      fillUp({
+        id: 'before',
+        filled_at: '2025-12-20T10:00:00',
+        odometer_km: 1000,
+        volume_l: 40,
+      }),
+      fillUp({
+        id: 'inside',
+        filled_at: '2026-01-10T10:00:00',
+        odometer_km: 1200,
+        volume_l: 40,
+      }),
+    ]
+
+    const stats = buildStats(fillUps, [], {
+      from: '2026-01-01',
+      to: '2026-01-31',
+    })
+
+    expect(stats.fillUpCount).toBe(1)
+    expect(stats.totalDistanceKm).toBe(200)
+    expect(stats.averageEconomyKmPerL).toBeCloseTo(5)
+    expect(stats.currentOdometerKm).toBe(1200)
+    expect(stats.series).toHaveLength(1)
+    expect(stats.series[0]).toMatchObject({
+      distanceKm: 200,
+      economyKmPerL: 5,
+    })
+  })
+})
+
+
+describe('buildFleetStats', () => {
+  it('averages the fuel price from fuel cost, not total cost', () => {
+    const vehicle: Vehicle = {
+      id: 'v1',
+      name: 'Daily',
+      make: 'Toyota',
+      model: 'Corolla',
+      year: 2020,
+      license_plate: null,
+      starting_odometer_km: 1000,
+      notes: null,
+      archived_at: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    }
+    const maintenance: MaintenanceRecord = {
+      id: 'm1',
+      vehicle_id: 'v1',
+      service_type: 'oil_change',
+      performed_at: '2026-01-05',
+      odometer_km: 1200,
+      cost: 100,
+      vendor: null,
+      notes: null,
+      items: [],
+      created_at: '2026-01-05T00:00:00Z',
+      updated_at: '2026-01-05T00:00:00Z',
+    }
+
+    const stats = buildFleetStats([
+      {
+        vehicle,
+        fillUps: [fillUp({ volume_l: 40, price_per_liter: 1.5 })],
+        maintenance: [maintenance],
+      },
+    ])
+
+    expect(stats.totalCost).toBe(160)
+    expect(stats.averagePricePerLiter).toBeCloseTo(1.5)
   })
 })

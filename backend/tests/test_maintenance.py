@@ -395,3 +395,25 @@ def test_deleting_a_record_tombstones_service_types(app: FastAPI, client: TestCl
         count = session.scalar(select(func.count()).select_from(MaintenanceRecordService))
     assert row is not None and row.deleted_at is not None
     assert count == 2  # the primary and the additional service stay on the tombstone
+
+
+def test_patch_cost_must_still_match_stored_items(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    record = _record(
+        client,
+        vehicle["id"],
+        cost=120.0,
+        items=[{"name": "Oil", "cost": 80.0}, {"name": "Filter", "cost": 40.0}],
+    )
+
+    mismatch = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"cost": 99.0},
+    )
+    assert mismatch.status_code == 422
+
+    valid = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"cost": 120.0},
+    )
+    assert valid.status_code == 200

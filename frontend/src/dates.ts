@@ -17,6 +17,24 @@ export function formatDateOnly(value: string): string {
   )
 }
 
+/**
+ * Calendar date in the user's timezone for an RFC 3339 instant. Date-only
+ * values keep their literal date.
+ */
+export function localDateFromInstant(value: string): string {
+  if (!value.includes('T')) {
+    return value.slice(0, 10)
+  }
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value.slice(0, 10)
+  }
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 /** Return today's date as `YYYY-MM-DD` in local time. */
 export function todayISO(): string {
   const now = new Date()
@@ -59,6 +77,16 @@ export function formatDateShort(value: string): string {
     return value
   }
   const [, year, month, day] = match
+  if (value.includes('T')) {
+    // An instant should use the user's calendar date, not its UTC prefix.
+    const instant = new Date(value)
+    if (!Number.isNaN(instant.getTime())) {
+      return new Intl.DateTimeFormat(undefined, {
+        month: 'short',
+        day: 'numeric',
+      }).format(instant)
+    }
+  }
   return new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',

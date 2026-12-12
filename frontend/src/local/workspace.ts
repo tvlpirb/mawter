@@ -28,12 +28,17 @@ function emitLinkChange(): void {
   }
 }
 
+let sessionMode: WorkspaceMode | null = null
+let sessionLinkPending = false
+
 function readStoredMode(): WorkspaceMode | null {
   try {
     const value = localStorage.getItem(WORKSPACE_STORAGE_KEY)
-    return value === 'local' || value === 'account' ? value : null
+    sessionMode = value === 'local' || value === 'account' ? value : null
+    return sessionMode
   } catch {
-    return null
+    // Storage can be blocked; keep the in-session choice.
+    return sessionMode
   }
 }
 
@@ -43,6 +48,7 @@ export function loadWorkspaceMode(): WorkspaceMode | null {
 }
 
 export function saveWorkspaceMode(mode: WorkspaceMode): void {
+  sessionMode = mode
   try {
     localStorage.setItem(WORKSPACE_STORAGE_KEY, mode)
   } catch {
@@ -52,6 +58,7 @@ export function saveWorkspaceMode(mode: WorkspaceMode): void {
 }
 
 export function clearWorkspaceMode(): void {
+  sessionMode = null
   try {
     localStorage.removeItem(WORKSPACE_STORAGE_KEY)
   } catch {
@@ -79,13 +86,15 @@ export function isAccountWorkspace(): boolean {
  */
 export function isWorkspaceLinkPending(): boolean {
   try {
-    return localStorage.getItem(WORKSPACE_LINK_KEY) === '1'
+    sessionLinkPending = localStorage.getItem(WORKSPACE_LINK_KEY) === '1'
+    return sessionLinkPending
   } catch {
-    return false
+    return sessionLinkPending
   }
 }
 
 export function requestWorkspaceLink(): void {
+  sessionLinkPending = true
   try {
     localStorage.setItem(WORKSPACE_LINK_KEY, '1')
   } catch {
@@ -95,6 +104,7 @@ export function requestWorkspaceLink(): void {
 }
 
 export function cancelWorkspaceLink(): void {
+  sessionLinkPending = false
   try {
     localStorage.removeItem(WORKSPACE_LINK_KEY)
   } catch {

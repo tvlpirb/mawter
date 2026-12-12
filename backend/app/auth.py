@@ -19,6 +19,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access import bump_user_access_versions
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import (
@@ -140,6 +141,7 @@ def _sync_claimed_email(session: Session, user: User, claims: dict[str, Any]) ->
 def get_current_user(
     claims: Annotated[dict[str, Any], Depends(get_current_claims)],
     session: SessionDependency,
+    settings: SettingsDependency,
     invite_code: Annotated[str | None, Header(alias=INVITE_HEADER)] = None,
 ) -> User:
     """Return the local user for the token, creating it on first sign-in.
@@ -173,9 +175,18 @@ def get_current_user(
         provider_subject=subject,
         email=_claimed_email(claims) or f"{subject}@users.invalid",
         display_name=claims.get("name"),
+        attachment_quota_bytes=settings.default_attachment_quota_bytes,
     )
     session.add(user)
-    session.flush()
+    try:
+        session.flush()
+    except IntegrityError as error:
+        session.rollback()
+        logger.warning("Could not provision %s: %s", subject, error)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this identity or email already exists.",
+        ) from error
     if invite is not None:
         invite.used_by_id = user.id
 
@@ -222,6 +233,14 @@ def clear_account_data(
     kept. The access-version bump makes every other device prune its local
     scope on the next pull.
     """
+    member_ids = set(
+        session.scalars(
+            select(VehicleMember.user_id)
+            .join(Vehicle, Vehicle.id == VehicleMember.vehicle_id)
+            .where(Vehicle.owner_id == user.id)
+        )
+    )
+    bump_user_access_versions(session, member_ids - {user.id})
     session.execute(delete(Vehicle).where(Vehicle.owner_id == user.id))
     session.execute(delete(VehicleMember).where(VehicleMember.user_id == user.id))
     session.execute(delete(Attachment).where(Attachment.owner_id == user.id))

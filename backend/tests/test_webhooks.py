@@ -249,3 +249,38 @@ def test_deleted_subject_cannot_be_reprovisioned(app: FastAPI, client: TestClien
     assert response.status_code == 401
     with app.state.session_factory() as session:
         assert session.scalar(select(User).where(User.provider_subject == "deleted-token")) is None
+
+
+def test_user_deleted_bumps_member_access_versions(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    from uuid import UUID
+
+    from app.models import VehicleMember
+
+    _configure_webhook(app)
+    owner = make_user(subject="webhook-owner", email="webhook-owner@example.com")
+    member = make_user(subject="webhook-member", email="webhook-member@example.com")
+    act_as(owner)
+    vehicle = client.post(
+        "/api/v1/vehicles",
+        json={"name": "Shared", "make": "Toyota", "model": "Corolla", "year": 2020},
+    ).json()
+    with app.state.session_factory() as session:
+        session.add(
+            VehicleMember(
+                vehicle_id=UUID(vehicle["id"]),
+                user_id=member.id,
+                role="editor",
+            )
+        )
+        session.commit()
+        before = session.get(User, member.id).access_version
+
+    assert _post(client, _deleted_event(owner.provider_subject)).status_code == 200
+
+    with app.state.session_factory() as session:
+        assert session.get(User, member.id).access_version == before + 1

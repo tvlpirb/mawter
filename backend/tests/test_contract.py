@@ -222,7 +222,7 @@ def test_maintenance_payloads_match_contract(client: TestClient) -> None:
 
     patched = client.patch(
         f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
-        json={"cost": 99},
+        json={"cost": 120},
     )
     assert patched.status_code == 200
     jsonschema.validate(

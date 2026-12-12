@@ -7,6 +7,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.access import (
@@ -18,7 +19,13 @@ from app.access import (
 )
 from app.auth import get_current_user
 from app.db import get_session
-from app.models import User, Vehicle
+from app.models import (
+    FillUp,
+    MaintenanceRecord,
+    MaintenanceReminder,
+    User,
+    Vehicle,
+)
 from app.revisions import next_revision
 from app.schemas import (
     VehicleCreate,
@@ -78,6 +85,12 @@ def create_vehicle(
             existing.deleted_at = None
             existing.archived_at = None
             existing.revision = revision
+            # Devices that saw the delete must reset and receive the
+            # resurrected vehicle's children too.
+            for model in (FillUp, MaintenanceRecord, MaintenanceReminder):
+                for child in session.scalars(select(model).where(model.vehicle_id == existing.id)):
+                    child.revision = next_revision(session)
+            bump_vehicle_access_versions(session, existing)
             session.commit()
             session.refresh(existing)
             return existing

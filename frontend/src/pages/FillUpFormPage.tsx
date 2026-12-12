@@ -109,6 +109,7 @@ function focusFirstError(errors: Record<string, string>): void {
 function previousOdometerKm(
   fillUps: FillUp[],
   vehicle: Vehicle | null,
+  filledAt: string,
   editing?: FillUp,
 ): number | null {
   const ordered = [...fillUps].sort((a, b) =>
@@ -118,14 +119,11 @@ function previousOdometerKm(
         ? -1
         : 1,
   )
-  const candidates = editing
-    ? ordered.filter(
-        (entry) =>
-          entry.filled_at < editing.filled_at ||
-          (entry.filled_at === editing.filled_at &&
-            entry.odometer_km < editing.odometer_km),
-      )
-    : ordered
+  const candidates = ordered.filter(
+    (entry) =>
+      entry.id !== editing?.id &&
+      (filledAt === '' || entry.filled_at < filledAt),
+  )
   const previous = candidates.length > 0 ? candidates[candidates.length - 1] : null
   return previous?.odometer_km ?? vehicle?.starting_odometer_km ?? null
 }
@@ -391,9 +389,13 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
   }, [loading, loadError, isEdit, editing, units])
   // oxlint-enable react/set-state-in-effect
 
+  const entryAt =
+    values.date && values.time
+      ? `${values.date}T${values.time}:00`
+      : (editing?.filled_at ?? '')
   const baseKm =
     !loading && !loadError
-      ? previousOdometerKm(fillUps, vehicle, editing ?? undefined)
+      ? previousOdometerKm(fillUps, vehicle, entryAt, editing ?? undefined)
       : null
   const distanceEnabled = baseKm !== null
 

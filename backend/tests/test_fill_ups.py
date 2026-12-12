@@ -321,3 +321,29 @@ def test_vehicle_delete_cascades_to_fill_ups(app, client: TestClient) -> None:
             select(func.count()).select_from(FillUp).where(FillUp.vehicle_id == UUID(vehicle["id"]))
         )
     assert count == 2
+
+
+def test_offset_timestamps_are_normalized_to_utc(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    response = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups",
+        json={
+            "filled_at": "2026-12-01T10:00:00+02:00",
+            "odometer_km": 1000.0,
+            "volume_l": 40.0,
+            "price_per_liter": 1.5,
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["filled_at"] == "2026-12-01T08:00:00"
+
+
+def test_patch_rejects_null_is_partial(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    fill_up = _fill_up(client, vehicle["id"])
+
+    response = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/fill-ups/{fill_up['id']}",
+        json={"is_partial": None},
+    )
+    assert response.status_code == 422

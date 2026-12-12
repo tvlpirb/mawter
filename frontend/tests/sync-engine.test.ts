@@ -885,3 +885,149 @@ describe('quarantine-aware local reads', () => {
     ).rejects.toMatchObject({ status: 409 })
   })
 })
+
+describe('sync engine ordering and protection', () => {
+  it('sends an archive before its queued delete and rebases the delete', async () => {
+    await putRow('vehicles', vehicleRow(VEHICLE_ID, 1))
+    await enqueueOp(
+      { id: 'op-archive', kind: 'archive-vehicle', vehicleId: VEHICLE_ID },
+      { baseRevision: 1, snapshot: vehicleRow(VEHICLE_ID, 1) },
+    )
+    await enqueueOp(
+      { id: 'op-delete', kind: 'delete-vehicle', vehicleId: VEHICLE_ID },
+      { baseRevision: 1 },
+    )
+
+    const { engine, pushCalls } = makeEngine({
+      pulls: [() => page({ next_cursor: 0 }), () => page({ next_cursor: 0 })],
+      push: (operations) => ({
+        results: operations.map((operation, index) => ({
+          operation_id: operation.operation_id,
+          entity: operation.entity,
+          entity_id: operation.entity_id,
+          status: 'applied' as const,
+          code: null,
+          message: null,
+          record:
+            operation.action === 'archive'
+              ? vehiclePayload(VEHICLE_ID, 2, { archived_at: nowISO() })
+              : null,
+          revision: 2 + index,
+          conflict: null,
+        })),
+      }),
+    })
+
+    await engine.syncNow()
+
+    expect(pushCalls.map((call) => call.map((op) => op.action))).toEqual([
+      ['archive'],
+      ['delete'],
+    ])
+    expect(pushCalls[1]?.[0]?.base_revision).toBe(2)
+    expect(await getRow('vehicles', VEHICLE_ID)).toBeUndefined()
+    const db = await openLocalDatabase(DB_NAME)
+    expect(await db.getAll('outbox')).toEqual([])
+    engine.stop()
+  })
+
+  it('keeps a legacy delete even when its local row is already gone', async () => {
+    await putLegacyOutbox({
+      id: 'legacy-delete',
+      entity: 'vehicle',
+      entity_id: VEHICLE_ID,
+      vehicle_id: VEHICLE_ID,
+      action: 'delete',
+      base_revision: 1,
+      syncable: true,
+      status: 'pending',
+      attempts: 0,
+      last_error: null,
+      created_at: nowISO(),
+    })
+
+    const { engine, pushCalls } = makeEngine({
+      pulls: [() => page({ next_cursor: 0 })],
+      push: (operations) => ({
+        results: operations.map((operation) => ({
+          operation_id: operation.operation_id,
+          entity: operation.entity,
+          entity_id: operation.entity_id,
+          status: 'applied' as const,
+          code: null,
+          message: null,
+          record: null,
+          revision: 2,
+          conflict: null,
+        })),
+      }),
+    })
+
+    await engine.syncNow()
+
+    expect(pushCalls.flat().map((op) => op.action)).toContain('delete')
+    const db = await openLocalDatabase(DB_NAME)
+    expect(await db.getAll('outbox')).toEqual([])
+    engine.stop()
+  })
+
+  it('does not overwrite a conflicted row on a later pull', async () => {
+    await putRow('vehicles', {
+      ...vehicleRow(VEHICLE_ID, 2),
+      name: 'Device version',
+      sync_state: 'conflict',
+    })
+
+    const { engine } = makeEngine({
+      pulls: [
+        () =>
+          page({
+            changes: [
+              {
+                entity: 'vehicle',
+                id: VEHICLE_ID,
+                vehicle_id: VEHICLE_ID,
+                revision: 3,
+                deleted: false,
+                payload: vehiclePayload(VEHICLE_ID, 3, {
+                  name: 'Server version',
+                }),
+              },
+            ],
+            conflicts: [
+              {
+                id: 'conflict-open',
+                entity: 'vehicle',
+                entity_id: VEHICLE_ID,
+                vehicle_id: VEHICLE_ID,
+                action: 'update',
+                base_revision: 2,
+                server_revision: 3,
+                server_deleted: false,
+                incoming_deleted: false,
+                server_payload: vehiclePayload(VEHICLE_ID, 3, {
+                  name: 'Server version',
+                }),
+                incoming_payload: vehiclePayload(VEHICLE_ID, 2, {
+                  name: 'Device version',
+                }),
+                status: 'open',
+                resolution: null,
+                resolved_at: null,
+                created_at: nowISO(),
+              },
+            ],
+            next_cursor: 3,
+          }),
+      ],
+    })
+
+    await engine.syncNow()
+
+    expect(await getRow('vehicles', VEHICLE_ID)).toMatchObject({
+      name: 'Device version',
+      sync_state: 'conflict',
+    })
+    engine.stop()
+  })
+})

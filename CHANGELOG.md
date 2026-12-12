@@ -5,6 +5,40 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [1.6.1] - 2026-12-12
+
+### Fixed
+
+- Sync no longer loses an offline archive-then-delete: the archive is sent
+  first, later operations for the same entity are rebased in a following
+  batch, legacy deletes survive a missing local row, and API mirrors no longer
+  overwrite pending edits or re-add queued deletes. A later pull also keeps a
+  conflicted device row until the user resolves it.
+- Archive/restore conflicts now apply the chosen archive state, not just the
+  payload fields. Editors can no longer resurrect a vehicle the owner
+  permanently deleted.
+- Access-version bumps now reach members when an owner clears account data,
+  deletes their Clerk account, or a REST create resurrects a tombstone.
+- RFC 3339 fill-up timestamps with an offset no longer return 500; they are
+  normalized to UTC. `is_partial: null` is rejected with 422.
+- Maintenance `PATCH` updates validate a new cost against the stored items, and
+  an inconsistent legacy row can no longer turn a sync conflict into a 500.
+- Distance reminders default to the vehicle's starting odometer when no
+  baseline is entered, and UTC instants use the local calendar date in
+  reminder baselines, one-off completion, attachment dates, and conflict
+  history.
+- Per-vehicle statistics derive the first in-window distance and economy from
+  the preceding fill-up, while the odometer card still shows the current
+  reading. Fleet average fuel price uses fuel cost rather than total cost.
+- Backdated fill-ups validate against their chronological predecessor instead
+  of the newest entry, so a missed historical fill-up can be inserted.
+- CSV backup/export includes quarantined fill-ups instead of silently omitting
+  them.
+- New accounts use the configured default attachment quota, and a duplicate
+  email during provisioning returns 409 instead of 500.
+- Sync push bodies over 1 MB are rejected before JSON parsing, including
+  chunked requests that omit `Content-Length`.
+
 ## [1.6.0] - 2026-12-12
 
 ### Changed

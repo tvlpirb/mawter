@@ -34,6 +34,7 @@ import type {
   LocalVehicle,
   OutboxRecord,
   SyncConflict,
+  SyncEntity,
   SyncState,
 } from '../local/types'
 import { isLocalWorkspace } from '../local/workspace'
@@ -347,12 +348,41 @@ async function bestEffort(work: () => Promise<void>): Promise<void> {
   }
 }
 
+/** Entities with an outbox record or a non-synced local row are not mirrors. */
+async function mirrorProtectedIds(entity: SyncEntity): Promise<Set<string>> {
+  const db = await openLocalDatabase()
+  const outbox = await db.getAll('outbox')
+  return new Set(
+    outbox
+      .filter((record) => record.entity === entity)
+      .map((record) => record.entity_id),
+  )
+}
+
+function skipMirror(
+  protectedIds: Set<string>,
+  id: string,
+  row: { sync_state?: SyncState } | undefined,
+): boolean {
+  return (
+    protectedIds.has(id) ||
+    (row !== undefined &&
+      row.sync_state !== undefined &&
+      row.sync_state !== 'synced')
+  )
+}
+
 export async function mirrorVehicle(vehicle: Vehicle): Promise<void> {
   if (!vehicle || typeof vehicle.id !== 'string') {
     return
   }
   await bestEffort(async () => {
     const db = await openLocalDatabase()
+    const protectedIds = await mirrorProtectedIds('vehicle')
+    const existing = await db.get('vehicles', vehicle.id)
+    if (skipMirror(protectedIds, vehicle.id, existing)) {
+      return
+    }
     await db.put('vehicles', { ...vehicle, sync_state: 'synced' })
   })
 }
@@ -366,11 +396,19 @@ export async function mirrorVehicles(vehicles: Vehicle[]): Promise<void> {
   }
   await bestEffort(async () => {
     const db = await openLocalDatabase()
+    const protectedIds = await mirrorProtectedIds('vehicle')
+    const existing = new Map(
+      (await db.getAll('vehicles')).map((vehicle) => [vehicle.id, vehicle]),
+    )
     const transaction = db.transaction('vehicles', 'readwrite')
     await Promise.all(
-      valid.map((vehicle) =>
-        transaction.store.put({ ...vehicle, sync_state: 'synced' }),
-      ),
+      valid
+        .filter(
+          (vehicle) => !skipMirror(protectedIds, vehicle.id, existing.get(vehicle.id)),
+        )
+        .map((vehicle) =>
+          transaction.store.put({ ...vehicle, sync_state: 'synced' }),
+        ),
     )
     await transaction.done
   })
@@ -382,6 +420,11 @@ export async function mirrorFillUp(fillUp: FillUp): Promise<void> {
   }
   await bestEffort(async () => {
     const db = await openLocalDatabase()
+    const protectedIds = await mirrorProtectedIds('fill_up')
+    const existing = await db.get('fill_ups', fillUp.id)
+    if (skipMirror(protectedIds, fillUp.id, existing)) {
+      return
+    }
     await db.put('fill_ups', { ...fillUp, sync_state: 'synced' })
   })
 }
@@ -393,11 +436,19 @@ export async function mirrorFillUps(fillUps: FillUp[]): Promise<void> {
   }
   await bestEffort(async () => {
     const db = await openLocalDatabase()
+    const protectedIds = await mirrorProtectedIds('fill_up')
+    const existing = new Map(
+      (await db.getAll('fill_ups')).map((fillUp) => [fillUp.id, fillUp]),
+    )
     const transaction = db.transaction('fill_ups', 'readwrite')
     await Promise.all(
-      valid.map((fillUp) =>
-        transaction.store.put({ ...fillUp, sync_state: 'synced' }),
-      ),
+      valid
+        .filter(
+          (fillUp) => !skipMirror(protectedIds, fillUp.id, existing.get(fillUp.id)),
+        )
+        .map((fillUp) =>
+          transaction.store.put({ ...fillUp, sync_state: 'synced' }),
+        ),
     )
     await transaction.done
   })
@@ -414,11 +465,19 @@ export async function mirrorMaintenance(
   }
   await bestEffort(async () => {
     const db = await openLocalDatabase()
+    const protectedIds = await mirrorProtectedIds('maintenance')
+    const existing = new Map(
+      (await db.getAll('maintenance')).map((entry) => [entry.id, entry]),
+    )
     const transaction = db.transaction('maintenance', 'readwrite')
     await Promise.all(
-      records.map((entry) =>
-        transaction.store.put({ ...entry, sync_state: 'synced' }),
-      ),
+      records
+        .filter(
+          (entry) => !skipMirror(protectedIds, entry.id, existing.get(entry.id)),
+        )
+        .map((entry) =>
+          transaction.store.put({ ...entry, sync_state: 'synced' }),
+        ),
     )
     await transaction.done
   })
@@ -435,11 +494,19 @@ export async function mirrorReminder(
   }
   await bestEffort(async () => {
     const db = await openLocalDatabase()
+    const protectedIds = await mirrorProtectedIds('reminder')
+    const existing = new Map(
+      (await db.getAll('reminders')).map((entry) => [entry.id, entry]),
+    )
     const transaction = db.transaction('reminders', 'readwrite')
     await Promise.all(
-      reminders.map((entry) =>
-        transaction.store.put({ ...entry, sync_state: 'synced' }),
-      ),
+      reminders
+        .filter(
+          (entry) => !skipMirror(protectedIds, entry.id, existing.get(entry.id)),
+        )
+        .map((entry) =>
+          transaction.store.put({ ...entry, sync_state: 'synced' }),
+        ),
     )
     await transaction.done
   })
@@ -549,7 +616,12 @@ export async function archiveVehicle(vehicleId: string): Promise<Vehicle> {
   await putLocalVehicle(updated)
   await enqueueOp(
     { id: newId(), kind: 'archive-vehicle', vehicleId },
-    { baseRevision: current.server_revision ?? null },
+    {
+      baseRevision: current.server_revision ?? null,
+      // The delete that may follow removes the local row, so keep the vehicle
+      // snapshot with the archive operation.
+      snapshot: updated,
+    },
   )
   afterLocalWrite()
   return updated

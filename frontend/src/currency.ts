@@ -29,13 +29,18 @@ export function saveCurrency(symbol: CurrencySymbol): void {
   }
 }
 
+/** Keep an RTL currency sign on the left of an LTR amount. */
+export function currencyPrefix(symbol: string): string {
+  return symbol === '﷼' ? `${symbol}‎` : symbol
+}
+
 /** Format a monetary amount with the selected currency symbol. */
 export function formatMoney(amount: number, symbol: CurrencySymbol): string {
   const formatted = new Intl.NumberFormat(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount)
-  return `${symbol}${formatted}`
+  return `${currencyPrefix(symbol)}${formatted}`
 }
 
 /** Format a price per unit (per L or gal) with up to three decimals. */
@@ -46,5 +51,5 @@ export function formatPricePerUnit(
   const formatted = new Intl.NumberFormat(undefined, {
     maximumFractionDigits: 3,
   }).format(amount)
-  return `${symbol}${formatted}`
+  return `${currencyPrefix(symbol)}${formatted}`
 }

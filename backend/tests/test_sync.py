@@ -22,6 +22,7 @@ from app.models import (
     Vehicle,
     VehicleMember,
 )
+from app.sync import PUSH_MAX_BYTES
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1595,3 +1596,136 @@ def test_revisions_remain_unique_after_rest_and_sync_writes(
     assert first["server_revision"] in revisions
     assert second["server_revision"] in revisions
     assert len(revisions) == len(set(revisions))
+
+
+def test_local_archive_resolution_keeps_the_archive(client: TestClient) -> None:
+    vehicle = _create_vehicle(client)
+    conflict = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "archive",
+                vehicle["id"],
+                payload=_vehicle_payload(),
+                base_revision=vehicle["server_revision"] - 1,
+            )
+        ],
+    )[0]
+    assert conflict["status"] == "conflict"
+
+    resolved = client.post(
+        f"/api/v1/sync/conflicts/{conflict['conflict']['id']}/resolve",
+        json={"choice": "local"},
+    )
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["record"]["archived_at"] is not None
+    fetched = client.get(f"/api/v1/vehicles/{vehicle['id']}").json()
+    assert fetched["archived_at"] is not None
+
+
+def test_local_archive_resolution_without_a_payload_keeps_the_archive(
+    client: TestClient,
+) -> None:
+    vehicle = _create_vehicle(client)
+    conflict = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "archive",
+                vehicle["id"],
+                base_revision=vehicle["server_revision"] - 1,
+            )
+        ],
+    )[0]
+    assert conflict["status"] == "conflict"
+
+    resolved = client.post(
+        f"/api/v1/sync/conflicts/{conflict['conflict']['id']}/resolve",
+        json={"choice": "local"},
+    )
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["record"]["archived_at"] is not None
+
+
+def test_editor_cannot_resurrect_an_owner_deleted_vehicle(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    alice = make_user(subject="alice-delete", email="alice-delete@example.com")
+    act_as(alice)
+    vehicle = _create_vehicle(client)
+    bob = _new_user(make_user, act_as, "bob-editor", "bob-editor@example.com")
+    _add_member(app, vehicle["id"], bob, "editor")
+
+    act_as(alice)
+    archived = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "archive",
+                vehicle["id"],
+                payload=_vehicle_payload(),
+                base_revision=vehicle["server_revision"],
+            )
+        ],
+    )[0]["record"]
+    deleted = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "delete",
+                vehicle["id"],
+                base_revision=archived["server_revision"],
+            )
+        ],
+    )[0]
+    assert deleted["status"] == "applied"
+
+    act_as(bob)
+    conflict = _push(
+        client,
+        [
+            _op(
+                "vehicle",
+                "update",
+                vehicle["id"],
+                payload=_vehicle_payload(name="Bob restored"),
+                base_revision=0,
+            )
+        ],
+    )[0]
+    assert conflict["status"] == "conflict"
+
+    response = client.post(
+        f"/api/v1/sync/conflicts/{conflict['conflict']['id']}/resolve",
+        json={"choice": "local"},
+    )
+    assert response.status_code == 403
+
+
+def test_push_rejects_an_oversized_declared_body(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/sync/push",
+        content=b"x" * (PUSH_MAX_BYTES + 1),
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
+
+
+def test_push_rejects_an_oversized_chunked_body(client: TestClient) -> None:
+    def chunks():
+        yield b"x" * 600_000
+        yield b"x" * 600_000
+
+    response = client.post(
+        "/api/v1/sync/push",
+        content=chunks(),
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413

@@ -169,6 +169,12 @@ def update_maintenance(
         if effective is not None:
             changes["cost"] = effective
         record.items = [MaintenanceItem(name=item["name"], cost=item["cost"]) for item in items]
+    elif "cost" in changes and record.items:
+        # Changing only the total must still match the stored items.
+        existing_items = [{"name": item.name, "cost": item.cost} for item in record.items]
+        effective = _record_cost(changes["cost"], existing_items)
+        if effective is not None:
+            changes["cost"] = effective
 
     primary = changes.get("service_type", record.service_type)
     if service_types_provided:

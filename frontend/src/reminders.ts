@@ -2,7 +2,7 @@ import type { FillUp } from './api/fill-ups'
 import type { MaintenanceRecord } from './api/maintenance'
 import type { MaintenanceReminder } from './api/reminders'
 import type { Vehicle } from './api/vehicles'
-import { todayISO } from './dates'
+import { localDateFromInstant, todayISO } from './dates'
 import { recordServiceTypes } from './maintenance-types'
 
 export const DUE_SOON_DAYS = 14
@@ -133,7 +133,7 @@ export function describeReminder(
   // A specific due date is a one-off deadline; a matching service logged
   // after the reminder was created completes it.
   if (reminder.due_on !== null) {
-    const created = reminder.created_at.slice(0, 10)
+    const created = localDateFromInstant(reminder.created_at)
     const completed = records.some(
       (record) =>
         recordServiceTypes(record).includes(reminder.service_type) &&

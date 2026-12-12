@@ -133,6 +133,7 @@ export function describeOp(op: OfflineOp): OpMeta {
 export type EnqueueOptions = {
   syncable?: boolean
   baseRevision?: number | null
+  snapshot?: unknown
   databaseName?: string
 }
 
@@ -145,6 +146,7 @@ function buildRecord(op: OfflineOp, options: EnqueueOptions): OutboxRecord {
     syncable: options.syncable ?? !isLocalWorkspace(),
     ...meta,
     base_revision: options.baseRevision ?? null,
+    snapshot: options.snapshot,
     attempts: 0,
     last_error: null,
     status: 'pending',
@@ -178,6 +180,11 @@ export function mergeDecision(
   if (incoming.action === 'delete') {
     if (existing.action === 'delete') {
       return { kind: 'skip' }
+    }
+    if (existing.action === 'archive') {
+      // The server only deletes archived vehicles. Keep the archive, then send
+      // the delete after its revision has been applied.
+      return { kind: 'add' }
     }
     // Keep the earliest base revision and the original queue position.
     return {

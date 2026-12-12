@@ -123,6 +123,11 @@ export type OutboxRecord = {
   action: SyncAction
   /** The revision the edit was based on; null for creates. */
   base_revision: number | null
+  /**
+   * Captured row state for an operation that must outlive the local row,
+   * such as the archive that precedes an offline vehicle delete.
+   */
+  snapshot?: unknown
   attempts: number
   last_error: string | null
   status: OutboxStatus

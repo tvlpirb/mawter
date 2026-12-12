@@ -133,6 +133,24 @@ describe('outbox coalescing', () => {
     expect(records[0].base_revision).toBeNull()
   })
 
+  it('keeps archive then delete as two ops so the server can archive first', async () => {
+    await enqueueOp(
+      { id: 'a', kind: 'archive-vehicle', vehicleId },
+      { baseRevision: 3, snapshot: { id: vehicleId, name: 'Car' } },
+    )
+    await enqueueOp(
+      { id: 'b', kind: 'delete-vehicle', vehicleId },
+      { baseRevision: 3 },
+    )
+
+    const records = await listOutbox()
+    expect(records.map((record) => record.action)).toEqual([
+      'archive',
+      'delete',
+    ])
+    expect(records[0]?.snapshot).toMatchObject({ id: vehicleId })
+  })
+
   it('keeps a field edit made after an archive as a separate op', async () => {
     await enqueueOp(
       { id: 'a', kind: 'archive-vehicle', vehicleId },

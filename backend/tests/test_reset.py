@@ -115,3 +115,32 @@ def test_clear_account_data_deletes_only_the_callers_records(
 
     act_as(alice)
     assert client.get("/api/v1/vehicles?status=all").json()["items"] == []
+
+
+def test_clear_account_data_bumps_member_access_versions(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    alice = make_user(subject="reset-owner", email="reset-owner@example.com")
+    bob = make_user(subject="reset-member", email="reset-member@example.com")
+
+    act_as(alice)
+    vehicle = client.post("/api/v1/vehicles", json=_vehicle("Shared")).json()
+    with app.state.session_factory() as session:
+        session.add(
+            VehicleMember(
+                vehicle_id=UUID(vehicle["id"]),
+                user_id=bob.id,
+                role="viewer",
+            )
+        )
+        session.commit()
+        before = session.get(User, bob.id).access_version
+
+    act_as(alice)
+    assert client.delete("/api/v1/account/data").status_code == 204
+
+    with app.state.session_factory() as session:
+        assert session.get(User, bob.id).access_version == before + 1

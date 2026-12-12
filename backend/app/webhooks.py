@@ -16,9 +16,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.access import bump_vehicle_access_versions
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import DeletedAccount, User
+from app.models import DeletedAccount, User, Vehicle
 from app.schemas import WebhookAck
 
 logger = logging.getLogger(__name__)
@@ -160,6 +161,9 @@ def _apply_deletion(session: Session, subject: str) -> None:
         session.add(DeletedAccount(provider_subject=subject))
     user = session.scalar(select(User).where(User.provider_subject == subject))
     if user is not None:
+        # Members lose these vehicles when the owner's account is deleted.
+        for vehicle in session.scalars(select(Vehicle).where(Vehicle.owner_id == user.id)):
+            bump_vehicle_access_versions(session, vehicle)
         session.delete(user)
     session.commit()
 

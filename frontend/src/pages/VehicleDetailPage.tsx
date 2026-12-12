@@ -137,7 +137,7 @@ export function VehicleDetailPage() {
     setExporting(true)
     setExportError('')
     try {
-      const fillUps = await listFillUps(vehicle.id)
+      const fillUps = await listFillUps(vehicle.id, { includeQuarantined: true })
       const slug =
         vehicle.name
           .replace(/[^a-z0-9]+/gi, '-')

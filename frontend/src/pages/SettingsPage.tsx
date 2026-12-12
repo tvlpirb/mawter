@@ -205,7 +205,7 @@ export function SettingsPage() {
       const entries = await Promise.all(
         vehicles.map(async (vehicle) => ({
           vehicle,
-          fillUps: await listFillUps(vehicle.id),
+          fillUps: await listFillUps(vehicle.id, { includeQuarantined: true }),
         })),
       )
       downloadTextFile('mawter-export.csv', serializeFullCsv(entries))

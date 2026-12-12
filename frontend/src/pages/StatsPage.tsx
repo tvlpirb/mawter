@@ -55,10 +55,6 @@ export function StatsPage() {
   const [to, setTo] = useState('')
   const [period, setPeriod] = useState<'week' | 'month'>('month')
   const span = useMemo(() => timeRangeSpan(range, from, to), [range, from, to])
-  const filteredFillUps = useMemo(
-    () => filterByDateSpan(fillUps, (fillUp) => fillUp.filled_at, span),
-    [fillUps, span],
-  )
   const filteredMaintenance = useMemo(
     () =>
       filterByDateSpan(
@@ -69,8 +65,8 @@ export function StatsPage() {
     [maintenance, span],
   )
   const stats = useMemo(
-    () => buildStats(filteredFillUps, filteredMaintenance),
-    [filteredFillUps, filteredMaintenance],
+    () => buildStats(fillUps, maintenance, span),
+    [fillUps, maintenance, span],
   )
   const rawSeries = useMemo(
     () => buildStatSeries(stats, units, economyUnit),

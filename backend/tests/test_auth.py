@@ -264,3 +264,32 @@ def test_first_user_claims_legacy_rows(app: FastAPI) -> None:
 
     listing = TestClient(app).get("/api/v1/vehicles?status=all").json()
     assert any(item["name"] == "Legacy" for item in listing["items"])
+
+
+def test_new_account_uses_the_configured_default_quota(app: FastAPI) -> None:
+    app.state.settings.default_attachment_quota_bytes = 12345
+    app.dependency_overrides[get_settings] = lambda: app.state.settings
+    app.dependency_overrides[get_current_claims] = lambda: {
+        "sub": "quota-user",
+        "email": "quota@example.com",
+    }
+
+    response = TestClient(app).get("/api/v1/me")
+
+    assert response.status_code == 200
+    assert response.json()["attachment_quota_bytes"] == 12345
+
+
+def test_duplicate_email_provisioning_returns_409(
+    app: FastAPI, make_user: Callable[..., User]
+) -> None:
+    make_user(subject="existing-user", email="duplicate@example.com")
+    app.dependency_overrides[get_settings] = lambda: app.state.settings
+    app.dependency_overrides[get_current_claims] = lambda: {
+        "sub": "new-user",
+        "email": "duplicate@example.com",
+    }
+
+    response = TestClient(app).get("/api/v1/vehicles")
+
+    assert response.status_code == 409

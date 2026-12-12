@@ -30,6 +30,13 @@ def _future_datetime_limit() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None) + timedelta(hours=14)
 
 
+def _as_utc_naive(value: datetime) -> datetime:
+    """Normalize an aware instant to naive UTC for storage and comparison."""
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
 def max_vehicle_year() -> int:
     """Return the latest acceptable model year (current year plus one)."""
     return datetime.now(UTC).year + 1
@@ -155,9 +162,10 @@ class FillUpBase(BaseModel):
     @field_validator("filled_at")
     @classmethod
     def _filled_at_not_in_future(cls, value: datetime) -> datetime:
-        if value > _future_datetime_limit():
+        normalized = _as_utc_naive(value)
+        if normalized > _future_datetime_limit():
             raise ValueError("filled_at cannot be in the future")
-        return value
+        return normalized
 
     @field_validator("station", "notes")
     @classmethod
@@ -189,9 +197,10 @@ class FillUpUpdate(BaseModel):
     def _filled_at_not_in_future(cls, value: datetime | None) -> datetime | None:
         if value is None:
             return None
-        if value > _future_datetime_limit():
+        normalized = _as_utc_naive(value)
+        if normalized > _future_datetime_limit():
             raise ValueError("filled_at cannot be in the future")
-        return value
+        return normalized
 
     @field_validator("station", "notes")
     @classmethod
@@ -200,7 +209,13 @@ class FillUpUpdate(BaseModel):
 
     @model_validator(mode="after")
     def _required_fields_cannot_be_null(self) -> FillUpUpdate:
-        for field in ("filled_at", "odometer_km", "volume_l", "price_per_liter"):
+        for field in (
+            "filled_at",
+            "odometer_km",
+            "volume_l",
+            "price_per_liter",
+            "is_partial",
+        ):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self
