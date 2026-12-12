@@ -5,6 +5,16 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- Account workspaces now open from the cached local database without waiting
+  for Clerk or an account-check request. A completed pull or existing local
+  data skips the blocking access check, and a cached account identity opens
+  the shell while Clerk initializes in the background. Logging and local edits
+  remain available offline; sync catches up when connectivity returns.
+
 ## [1.8.0] - 2026-12-12
 
 ### Added

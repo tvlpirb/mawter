@@ -10,12 +10,12 @@ import {
 import './App.css'
 import { AuthContextProvider } from './auth/AuthContextProvider'
 import type { AppAccount } from './auth/auth-context'
+import { loadCachedAccount, clearCachedAccount, saveCachedAccount } from './auth/cached-account'
 import { setCurrentUserId } from './auth/session'
 import { setAuthTokenGetter } from './auth/token'
 import { CurrencyProvider } from './CurrencyProvider'
 import { AccountAccessGate } from './components/AccountAccessGate'
 import { LinkWorkspaceGate } from './components/LinkWorkspaceGate'
-import { LoadingState } from './components/PageState'
 import { SignOutDialog } from './components/SignOutDialog'
 import { WorkspaceChoice } from './components/WorkspaceChoice'
 import { hasLocalData } from './data/repository'
@@ -185,8 +185,30 @@ function AccountWorkspace({
   )
 }
 
+function CachedAccountWorkspace({ account }: { account: AppAccount }) {
+  setCurrentUserId(account.id)
+  setAuthTokenGetter(null)
+  const persistOptions = useMemo(
+    () => makePersistOptions(account.id),
+    [account.id],
+  )
+
+  useEffect(() => {
+    resetSyncEngine()
+  }, [])
+
+  return (
+    <AuthContextProvider value={{ signOut: null, account }}>
+      <AppProviders persistOptions={persistOptions}>
+        <RouterProvider router={router} />
+      </AppProviders>
+    </AuthContextProvider>
+  )
+}
+
 function AuthenticatedApp() {
   const { isLoaded, isSignedIn, userId, getToken, signOut } = useAuth()
+  const [cachedAccount] = useState(() => loadCachedAccount())
   const { user } = useUser()
   const account = useMemo<AppAccount | null>(() => {
     if (!user) {
@@ -202,10 +224,27 @@ function AuthenticatedApp() {
     }
   }, [user])
 
+  useEffect(() => {
+    if (account) {
+      saveCachedAccount(account)
+    }
+  }, [account])
+
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      clearCachedAccount()
+    }
+  }, [isLoaded, isSignedIn])
+
   // Set synchronously so child query functions name the right workspace
   // database and the access check can authenticate before child effects run.
   setCurrentUserId(userId ?? null)
   setAuthTokenGetter(getToken)
+
+  const signOutAndClear = async () => {
+    clearCachedAccount()
+    await signOut()
+  }
 
   useEffect(() => () => setAuthTokenGetter(null), [])
 
@@ -226,6 +265,7 @@ function AuthenticatedApp() {
     const onUnauthorized = () => {
       resetSyncEngine()
       queryClient.clear()
+      clearCachedAccount()
       void signOut()
     }
     window.addEventListener('mawter:unauthorized', onUnauthorized)
@@ -233,9 +273,17 @@ function AuthenticatedApp() {
   }, [signOut])
 
   if (!isLoaded) {
+    if (cachedAccount) {
+      return <CachedAccountWorkspace account={cachedAccount} />
+    }
     return (
       <div className="auth-screen">
-        <LoadingState label="Loading…" />
+        <div className="auth-screen__brand">Mawter</div>
+        <p className="muted">
+          {typeof navigator !== 'undefined' && !navigator.onLine
+            ? 'You are offline. Sign in once while online to use the account workspace on this device.'
+            : 'Loading…'}
+        </p>
       </div>
     )
   }
@@ -245,8 +293,12 @@ function AuthenticatedApp() {
   }
 
   return (
-    <AccountAccessGate key={userId} onSignOut={signOut}>
-      <AccountWorkspace userId={userId} account={account} signOut={signOut} />
+    <AccountAccessGate key={userId} userId={userId} onSignOut={signOutAndClear}>
+      <AccountWorkspace
+        userId={userId}
+        account={account}
+        signOut={signOutAndClear}
+      />
     </AccountAccessGate>
   )
 }

@@ -62,7 +62,7 @@ export function LinkWorkspaceGate({ onCancel, onLinked }: Props) {
   setAuthTokenGetter(getToken)
 
   return (
-    <AccountAccessGate key={userId} onSignOut={signOut}>
+    <AccountAccessGate key={userId} userId={userId} onSignOut={signOut}>
       <LinkWorkspaceScreen
         userId={userId}
         getToken={getToken}

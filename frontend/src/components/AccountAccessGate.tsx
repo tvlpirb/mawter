@@ -2,11 +2,15 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { getCurrentAccount } from '../api/account'
 import { ApiError, errorMessage } from '../api/client'
+import { hasLocalData } from '../data/repository'
+import { accountDatabaseName } from '../local/db'
+import { isSyncReady } from '../local/sync-meta'
 import { LoadingState } from './PageState'
 
 type Status = 'checking' | 'ready' | 'invite' | 'error'
 
 type Props = {
+  userId: string
   children: ReactNode
   onSignOut: () => void | Promise<void>
 }
@@ -16,7 +20,7 @@ type Props = {
  * app or sync engine starts. When registration is closed, a valid single-use
  * invite code claims the account (ADR 0026).
  */
-export function AccountAccessGate({ children, onSignOut }: Props) {
+export function AccountAccessGate({ userId, children, onSignOut }: Props) {
   const [status, setStatus] = useState<Status>('checking')
   const [error, setError] = useState('')
   const [claimError, setClaimError] = useState('')
@@ -27,6 +31,25 @@ export function AccountAccessGate({ children, onSignOut }: Props) {
     setStatus('checking')
     setError('')
     try {
+      // Once this device has a complete pull, the local account is durable.
+      // Never block the shell on a network check: sync will surface auth
+      // failures, while an offline launch can open the cached workspace and
+      // accept local writes immediately.
+      if (await isSyncReady(accountDatabaseName(userId))) {
+        setStatus('ready')
+        return
+      }
+      if (await hasLocalData()) {
+        setStatus('ready')
+        return
+      }
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setError(
+          'You are offline and this account has not finished syncing on this device yet. Reconnect and try again.',
+        )
+        setStatus('error')
+        return
+      }
       await getCurrentAccount()
       setStatus('ready')
     } catch (checkError) {

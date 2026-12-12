@@ -8,6 +8,13 @@ import {
 } from '@testing-library/react'
 
 import { AccountAccessGate } from '../src/components/AccountAccessGate'
+import { setCurrentUserId } from '../src/auth/session'
+import { accountDatabaseName } from '../src/local/db'
+import {
+  resetSyncReadyCache,
+  SYNC_READY_KEY,
+  writeSyncMeta,
+} from '../src/local/sync-meta'
 
 const account = {
   id: 'user-1',
@@ -27,7 +34,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderGate(onSignOut = vi.fn()) {
   return render(
-    <AccountAccessGate onSignOut={onSignOut}>
+    <AccountAccessGate userId="user-1" onSignOut={onSignOut}>
       <p>Account app</p>
     </AccountAccessGate>,
   )
@@ -35,10 +42,28 @@ function renderGate(onSignOut = vi.fn()) {
 
 afterEach(() => {
   cleanup()
+  setCurrentUserId(null)
+  resetSyncReadyCache()
   vi.unstubAllGlobals()
 })
 
 describe('AccountAccessGate', () => {
+  it('opens instantly from a completed local pull without a network check', async () => {
+    setCurrentUserId('user-1')
+    await writeSyncMeta(
+      SYNC_READY_KEY,
+      true,
+      accountDatabaseName('user-1'),
+    )
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('offline'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderGate()
+
+    expect(await screen.findByText('Account app')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('renders the app for an existing account', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(account)))
 
