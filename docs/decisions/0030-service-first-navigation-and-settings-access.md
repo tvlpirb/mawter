@@ -1,4 +1,4 @@
-# 0030. Service-first navigation with Settings behind a gear
+# 0030. Service-first navigation with a Settings cog utility item
 
 - Status: Accepted
 - Date: 2026-12-12
@@ -26,13 +26,18 @@ daily maintenance entry point. A sixth tab was rejected as too dense.
 - **Service** is the fleet maintenance workspace: due/overdue/upcoming
   reminders grouped by urgency, a vehicle filter, the next due action, and
   **Log service** / **Add reminder** for the selected vehicle.
-- **Settings** is a gear-only utility item at the far right of the same mobile
-  tab bar, after the five content destinations. It has no text label, so it
-  adds no vertical chrome and no extra bar; its position is identical on every
-  screen, including deep screens. The desktop rail shows Settings as its last
-  nav item. Opening Settings from a non-Home screen uses the normal tab replace
-  rule, so returning to the tab restores its remembered level without
-  duplicating the deep screen.
+- **Settings** is a cog-only utility item at the far right of the same mobile
+  tab bar, after the five content destinations. It sits in the same flex-
+  centered cell as the labels, and the cog is sized relative to the tab label
+  (`1.5em`), so it shares their visual weight and centerline instead of looking
+  oversized. Its grid cell is `0.8fr` against `1fr` for each content tab, so the
+  utility column is visibly narrower without dropping below a 44px touch
+  target at 320px. It carries the accessible name “Settings” rather than a
+  visible label. Its position is identical on every screen, including deep
+  screens.
+  The desktop rail shows Settings as its last nav item. Opening Settings from a
+  non-Home screen uses the normal tab replace rule, so returning to the tab
+  restores its remembered level without duplicating the deep screen.
 - Old `/reminders` links and bookmarks redirect to `/service`, preserving the
   `vehicle` query parameter.
 - Reminders stay unconditional. There is no Fuel/Maintenance/Both preference
@@ -45,19 +50,24 @@ daily maintenance entry point. A sixth tab was rejected as too dense.
 
 - Maintenance is one tap from anywhere; fuel logging remains available through
   the add chooser, vehicle screens, Insights, and Activity.
-- Settings takes one extra step on mobile and has no active tab while open. The
-  tab bar still provides escape.
-- The mobile bar has six equal columns: five labelled destinations and one
-  gear-only utility item. Labels tighten slightly on phones up to 420px so
-  they stay inside their cells; the gear has an accessible name instead of a
-  visible label.
+- Settings gains a sixth, narrower utility cell and its own active underline;
+  it is not one of the five content tabs, so tab-state memory ignores it.
+- The mobile bar is five content columns plus the `0.8fr` cog column. At 320px
+  the content cells are 55.2px and the cog cell 44.1px; at 390px they are
+  67.2px and 53.8px. Labels tighten slightly on phones up to 420px so they stay
+  inside their cells; the cog scales with that font size (12.7px against an
+  11px label line) and is centered in the same row.
 - Tab-path memory for the old `stats` key is unused; the new key is `insights`.
 - Existing routes, the API, and the data model are unchanged.
 
 ## Alternatives considered
 
-- **A full sixth labelled tab** — rejected: cramped labels. A gear-only utility
-  item in the same bar keeps Settings persistent without another label.
+- **A text Settings tab** — considered; the cog is more compact and the
+  accessible name covers the missing label. Sizing the cog from the tab font
+  and flex-centering it avoids the earlier oversized/misaligned result.
+- **An icon-only gear sized independently** — rejected: 16–18px icons looked
+  oversized and sat off the label centerline. `1.5em` plus the shared flex row
+  fixes both.
 - **A global mobile app bar with a gear** — rejected: too much vertical chrome
   and an empty-looking bar on Home, where the title already sits in the page.
 - **A gear inside each page header** — rejected: its position varied with each

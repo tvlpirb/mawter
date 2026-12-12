@@ -7,6 +7,14 @@ All notable changes to Mawter are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The mobile Settings cog gets a narrower `0.8fr` utility cell (44.1px vs
+  55.2px content cells at 320px) and is sized from the tab label font
+  (`1.5em`) in the same flex-centered row, so it no longer looks oversized,
+  wastes horizontal space, or sits off the centerline. The active underline
+  matches the narrower cell, and every label stays inside its cell at 320px.
+
 ## [1.5.0] - 2026-12-12
 
 ### Added

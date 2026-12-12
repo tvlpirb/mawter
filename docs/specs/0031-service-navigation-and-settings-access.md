@@ -2,7 +2,7 @@
 
 - Status: In progress
 - Date: 2026-12-12
-- Related ADRs: [0030 — Service-first navigation with Settings behind a gear](../decisions/0030-service-first-navigation-and-settings-access.md),
+- Related ADRs: [0030 — Service-first navigation with a Settings cog utility item](../decisions/0030-service-first-navigation-and-settings-access.md),
   [0009 — Persistent tab navigation](../decisions/0009-persistent-tab-navigation.md)
 
 ## Problem
@@ -16,10 +16,11 @@ room for both Service and Settings.
 
 - Make **Service** a persistent destination: Home, Vehicles, Service, Insights,
   Activity.
-- Keep Settings a first-class route as a gear-only utility item at the far
-  right of the same mobile tab bar, after the five content destinations, and as
-  the last desktop rail nav item. Do not add another app bar or scatter gears
-  through page-specific header actions.
+- Keep Settings a first-class route as a **cog-only** item at the far right of
+  the same mobile tab bar, after the five content destinations, and as the last
+  desktop rail nav item. Give it a narrower `0.8fr` grid cell while sizing the
+  cog from the tab font and centering it in the same flex row as the labels; do
+  not add another app bar or page-specific gears.
 - Keep reminders unconditional; no Fuel/Maintenance/Both preference or
   maintenance-hiding mode.
 - Preserve deep links, tab-state memory, and the existing `/stats` route.
@@ -36,12 +37,17 @@ room for both Service and Settings.
 ## Acceptance criteria
 
 - [x] The mobile tab bar and desktop rail show Home, Vehicles, Service,
-      Insights, Activity; Settings is not a tab.
-- [x] A single, icon-only Settings gear is the sixth item at the far right of
-      the mobile tab bar on every shell screen, including deep screens; the
-      desktop rail shows Settings as its last nav item.
-- [x] The six-column mobile bar keeps its labels inside their cells down to
-      320px, and the gear has the accessible name “Settings”.
+      Insights, Activity; Settings is not one of the five content tabs.
+- [x] Settings is a cog-only sixth item at the far right of the mobile tab bar
+      on every shell screen, including deep screens, and the last desktop rail
+      nav item.
+- [x] The cog scales from the tab label font (`1.5em`) and shares the labels'
+      flex-centered row; measured at 320–390px it is 12.7px against an 11px
+      label line and centered within 1px.
+- [x] The Settings cell is narrower at `0.8fr` against `1fr` for each content
+      tab: measured 44.1px vs 55.2px at 320px and 53.8px vs 67.2px at 390px,
+      with the active underline matching the cell exactly.
+- [x] The five content cells keep every label inside its cell down to 320px.
 - [x] `/service` renders the fleet maintenance overview: urgency groups,
       counts, vehicle filter, next action, and selected-vehicle **Log service**
       and **Add reminder** actions.
@@ -76,7 +82,8 @@ None. Existing tab-path session keys for `stats` are ignored; no schema change.
 
 ## Decisions
 
-- Follow ADR 0030: Service is persistent; Settings is a gear-only utility item
-  in the same mobile bar and the last desktop rail item.
+- Follow ADR 0030: Service is persistent; Settings is a cog-only sixth item in
+  the same mobile bar with a narrower cell, sized from the tab font, and the
+  last desktop rail item.
 - Insights is a label change only; `/stats` stays the URL.
 - Settings replaces the current history entry when opened from a non-Home tab.

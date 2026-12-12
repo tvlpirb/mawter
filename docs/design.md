@@ -86,7 +86,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; reached from the gear-only utility item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -126,10 +126,11 @@ content area and denser tables/lists.
 **Known**
 
 - Mobile: bottom tab bar with **Home**, **Vehicles**, **Service**, **Insights**,
-  **Activity**, plus a gear-only **Settings** utility item at the far right.
-  Settings has no visible label and adds no extra bar; the desktop rail shows
-  it as the last nav item. A contextual **Add** action lives on the relevant
-  list screen rather than in a global floating button. The five destinations are unconditional; there is no
+  **Activity**, plus a **Settings** cog at the far right in a narrower cell.
+  The cog scales with the tab label and sits on the same centerline; it adds no
+  extra bar, and the desktop rail shows Settings as the last nav item. A
+  contextual **Add** action lives on the relevant list screen rather than in a
+  global floating button. The five destinations are unconditional; there is no
   fuel/maintenance focus preference. See
   [ADR 0030](decisions/0030-service-first-navigation-and-settings-access.md).
 - First launch offers a local workspace or sign-in. The tab bar is available in

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
 import { HomePage } from '../pages/HomePage'
@@ -212,7 +213,7 @@ export function AppShell() {
     return () => element.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Settings is not a tab; no tab is active while it is open.
+  // Settings is the sixth, narrower utility item; it still gets an indicator.
   const activeIndex = TABS.findIndex((tab) => tab.key === activeKey)
   const tabPaths = loadTabPaths()
   const navItems = TABS.map((tab) => {
@@ -286,8 +287,12 @@ export function AppShell() {
         <nav className="tabbar" aria-label="Primary">
           {activeIndex >= 0 ? (
             <span
-              className="tabbar__indicator"
-              style={{ transform: `translateX(${activeIndex * 100}%)` }}
+              className={`tabbar__indicator${
+                TABS[activeIndex]?.key === 'settings'
+                  ? ' tabbar__indicator--utility'
+                  : ''
+              }`}
+              style={{ '--tab-index': activeIndex } as CSSProperties}
               aria-hidden="true"
             />
           ) : null}
