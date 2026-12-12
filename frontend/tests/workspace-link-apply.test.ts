@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setCurrentUserId } from '../src/auth/session'
 import * as repo from '../src/data/repository'
+import { saveAttachment } from '../src/data/attachments'
+import { sha256Hex } from '../src/attachments/hash'
 import {
   finishWorkspaceLink,
   linkWorkspace,
@@ -165,6 +167,42 @@ function uploadFetcher(): Fetcher {
 }
 
 describe('linkWorkspace apply', () => {
+  it('carries device-only evidence into the pending account upload queue', async () => {
+    const vehicle = await seedWorkspace()
+    const blob = new Blob(['%PDF-1.7\nlocal receipt'], {
+      type: 'application/pdf',
+    })
+    const attachment = await saveAttachment({
+      vehicleId: vehicle.id,
+      entityType: 'vehicle',
+      entityId: vehicle.id,
+      kind: 'document',
+      filename: 'receipt.pdf',
+      caption: null,
+      mimeType: 'application/pdf',
+      blob,
+      sha256: await sha256Hex(blob),
+      width: null,
+      height: null,
+      thumbnail: null,
+    })
+    expect(attachment.sync_state).toBe('local')
+    vi.stubGlobal('fetch', vi.fn(uploadFetcher()))
+
+    const run = await linkWorkspace()
+    await finishWorkspaceLink('user-1', run.serverRecords)
+
+    const accountDb = await openLocalDatabase(accountDatabaseName('user-1'))
+    expect(await accountDb.count('attachments')).toBe(1)
+    expect(await accountDb.get('attachments', attachment.id)).toMatchObject({
+      sync_state: 'pending',
+      filename: 'receipt.pdf',
+    })
+    expect(await accountDb.count('attachment_files')).toBe(1)
+    const localDb = await openLocalDatabase(localDatabaseName())
+    expect(await localDb.count('attachments')).toBe(1)
+  })
+
   it('uploads all entity types, seeds the account DB, and keeps local data', async () => {
     const vehicle = await seedWorkspace()
     const fetchMock = vi.fn(uploadFetcher())

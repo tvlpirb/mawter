@@ -85,7 +85,8 @@ remains before marking the brief shipped.
 - [x] Account-workspace attachments are marked pending, uploaded when the
       account is signed in and online, and marked synced on success.
 - [x] Other devices download server metadata and content into the local store;
-      local-only workspaces keep all evidence on the device.
+      local-only workspaces keep all evidence on the device. Downloaded images
+      generate a local thumbnail; PDFs keep the file icon.
 - [x] Deleting a synced attachment queues a server tombstone; the local row and
       bytes are removed only after the server accepts it (or returns 404).
 - [x] Rows show **Synced**, **On this device**, or **Not synced**, and local
@@ -152,7 +153,7 @@ remains before marking the brief shipped.
   than only the REST endpoints? This phase keeps content transfer separate and
   leaves the feed integration to the client-queue phase.
 - Should the server generate thumbnails for clients, or continue to upload the
-  client-generated thumbnail? This phase stores only the source file; the
-  client already keeps its own thumbnail.
+  client-generated thumbnail? This phase stores only the source file; clients
+  generate a local thumbnail after downloading a remote image.
 - Is filesystem storage acceptable for the first deployment, or should the
   first production host use an object store and a storage adapter?

@@ -1184,6 +1184,82 @@ async function seedAccountDatabase(
   }
 }
 
+
+/**
+ * Copy device-only evidence whose parent survived the merge into the account
+ * database as pending uploads. Attachments for skipped records stay in the
+ * local recovery copy. The attachment sync engine picks these up after the
+ * workspace switches to account mode.
+ */
+async function copyLocalAttachments(userId: string): Promise<void> {
+  try {
+    const localDb = await openLocalDatabase(localDatabaseName())
+    const attachments = await localDb.getAll('attachments')
+    if (attachments.length === 0) {
+      return
+    }
+    const files = new Map(
+      await Promise.all(
+        attachments.map(async (attachment) => [
+          attachment.sha256,
+          await localDb.get('attachment_files', attachment.sha256),
+        ] as const),
+      ),
+    )
+    const accountDb = await openLocalDatabase(accountDatabaseName(userId))
+    const transaction = accountDb.transaction(
+      [
+        'attachments',
+        'attachment_files',
+        'vehicles',
+        'fill_ups',
+        'maintenance',
+      ],
+      'readwrite',
+    )
+    const attachmentStore = transaction.objectStore('attachments')
+    const fileStore = transaction.objectStore('attachment_files')
+    for (const attachment of attachments) {
+      if (attachment.deleted_at) {
+        continue
+      }
+      const existing = await attachmentStore.get(attachment.id)
+      if (existing?.server_revision != null) {
+        continue
+      }
+      const parentStore =
+        attachment.entity_type === 'vehicle'
+          ? 'vehicles'
+          : attachment.entity_type === 'fill_up'
+            ? 'fill_ups'
+            : 'maintenance'
+      const parent = await transaction.objectStore(parentStore).get(
+        attachment.entity_id,
+      )
+      if (!parent) {
+        continue
+      }
+      const file = files.get(attachment.sha256)
+      if (!file) {
+        continue
+      }
+      await attachmentStore.put({
+        ...attachment,
+        sync_state: 'pending',
+        server_revision: null,
+        deleted_at: null,
+        sync_error: null,
+      })
+      if (!(await fileStore.get(attachment.sha256))) {
+        await fileStore.put(file)
+      }
+    }
+    await transaction.done
+  } catch {
+    // Linking still succeeds; the local recovery copy keeps the evidence.
+  }
+}
+
 async function recordLinkMetadata(userId: string): Promise<void> {
   try {
     const db = await openLocalDatabase(localDatabaseName())
@@ -1237,6 +1313,7 @@ export async function finishWorkspaceLink(
   records: ServerRecords,
 ): Promise<void> {
   await seedAccountDatabase(userId, records)
+  await copyLocalAttachments(userId)
   await clearAccountSyncState(userId)
   await recordLinkMetadata(userId)
   queryClient.clear()

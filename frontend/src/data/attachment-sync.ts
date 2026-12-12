@@ -9,6 +9,7 @@ import { getCurrentUserId } from '../auth/session'
 import { openLocalDatabase } from '../local/db'
 import type { LocalAttachment } from '../local/types'
 import { isLocalWorkspace } from '../local/workspace'
+import { prepareImage, renderThumbnail } from '../attachments/image'
 import { getAttachmentFile } from './attachments'
 
 let inFlight: Promise<boolean> | null = null
@@ -151,7 +152,7 @@ async function downloadRemote(): Promise<boolean> {
       if (local?.deleted_at) {
         continue
       }
-      await db.put('attachments', {
+      const row = {
         ...(local ?? {}),
         id: entry.id,
         vehicle_id: entry.vehicle_id,
@@ -173,18 +174,42 @@ async function downloadRemote(): Promise<boolean> {
         server_revision: entry.server_revision,
         deleted_at: null,
         sync_error: null,
-      } satisfies LocalAttachment)
-      const file = await db.get('attachment_files', entry.sha256)
+      } satisfies LocalAttachment
+      await db.put('attachments', row)
+      let file = await db.get('attachment_files', entry.sha256)
+      let downloaded: Blob | null = null
       if (!file) {
         try {
-          const blob = await downloadServerAttachment(entry.id)
-          await db.put('attachment_files', {
+          downloaded = await downloadServerAttachment(entry.id)
+          file = {
             sha256: entry.sha256,
-            data: await blob.arrayBuffer(),
-            type: blob.type || entry.mime_type,
-          })
+            data: await downloaded.arrayBuffer(),
+            type: downloaded.type || entry.mime_type,
+          }
+          await db.put('attachment_files', file)
         } catch {
           // Metadata is still useful; content retries on the next pass.
+        }
+      }
+      if (
+        !row.thumbnail_data &&
+        entry.mime_type.startsWith('image/') &&
+        (downloaded || file)
+      ) {
+        try {
+          const source =
+            downloaded ??
+            new Blob([file!.data], { type: file!.type || entry.mime_type })
+          const prepared = await prepareImage(source)
+          const thumbnail = await renderThumbnail(prepared)
+          await db.put('attachments', {
+            ...row,
+            thumbnail_data: await thumbnail.arrayBuffer(),
+            thumbnail_type: thumbnail.type || 'image/webp',
+          })
+          prepared.dispose()
+        } catch {
+          // The file icon remains the fallback.
         }
       }
       changed = true
