@@ -5,7 +5,7 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
-## [Unreleased]
+## [1.9.0] - 2026-12-13
 
 ### Added
 
@@ -13,6 +13,12 @@ All notable changes to Mawter are recorded here. The format follows
   **Service history** screen at `/service/history`, with a vehicle filter and
   search. The header also exposes **History** directly, so viewing past work
   no longer requires opening a vehicle and scrolling its maintenance tab.
+
+### Fixed
+
+- Back navigation skips consecutive history entries with the same path,
+  query, and hash, so a duplicate screen no longer makes Back appear to do
+  nothing while the user unwinds several identical entries.
 
 ## [1.8.1] - 2026-12-12
 
