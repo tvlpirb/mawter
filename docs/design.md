@@ -1,7 +1,7 @@
 # Mawter — design overview
 
 - Status: Draft
-- Last updated: 2026-12-12
+- Last updated: 2026-12-13
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -177,13 +177,16 @@ content area and denser tables/lists.
   `/` (outside a field) or `Cmd/Ctrl+K`. It searches the locally cached data,
   so it keeps working offline. See [spec 0015](specs/0015-global-search.md).
 - Back navigation uses the platform: Android system back, desktop browser
-  back, and native iOS swipes where available. The app does not add a custom
-  swipe-back gesture; visible Back controls remain the fallback. Author View
-  Transitions are skipped when the platform already animated the swipe. Back
-  from any tab root returns Home, not the previously visited tab root; tab
-  switches replace each other above Home so the history does not stack roots
-  (see [ADR 0024](decisions/0024-home-anchored-back-navigation.md)). Back at
-  Home with no in-app history exits the installed app. See
+  back, and native iOS swipes where available. Consecutive history entries
+  with an identical path, query, and hash are skipped automatically, so
+  duplicate pushes cannot make Back appear to do nothing. The app does not
+  add a custom swipe-back gesture; visible Back controls remain the fallback.
+  Author View Transitions are skipped when the platform already animated the
+  swipe. Back from any tab root returns Home, not the previously visited tab
+  root; tab switches replace each other above Home so the history does not
+  stack roots (see
+  [ADR 0024](decisions/0024-home-anchored-back-navigation.md)). Back at Home
+  with no in-app history exits the installed app. See
   [spec 0017](specs/0017-native-back-swipe.md).
 - Installed/standalone mode respects safe-area insets.
 

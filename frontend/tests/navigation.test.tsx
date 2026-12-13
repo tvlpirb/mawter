@@ -98,6 +98,48 @@ afterEach(() => {
 })
 
 describe('persistent tab navigation', () => {
+  it('skips a duplicate history entry when going back', async () => {
+    const router = createMemoryRouter(createRoutesFromElements(appRoutes), {
+      initialEntries: ['/', '/vehicles', '/vehicles'],
+      initialIndex: 2,
+    })
+    render(
+      <TestQueryProvider>
+        <CurrencyProvider>
+          <UnitsProvider>
+            <RouterProvider router={router} />
+          </UnitsProvider>
+        </CurrencyProvider>
+      </TestQueryProvider>,
+    )
+    await screen.findByRole('heading', { name: 'Vehicles' })
+
+    await router.navigate(-1)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
+  it('unwinds several identical history entries in one Back', async () => {
+    const router = createMemoryRouter(createRoutesFromElements(appRoutes), {
+      initialEntries: ['/', '/vehicles', '/vehicles', '/vehicles'],
+      initialIndex: 3,
+    })
+    render(
+      <TestQueryProvider>
+        <CurrencyProvider>
+          <UnitsProvider>
+            <RouterProvider router={router} />
+          </UnitsProvider>
+        </CurrencyProvider>
+      </TestQueryProvider>,
+    )
+    await screen.findByRole('heading', { name: 'Vehicles' })
+
+    await router.navigate(-1)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+  })
+
   it('switches tabs and marks the active tab', async () => {
     const router = renderApp('/')
 

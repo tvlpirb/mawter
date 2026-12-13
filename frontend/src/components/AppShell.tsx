@@ -40,6 +40,7 @@ export function AppShell() {
   const currentPathRef = useRef(location.pathname)
   const prevPathRef = useRef(location.pathname)
   const prevStateRef = useRef<unknown>(location.state)
+  const prevFullPathRef = useRef<string | null>(null)
 
   const atHome = location.pathname === '/'
   const atVehiclesRoot = location.pathname === '/vehicles'
@@ -118,6 +119,22 @@ export function AppShell() {
     const newPath = location.pathname
     const prevKey = tabKeyFromPath(prevPath)
     const newKey = tabKeyFromPath(newPath)
+    const fullPath = `${newPath}${location.search}${location.hash}`
+    const previousFullPath = prevFullPathRef.current
+    prevFullPathRef.current = fullPath
+
+    // A duplicate history entry should not make Back appear to do nothing.
+    // Skip consecutive entries with the same path, query, and hash.
+    if (
+      previousFullPath !== null &&
+      navigationType === 'POP' &&
+      previousFullPath === fullPath
+    ) {
+      prevPathRef.current = newPath
+      prevStateRef.current = location.state
+      window.setTimeout(() => navigate(-1), 0)
+      return
+    }
 
     if (
       navigationType === 'POP' &&
@@ -155,7 +172,15 @@ export function AppShell() {
 
     prevPathRef.current = newPath
     prevStateRef.current = location.state
-  }, [location.pathname, location.state, navigationType, navigate])
+  }, [
+    location.key,
+    location.pathname,
+    location.search,
+    location.hash,
+    location.state,
+    navigationType,
+    navigate,
+  ])
 
   // The browser's own history scroll restoration runs separately from ours
   // and makes the restored position visibly jump; take full control.
