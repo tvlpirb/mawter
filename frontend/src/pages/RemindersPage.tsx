@@ -6,8 +6,10 @@ import { useFleetData } from '../api/queries'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { ReminderCard } from '../components/ReminderCard'
 import { SearchLink } from '../components/SearchLink'
-import { formatDateOnly } from '../dates'
-import { maintenanceTypeLabel } from '../maintenance-types'
+import { formatMoney } from '../currency'
+import { useCurrency } from '../currency-context'
+import { formatDateOnly, formatDateShort } from '../dates'
+import { maintenanceTypeLabel, recordServiceLabel } from '../maintenance-types'
 import {
   buildReminderRows,
   countReminders,
@@ -24,6 +26,7 @@ import { useUnits } from '../units-context'
 /** Every configured reminder across the fleet, grouped by urgency. */
 export function RemindersPage() {
   const { units } = useUnits()
+  const { symbol } = useCurrency()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const fleet = useFleetData('active')
@@ -42,6 +45,28 @@ export function RemindersPage() {
       ),
     [fleet.entries, vehicle],
   )
+  const recentServices = useMemo(() => {
+    const entries = vehicle
+      ? fleet.entries.filter((entry) => entry.vehicle.id === vehicle.id)
+      : fleet.entries
+    return entries
+      .flatMap((entry) =>
+        entry.maintenance.map((record) => ({
+          vehicle: entry.vehicle,
+          record,
+        })),
+      )
+      .sort((a, b) =>
+        a.record.performed_at === b.record.performed_at
+          ? a.record.created_at < b.record.created_at
+            ? 1
+            : -1
+          : a.record.performed_at < b.record.performed_at
+            ? 1
+            : -1,
+      )
+      .slice(0, 4)
+  }, [fleet.entries, vehicle])
   const counts = countReminders(rows)
   const groups = groupReminderRows(rows)
   const next = nextReminderRow(rows)
@@ -107,6 +132,17 @@ export function RemindersPage() {
         </div>
         <div className="header-actions">
           <SearchLink />
+          <Link
+            className="button button--ghost button--sm"
+            to={
+              vehicle
+                ? `/service/history?vehicle=${encodeURIComponent(vehicle.id)}`
+                : '/service/history'
+            }
+            viewTransition
+          >
+            History
+          </Link>
           {vehicle ? (
             <>
               <Link
@@ -248,6 +284,49 @@ export function RemindersPage() {
           </section>
         ))
       )}
+
+      {recentServices.length > 0 ? (
+        <section className="home-section">
+          <header className="home-section__header">
+            <h2>Recent services</h2>
+            <Link
+              to={
+                vehicle
+                  ? `/service/history?vehicle=${encodeURIComponent(vehicle.id)}`
+                  : '/service/history'
+              }
+              viewTransition
+            >
+              View all history
+            </Link>
+          </header>
+          <ul className="recent-list">
+            {recentServices.map(({ vehicle: serviceVehicle, record }) => (
+              <li key={record.id}>
+                <Link
+                  className="recent-row"
+                  to={`/vehicles/${serviceVehicle.id}/maintenance/service/${encodeURIComponent(record.service_type)}`}
+                  viewTransition
+                >
+                  <span className="recent-row__date">
+                    {formatDateShort(record.performed_at)}
+                  </span>
+                  <span className="recent-row__meta">
+                    <strong>{serviceVehicle.name}</strong> ·{' '}
+                    {recordServiceLabel(record)} ·{' '}
+                    {formatOdometer(record.odometer_km, units)}
+                  </span>
+                  <span className="recent-row__economy">
+                    {record.cost === null
+                      ? '—'
+                      : formatMoney(record.cost, symbol)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {fleet.entries.length > 0 ? (
         <>

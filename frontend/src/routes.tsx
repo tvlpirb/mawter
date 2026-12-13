@@ -14,6 +14,7 @@ import { RemindersPage } from './pages/RemindersPage'
 import { SearchPage } from './pages/SearchPage'
 import { ServiceHistoryPage } from './pages/ServiceHistoryPage'
 import { ServiceMapPage } from './pages/ServiceMapPage'
+import { FleetServiceHistoryPage } from './pages/FleetServiceHistoryPage'
 import { FleetStatsPage } from './pages/FleetStatsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -79,6 +80,7 @@ export const appRoutes = (
         </Route>
         <Route path="activity" element={<ActivityPage />} />
         <Route path="service" element={<RemindersPage />} />
+        <Route path="service/history" element={<FleetServiceHistoryPage />} />
         <Route path="reminders" element={<RemindersRedirect />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="records" element={<RecordsPage />} />

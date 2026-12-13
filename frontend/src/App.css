@@ -7846,3 +7846,35 @@ a.sync-status {
 .notification-settings__row p {
   margin: 0;
 }
+
+/* The quick-log confirmation must stay visible regardless of how far down
+   the schedule the user tapped. */
+.schedule-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  left: 1rem;
+  z-index: 50;
+  max-width: 34rem;
+  margin-inline: auto;
+  box-sizing: border-box;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+}
+
+@media (min-width: 768px) {
+  .schedule-toast {
+    right: 1.5rem;
+    bottom: 1.5rem;
+    left: auto;
+    margin: 0;
+    width: min(34rem, calc(100vw - 3rem));
+  }
+}
+
+.schedule-toast__text {
+  flex: 1 1 12rem;
+}

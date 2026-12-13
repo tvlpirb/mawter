@@ -79,7 +79,7 @@ Labels used below:
 | --- | --- |
 | Home | Fleet-wide Next up card limited to services due within 60 days or 1,500 km, recent activity, connection state, and a floating add chooser for refuel or service log |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
-| Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
+| Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, recent logged services, a **History** link to the fleet-wide `/service/history` view, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
 | Insights | Fleet-wide statistics titled **Insights**, with the selected vehicle scope in the subtitle, a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts; route `/stats` |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
 | Sync | Sync status, manual retry, bulk and per-record open-conflict review, resolved history, quarantine review, and local-storage/backup state; not a bottom tab |
@@ -167,8 +167,9 @@ content area and denser tables/lists.
   its vehicle with a monogram, name, and make/model above the fields.
 - Routes: `/`, `/vehicles`, `/vehicles/new`, `/vehicles/:vehicleId`,
   `/vehicles/:vehicleId/edit`, `/vehicles/:vehicleId/diagram`,
-  `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/service`
-  (`/reminders` redirects here), `/stats`, `/activity`, `/records`, `/search`,
+  `/vehicles/:vehicleId/maintenance/service/:serviceType`, `/service`,
+  `/service/history` (`/reminders` redirects to `/service`), `/stats`,
+  `/activity`, `/records`, `/search`,
   `/settings`, `/admin`, `/welcome`, `/sync`, and
   `/sync/conflicts/:conflictId`. Client-side routing uses React Router (see
   [ADR 0007](decisions/0007-client-side-routing.md)).
@@ -276,7 +277,9 @@ ZIP backup/restore. See
 Service has a status-first maintenance overview at `/service` with a vehicle filter;
 vehicle schedules and Home show counts and links into it. Rows explain the
 date and distance countdown, source, progress, and odometer freshness, and use
-a 44px pencil action to edit the reminder. The reminder form uses explicit
+a 44px pencil action to edit the reminder. Service also lists the four most
+recent logged services and links to the fleet-wide **Service history** screen,
+which supports a vehicle filter and text search. The reminder form uses explicit
 Date / Days / Distance / Both modes and previews the next due from the same
 derivation logic. See [spec 0018](specs/0018-better-reminder-ui.md).
 

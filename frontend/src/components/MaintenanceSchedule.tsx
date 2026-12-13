@@ -84,14 +84,17 @@ export function MaintenanceSchedule({
   const [showAll, setShowAll] = useState(false)
   const containerRef = useRef<HTMLElement | null>(null)
 
-  // Hide the “Logged …” confirmation (and its Undo) after a while.
+  // Keep the confirmation long enough to enter a cost; typing resets it.
   useEffect(() => {
     if (!lastLogged) {
       return
     }
-    const timer = setTimeout(() => setLastLogged(null), 10_000)
+    const timer = setTimeout(
+      () => setLastLogged(null),
+      costSaved ? 8_000 : 20_000,
+    )
     return () => clearTimeout(timer)
-  }, [lastLogged])
+  }, [lastLogged, costSaved, costValue])
 
   const loading =
     remindersQuery.isPending || recordsQuery.isPending || fillUpsQuery.isPending

@@ -41,7 +41,7 @@ function jsonResponse(body: unknown): Response {
   })
 }
 
-function stubApi() {
+function stubApi(maintenance: unknown[] = []) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: unknown) => {
@@ -87,6 +87,12 @@ function stubApi() {
           ],
         })
       }
+      if (
+        url.includes('/vehicles/v1/maintenance') &&
+        !url.includes('maintenance-reminders')
+      ) {
+        return jsonResponse({ items: maintenance })
+      }
       if (url.includes('/maintenance')) return jsonResponse({ items: [] })
       return jsonResponse({ items: [] })
     }),
@@ -111,6 +117,38 @@ afterEach(() => {
 })
 
 describe('RemindersPage', () => {
+  it('shows recent service history and links to the full history', async () => {
+    stubApi([
+      {
+        id: 'm1',
+        vehicle_id: 'v1',
+        service_type: 'oil_change',
+        service_types: ['oil_change'],
+        performed_at: '2026-11-20',
+        odometer_km: 15000,
+        cost: 120,
+        vendor: 'Garage',
+        notes: null,
+        items: [],
+        created_at: '2026-11-20T00:00:00Z',
+        updated_at: '2026-11-20T00:00:00Z',
+      },
+    ])
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Service' })
+    expect(
+      screen.getByRole('heading', { name: 'Recent services' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'View all history' }),
+    ).toHaveAttribute('href', '/service/history')
+    expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute(
+      'href',
+      '/service/history',
+    )
+  })
+
   it('offers a quick Log service action with a vehicle chooser', async () => {
     stubApi()
     renderPage()
