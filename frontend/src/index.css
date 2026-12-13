@@ -81,6 +81,99 @@
   color-scheme: dark;
 }
 
+[data-theme='graphite'] {
+  /* Green-black surfaces with a vivid illuminated-cluster accent. */
+  --bg: #0a120e;
+  --surface: #131e17;
+  --text: #c6d8cb;
+  --text-h: #f2fff5;
+  --border: #5c7465;
+  --code-bg: #1b2a20;
+  --accent: #63ff8c;
+  --accent-bg: rgba(99, 255, 140, 0.14);
+  --accent-border: rgba(99, 255, 140, 0.46);
+  --on-accent: #031407;
+  --danger: #ff8f8a;
+  --danger-bg: rgba(179, 38, 30, 0.24);
+  --danger-border: rgba(228, 178, 171, 0.44);
+  --success: #a4ffbd;
+  --shadow: none;
+  --radius: 0.125rem;
+
+  --cat-routine: #ffb066;
+  --cat-engine: #c9a6ff;
+  --cat-tires: #78c9ff;
+  --cat-fluids: #6cffd0;
+  --cat-chassis: #ff9787;
+  --cat-electrical: #ffe270;
+  --cat-admin: #9db8a6;
+  --cat-other: #aab8ad;
+
+  color-scheme: dark;
+}
+
+[data-theme='cobalt'] {
+  /* Electric drafting blue on cool paper. */
+  --bg: #e9f0ff;
+  --surface: #f9fbff;
+  --text: #3c4a68;
+  --text-h: #0b1633;
+  --border: #7c8fb8;
+  --code-bg: #dae4fb;
+  --accent: #1d4ed8;
+  --accent-bg: rgba(29, 78, 216, 0.1);
+  --accent-border: rgba(29, 78, 216, 0.46);
+  --on-accent: #ffffff;
+  --danger: #a51f18;
+  --danger-bg: #fbe8e6;
+  --danger-border: #d9a09c;
+  --success: #1f6b45;
+  --shadow: none;
+  --radius: 0.125rem;
+
+  --cat-routine: #b34a00;
+  --cat-engine: #7a3db8;
+  --cat-tires: #245a8d;
+  --cat-fluids: #00706a;
+  --cat-chassis: #a33a2c;
+  --cat-electrical: #8a6400;
+  --cat-admin: #586174;
+  --cat-other: #646c7c;
+
+  color-scheme: light;
+}
+
+[data-theme='jade'] {
+  /* Saturated emerald on pale mint. */
+  --bg: #e4f6eb;
+  --surface: #f8fdf9;
+  --text: #355448;
+  --text-h: #08241a;
+  --border: #729f8c;
+  --code-bg: #d3efdf;
+  --accent: #067552;
+  --accent-bg: rgba(6, 117, 82, 0.1);
+  --accent-border: rgba(6, 117, 82, 0.46);
+  --on-accent: #ffffff;
+  --danger: #a5261e;
+  --danger-bg: #fbe9e5;
+  --danger-border: #d5a39b;
+  --success: #126b3a;
+  --shadow: none;
+  --radius: 0.125rem;
+
+  --cat-routine: #b14a00;
+  --cat-engine: #7440a8;
+  --cat-tires: #25618f;
+  --cat-fluids: #006c72;
+  --cat-chassis: #a63b2d;
+  --cat-electrical: #7f6200;
+  --cat-admin: #4f6258;
+  --cat-other: #5b6b5f;
+
+  color-scheme: light;
+}
+
 #root {
   width: 100%;
   min-height: 100svh;

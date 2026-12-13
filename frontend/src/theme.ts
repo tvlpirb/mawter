@@ -1,4 +1,9 @@
-export type ThemeId = 'default' | 'carbon'
+export type ThemeId =
+  | 'default'
+  | 'carbon'
+  | 'cobalt'
+  | 'jade'
+  | 'graphite'
 
 const THEME_KEY = 'mawter.theme'
 
@@ -6,7 +11,10 @@ export type ThemeOption = { id: ThemeId; label: string; accent: string }
 
 export const THEME_OPTIONS: ThemeOption[] = [
   { id: 'default', label: 'Workshop', accent: '#a13a15' },
+  { id: 'cobalt', label: 'Cobalt', accent: '#1d4ed8' },
+  { id: 'jade', label: 'Jade', accent: '#067552' },
   { id: 'carbon', label: 'Night shift', accent: '#f07a48' },
+  { id: 'graphite', label: 'Graphite', accent: '#63ff8c' },
 ]
 
 export function isThemeId(value: unknown): value is ThemeId {

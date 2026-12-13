@@ -660,7 +660,9 @@ export function SettingsPage() {
       <div className="panel" hidden={settingsSection !== 'preferences'}>
         <fieldset className="fieldset" data-settings-group="preferences">
           <legend>Theme</legend>
-          <p className="muted">One workshop palette, or a warm night mode.</p>
+          <p className="muted">
+            Five palettes, from workshop paper to dashboard night.
+          </p>
           {THEME_OPTIONS.map((option) => (
             <label className="radio" key={option.id}>
               <input

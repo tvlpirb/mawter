@@ -200,12 +200,17 @@ Structural routing changes should be recorded in an ADR and reflected here.
   (`#f4efe6`), soft surface (`#fffcf5`), ink (`#12100c`), body text
   (`#524b41`), a rust accent (`#a13a15`), and stronger hairline rules
   (`#a0937d`).
-- **Night shift** is the dark counterpart, applied with
+- **Night shift** is the warm dark counterpart, applied with
   `data-theme="carbon"` on `<html>`: deeper warm near-black surfaces
   (`#100e0b`), a raised surface (`#191611`), brighter body text (`#c9bfae`),
   and a brighter rust accent (`#f07a48`).
-- Both themes use the higher-contrast token set: body text measures 7.5–10.6:1
-  against its background and rules 2.6–2.9:1 against their surface.
+- **Cobalt** is an electric-blue daylight palette on cool paper. **Jade**
+  pairs a saturated emerald accent with pale mint.
+- **Graphite** is a vivid dark instrument palette: green-black surfaces and
+  an illuminated-cluster green accent, distinct from Night shift's warm rust.
+- All five themes use the higher-contrast token set: body text measures
+  7.4–18.5:1 against its background and rules 2.7–3.4:1 against their
+  surface.
 - Typography pairs a serif display face for headings with the system sans
   for body copy and monospace tabular figures for odometers, money, and
   durations.
@@ -407,9 +412,9 @@ keyboard and screen-reader order. See
 
 - The app is installable and opens in a standalone window.
 - The app shell is precached; API requests stay network-only.
-- Appearance is chosen in Settings (Workshop or Night shift, plus
-  Compact or Comfortable density) and applies immediately; the theme also
-  updates the PWA `theme-color`.
+- Appearance is chosen in Settings (Workshop, Cobalt, Jade, Night shift, or
+  Graphite, plus Compact or Comfortable density) and applies immediately;
+  the theme also updates the PWA `theme-color`.
 - The connectivity indicator reports **Disconnected** when the API is
   unreachable. It is also a button: tapping it replays queued writes,
   refreshes cached data, and re-checks health, showing *Syncing…* then

@@ -5,6 +5,16 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Added
+
+- Three appearance palettes in Settings: vibrant **Cobalt** (electric blue
+  on cool paper) and **Jade** (saturated emerald on pale mint), plus
+  **Graphite**, a vivid dark theme with green-black surfaces and an
+  illuminated-cluster green accent. Workshop and Night shift remain
+  unchanged.
+
 ## [1.9.0] - 2026-12-13
 
 ### Added

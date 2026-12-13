@@ -382,7 +382,7 @@ describe('Settings about', () => {
 })
 
 describe('Settings appearance', () => {
-  it('applies the Workshop and Night shift themes', () => {
+  it('applies every theme', () => {
     render(
       <MemoryRouter>
         <SettingsPage />
@@ -390,12 +390,21 @@ describe('Settings appearance', () => {
     )
     selectSection('Preferences')
 
-    fireEvent.click(screen.getByLabelText(/Night shift/))
-    expect(document.documentElement.dataset.theme).toBe('carbon')
-    expect(localStorage.getItem('mawter.theme')).toBe('carbon')
+    const themes = [
+      ['Cobalt', 'cobalt'],
+      ['Jade', 'jade'],
+      ['Night shift', 'carbon'],
+      ['Graphite', 'graphite'],
+    ] as const
+    for (const [label, id] of themes) {
+      fireEvent.click(screen.getByLabelText(new RegExp(label)))
+      expect(document.documentElement.dataset.theme).toBe(id)
+      expect(localStorage.getItem('mawter.theme')).toBe(id)
+    }
 
     fireEvent.click(screen.getByLabelText(/Workshop/))
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+    expect(localStorage.getItem('mawter.theme')).toBe('default')
   })
 
   it('applies and remembers the density preference', () => {
