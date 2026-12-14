@@ -7878,3 +7878,41 @@ a.sync-status {
 .schedule-toast__text {
   flex: 1 1 12rem;
 }
+
+.export-pdf-options {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.export-pdf-option {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-pdf-option:hover,
+.export-pdf-option:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.export-pdf-option strong {
+  color: var(--text-h);
+  font-size: 0.9rem;
+}
+
+.export-pdf-option span {
+  color: var(--text);
+  font-size: 0.78rem;
+}

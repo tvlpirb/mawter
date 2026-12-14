@@ -96,7 +96,7 @@ export default defineConfig(({ mode }) => {
           // The query string ties the imported script to the build so a new
           // deployment is not served a stale handler.
           importScripts: [`push-sw.js?v=${buildSha}`],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,ttf}'],
           // Attachment viewers are lazy chunks; they are cached on first use
           // instead of bloating the install-time precache.
           globIgnores: [

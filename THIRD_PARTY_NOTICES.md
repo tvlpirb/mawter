@@ -52,3 +52,19 @@ License.
 
 The LGPL component should be reviewed alongside the project's source-available
 licensing before distribution.
+
+## Bundled PDF report libraries
+
+Vehicle history PDFs are generated lazily in the browser. These libraries and
+the embedded font remain under their own licenses and are not covered by the
+Mawter Source-Available License.
+
+- **`jspdf` 4.2.1** — MIT. Builds the client-side PDF documents. License text:
+  `frontend/public/licenses/jspdf-MIT.txt`.
+- **`jspdf-autotable` 5.0.9** — MIT. Lays out the fuel and service tables.
+  License text: `frontend/public/licenses/jspdf-autotable-MIT.txt`.
+- **`bidi-shaper` 0.1.2** — MIT. Shapes and orders Arabic/Latin mixed text for
+  the PDF renderer. License text: `frontend/public/licenses/bidi-shaper-MIT.txt`.
+- **IBM Plex Sans Arabic** (Regular and Bold) — SIL Open Font License 1.1.
+  Embedded into generated PDFs so Latin and Arabic text renders consistently.
+  License text: `frontend/public/licenses/IBMPlexSansArabic-OFL.txt`.

@@ -10,7 +10,13 @@ import {
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import { VehicleDetailPage } from '../src/pages/VehicleDetailPage'
+import * as pdfExport from '../src/reports/report-pdf'
 import { TestQueryProvider } from './test-utils'
+
+vi.mock('../src/reports/report-pdf', () => ({
+  downloadFuelLogPdf: vi.fn().mockResolvedValue(undefined),
+  downloadServiceHistoryPdf: vi.fn().mockResolvedValue(undefined),
+}))
 
 const activeVehicle = {
   id: 'abc',
@@ -280,6 +286,87 @@ describe('VehicleDetailPage', () => {
   })
 })
 
+
+describe('VehicleDetailPage PDF export', () => {
+  it('offers fuel and service PDF exports from the vehicle screen', async () => {
+    vi.mocked(pdfExport.downloadFuelLogPdf).mockClear()
+    vi.mocked(pdfExport.downloadServiceHistoryPdf).mockClear()
+    const fillUp = {
+      id: 'f1',
+      vehicle_id: 'abc',
+      filled_at: '2026-01-01T10:00:00',
+      odometer_km: 1500,
+      volume_l: 40,
+      price_per_liter: 2,
+      is_partial: false,
+      station: null,
+      notes: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    }
+    const maintenance = {
+      id: 'm1',
+      vehicle_id: 'abc',
+      service_type: 'oil_change',
+      service_types: ['oil_change'],
+      performed_at: '2026-02-01',
+      odometer_km: 2000,
+      cost: 70,
+      vendor: 'Workshop',
+      notes: null,
+      items: [{ id: 'i1', name: 'Oil', cost: 70 }],
+      created_at: '2026-02-01T00:00:00Z',
+      updated_at: '2026-02-01T00:00:00Z',
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        if (url.includes('/maintenance')) {
+          return Promise.resolve(jsonResponse({ items: [maintenance] }))
+        }
+        if (url.includes('/fill-ups')) {
+          return Promise.resolve(jsonResponse({ items: [fillUp] }))
+        }
+        return Promise.resolve(jsonResponse(activeVehicle))
+      }),
+    )
+
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Daily driver' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }))
+    let dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Attachments and receipts/i)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: /Fuel log/ }))
+
+    await waitFor(() =>
+      expect(pdfExport.downloadFuelLogPdf).toHaveBeenCalledTimes(1),
+    )
+    const fuelReport = vi.mocked(pdfExport.downloadFuelLogPdf).mock.calls[0]?.[0]
+    expect(fuelReport?.entries).toHaveLength(1)
+    expect(fuelReport?.summary.totalCost).toBe(80)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Export PDF' }),
+    )
+    dialog = screen.getByRole('dialog')
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /Service history/ }),
+    )
+
+    await waitFor(() =>
+      expect(pdfExport.downloadServiceHistoryPdf).toHaveBeenCalledTimes(1),
+    )
+    const serviceReport = vi.mocked(pdfExport.downloadServiceHistoryPdf).mock
+      .calls[0]?.[0]
+    expect(serviceReport?.entries).toHaveLength(1)
+    expect(serviceReport?.summary.totalSpend).toBe(70)
+  })
+})
 
 describe('VehicleDetailPage maintenance focus', () => {
   it('highlights the service named in the URL', async () => {

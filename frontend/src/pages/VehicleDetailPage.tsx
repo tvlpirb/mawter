@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
-import { listFillUps } from '../data/repository'
+import { listFillUps, listMaintenance } from '../data/repository'
 import {
   useArchiveVehicle,
   useDeleteVehicle,
@@ -13,6 +13,7 @@ import {
 import { AttachmentsDialog } from '../attachments/AttachmentsDialog'
 import { formatBytes } from '../attachments/storage'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { Modal } from '../components/Modal'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { FillUpList } from '../components/FillUpList'
 import { MaintenanceList } from '../components/MaintenanceList'
@@ -22,13 +23,20 @@ import { BackLink } from '../components/BackLink'
 import { SyncReviewBanner } from '../components/SyncReviewBanner'
 import { VehicleAvatar } from '../components/VehicleAvatar'
 import { VehicleReminderSummary } from '../components/VehicleReminderSummary'
+import { useCurrency } from '../currency-context'
+import { loadEconomyUnit } from '../economy'
 import { serializeVehicleCsv } from '../import-export/csv'
 import { downloadTextFile } from '../import-export/download'
+import {
+  buildFuelLogReport,
+  buildServiceHistoryReport,
+} from '../reports/vehicle-reports'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
 type Dialog = 'archive' | 'delete' | null
 type LogTab = 'fuel' | 'maintenance'
+type Exporting = 'csv' | 'fuel-pdf' | 'service-pdf' | null
 
 function logTabKey(vehicleId: string | undefined): string {
   return `mawter.vehicleLogTab.${vehicleId ?? 'unknown'}`
@@ -57,6 +65,7 @@ export function VehicleDetailPage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { units } = useUnits()
+  const { symbol } = useCurrency()
 
   const vehicleQuery = useVehicle(vehicleId)
   const vehicle = vehicleQuery.data ?? null
@@ -73,8 +82,9 @@ export function VehicleDetailPage() {
     }
     return loadLogTab(vehicleId)
   })
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<Exporting>(null)
   const [exportError, setExportError] = useState('')
+  const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
   const [documentsOpen, setDocumentsOpen] = useState(false)
   const attachmentsQuery = useVehicleAttachments(vehicleId)
   const vehicleDocuments = (attachmentsQuery.data ?? []).filter(
@@ -134,7 +144,7 @@ export function VehicleDetailPage() {
   }
 
   const exportVehicle = async () => {
-    setExporting(true)
+    setExporting('csv')
     setExportError('')
     try {
       const fillUps = await listFillUps(vehicle.id, { includeQuarantined: true })
@@ -147,7 +157,37 @@ export function VehicleDetailPage() {
     } catch (error) {
       setExportError(errorMessage(error))
     } finally {
-      setExporting(false)
+      setExporting(null)
+    }
+  }
+
+  const exportPdf = async (kind: 'fuel' | 'service') => {
+    setPdfDialogOpen(false)
+    setExporting(kind === 'fuel' ? 'fuel-pdf' : 'service-pdf')
+    setExportError('')
+    try {
+      const options = {
+        units,
+        symbol,
+        economyUnit: loadEconomyUnit(units),
+      }
+      if (kind === 'fuel') {
+        const fillUps = await listFillUps(vehicle.id)
+        const report = buildFuelLogReport(vehicle, fillUps)
+        const { downloadFuelLogPdf } = await import('../reports/report-pdf')
+        await downloadFuelLogPdf(report, options)
+      } else {
+        const records = await listMaintenance(vehicle.id)
+        const report = buildServiceHistoryReport(vehicle, records)
+        const { downloadServiceHistoryPdf } = await import(
+          '../reports/report-pdf'
+        )
+        await downloadServiceHistoryPdf(report, options)
+      }
+    } catch (error) {
+      setExportError(errorMessage(error))
+    } finally {
+      setExporting(null)
     }
   }
 
@@ -213,10 +253,20 @@ export function VehicleDetailPage() {
           <button
             type="button"
             className="button button--ghost"
-            onClick={() => void exportVehicle()}
-            disabled={exporting}
+            onClick={() => setPdfDialogOpen(true)}
+            disabled={exporting !== null}
           >
-            Export
+            {exporting === 'fuel-pdf' || exporting === 'service-pdf'
+              ? 'Preparing PDF…'
+              : 'Export PDF'}
+          </button>
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={() => void exportVehicle()}
+            disabled={exporting !== null}
+          >
+            {exporting === 'csv' ? 'Exporting…' : 'Export CSV'}
           </button>
           {vehicle.archived_at ? (
             <>
@@ -383,6 +433,35 @@ export function VehicleDetailPage() {
         defaultKind="document"
         readOnly={Boolean(vehicle.archived_at)}
       />
+
+      <Modal
+        open={pdfDialogOpen}
+        title="Export PDF"
+        onClose={() => setPdfDialogOpen(false)}
+      >
+        <p className="muted">
+          Download a buyer-ready history for {vehicle.name}. Attachments and
+          receipts are not included in this version.
+        </p>
+        <div className="export-pdf-options">
+          <button
+            type="button"
+            className="export-pdf-option"
+            onClick={() => void exportPdf('fuel')}
+          >
+            <strong>Fuel log</strong>
+            <span>Fill-ups, mileage, fuel use, costs, and economy.</span>
+          </button>
+          <button
+            type="button"
+            className="export-pdf-option"
+            onClick={() => void exportPdf('service')}
+          >
+            <strong>Service history</strong>
+            <span>Services, vendors, totals, line items, and notes.</span>
+          </button>
+        </div>
+      </Modal>
     </section>
   )
 }

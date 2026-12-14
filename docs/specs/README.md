@@ -69,3 +69,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0030](0030-clear-account-and-device-data.md) | In progress | Clear all account and device data |
 | [0031](0031-service-navigation-and-settings-access.md) | In progress | Service navigation and Settings access |
 | [0032](0032-pwa-notifications.md) | In progress | PWA notifications |
+| [0033](0033-vehicle-history-pdf.md) | Shipped | Vehicle history PDF reports |

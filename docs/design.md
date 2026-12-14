@@ -1,7 +1,7 @@
 # Mawter — design overview
 
 - Status: Draft
-- Last updated: 2026-12-13
+- Last updated: 2026-12-14
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -78,7 +78,7 @@ Labels used below:
 | Screen | Purpose |
 | --- | --- |
 | Home | Fleet-wide Next up card limited to services due within 60 days or 1,500 km, recent activity, connection state, and a floating add chooser for refuel or service log |
-| Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
+| Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics, and separate fuel-log and service-history PDF exports), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, recent logged services, a **History** link to the fleet-wide `/service/history` view, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
 | Insights | Fleet-wide statistics titled **Insights**, with the selected vehicle scope in the subtitle, a period picker (presets and a custom window), a vehicle scope filter, a monthly breakdown, and per-vehicle totals and charts; route `/stats` |
 | Activity | Fill-ups, maintenance, and trips in one place, filtered by type and date |
@@ -456,6 +456,12 @@ keyboard and screen-reader order. See
   email), persistent-storage status, sign-in availability, and a local-only
   iOS install warning. CSV export reads the local store, so it stays available
   as a manual backup.
+- The vehicle screen generates a **Fuel log** PDF and a separate **Service
+  history** PDF from the local store, using the active units, currency, and
+  economy preferences and an embedded Latin/Arabic font. The service report
+  includes line items, vendors, and notes; attachments and receipt footnotes
+  are deferred. CSV remains the Fuelio-compatible backup. See
+  [spec 0033](specs/0033-vehicle-history-pdf.md).
 - Settings has a **Danger zone** that permanently clears every record on the
   signed-in account and this browser (or the device only in local mode) after
   typing `DELETE`. The account, Clerk session, invites, and admin settings
