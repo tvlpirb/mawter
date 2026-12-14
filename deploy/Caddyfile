@@ -30,13 +30,13 @@
 			respond "ok" 200
 		}
 		handle /api/* {
-			reverse_proxy mawter-api:8000
+			reverse_proxy odojournal-api:8000
 		}
 		handle /health {
-			reverse_proxy mawter-api:8000
+			reverse_proxy odojournal-api:8000
 		}
 		handle /webhooks/* {
-			reverse_proxy mawter-api:8000
+			reverse_proxy odojournal-api:8000
 		}
 		handle {
 			root * /srv

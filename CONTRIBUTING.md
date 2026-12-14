@@ -1,6 +1,6 @@
 # Contributing
 
-Mawter is a proprietary, source-available project. External contributions are
+OdoJournal is a proprietary, source-available project. External contributions are
 not accepted unless the copyright holder has agreed in advance in writing.
 
 If you do submit a pull request, patch, issue attachment, or any other

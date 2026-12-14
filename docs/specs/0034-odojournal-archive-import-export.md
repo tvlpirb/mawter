@@ -1,4 +1,4 @@
-# 0034. Mawter archive import and export
+# 0034. OdoJournal archive import and export
 
 - Status: Shipped
 - Date: 2026-12-14
@@ -9,19 +9,18 @@
 
 Settings exposes a Fuelio-compatible CSV export/import alongside a ZIP backup,
 but the labels do not make the distinction clear. “Export all” and “Import CSV”
-sound like Mawter’s native format even though CSV covers only vehicles and
-fill-ups. Owners need an obvious, full-fidelity Mawter import/export path, with
+sound like OdoJournal’s native format even though CSV covers only vehicles and
+fill-ups. Owners need an obvious, full-fidelity OdoJournal import/export path, with
 Fuelio CSV clearly presented as a compatibility format.
 
 ## Goals
 
-- Present a clear **Mawter archive** path that exports and imports all domain
+- Present a clear **OdoJournal archive** path that exports and imports all domain
   records and attachments.
 - Show a summary of what an archive contains before importing it.
 - Keep Import/Export Fuelio CSV explicitly labelled as compatibility, with a
   note that maintenance, reminders, and attachments are not included.
 - Preserve existing backup compatibility and id-based merge behaviour.
-- Fix duplicate fill-up updates during archive restore.
 
 ## Non-goals
 
@@ -33,9 +32,9 @@ Fuelio CSV clearly presented as a compatibility format.
 
 ## Acceptance criteria
 
-- [x] Settings labels the native path **Mawter archive** and the compatibility
+- [x] Settings labels the native path **OdoJournal archive** and the compatibility
       path **Fuelio compatibility** / **Fuelio CSV** everywhere.
-- [x] **Export Mawter archive** writes `mawter-archive-YYYY-MM-DD.zip` (with an
+- [x] **Export OdoJournal archive** writes `odojournal-archive-YYYY-MM-DD.zip` (with an
       optional vehicle scope suffix) containing records, attachments, and the
       existing Fuelio CSV payload.
 - [x] Choosing an import file validates the archive and shows counts for
@@ -65,9 +64,8 @@ None. The archive keeps `records.json` version 1 plus the existing
 
 - Unit tests for archive inspection (counts, version validation, corrupt
   input) and restored records.
-- Existing backup/restore tests updated for the archive filename and duplicate
-  update fix.
-- Component/UI tests for the Mawter archive and Fuelio compatibility labels
+- Existing backup/restore tests updated for the archive filename.
+- Component/UI tests for the OdoJournal archive and Fuelio compatibility labels
   and import confirmation summary.
 - Full `./scripts/check.sh`.
 

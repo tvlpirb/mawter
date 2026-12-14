@@ -31,7 +31,7 @@ type DraftSession = {
   drafts: TutorialDraft[]
 }
 
-export const SESSION_KEY = 'mawter.walkthrough.drafts.v1'
+export const SESSION_KEY = 'odojournal.walkthrough.drafts.v1'
 
 /** The active in-memory session; null after a reload or when no tour runs. */
 let activeSession: DraftSession | null = null
@@ -359,7 +359,7 @@ export async function keepTutorialDrafts(): Promise<number> {
   }
   clearDraftSession()
   if (session.drafts.length > 0) {
-    window.dispatchEvent(new Event('mawter:local-write'))
+    window.dispatchEvent(new Event('odojournal:local-write'))
   }
   return session.drafts.length
 }

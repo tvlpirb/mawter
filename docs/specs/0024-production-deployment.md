@@ -8,7 +8,7 @@
 
 ## Problem
 
-Mawter runs only from a development checkout. Production needs an installable,
+OdoJournal runs only from a development checkout. Production needs an installable,
 restart-safe deployment that keeps SQLite and attachment files persistent,
 serves the PWA and API from one HTTPS origin, receives Clerk webhooks, and can
 be updated without a build toolchain on the serving host.
@@ -63,7 +63,7 @@ deploy is acceptable.
 
 - [ ] Quadlet templates create a private Podman network and API and web
   containers; only the web container publishes a host port.
-- [ ] The API mounts `$HOME/containers/mawter/data` at `/data` and reads
+- [ ] The API mounts `$HOME/containers/odojournal/data` at `/data` and reads
   runtime secrets from a mode-600 environment file outside the repository.
 - [ ] Quadlet `[Install]` sections register the services for boot, and user
   lingering keeps them running without an interactive login.
@@ -72,16 +72,16 @@ deploy is acceptable.
 
 **Deploy and recovery**
 
-- [ ] `deploy/mawter-deploy [git-ref]` refuses a dirty checkout, defaults to
+- [ ] `deploy/odojournal-deploy [git-ref]` refuses a dirty checkout, defaults to
   `origin/master`, builds tagged API/web images, backs up SQLite, stops the
   API, runs migrations, renders the Quadlets, restarts, and waits for health.
 - [ ] A deploy lock refuses a second concurrent run, and a rerun after a
   finished or failed deploy replaces both services.
-- [ ] Runtime paths default under `$HOME/containers/mawter` and are
+- [ ] Runtime paths default under `$HOME/containers/odojournal` and are
   overridable; no `/srv` access is required.
 - [ ] A failed health check leaves clear logs and backup paths without silently
   restoring data.
-- [ ] `deploy/mawter-backup` creates a consistent SQLite backup and an
+- [ ] `deploy/odojournal-backup` creates a consistent SQLite backup and an
   attachments archive; a systemd user timer and off-host copy instructions are
   included.
 - [ ] The README documents first install, NPM proxy settings, Clerk production
@@ -103,16 +103,16 @@ unchanged.
 
 - No new migration. The deploy process runs `alembic upgrade head` with the
   existing migration chain.
-- Persistent host paths (default root `$HOME/containers/mawter`):
-  - `$HOME/containers/mawter/data/mawter.db` →
-    `DATABASE_URL=sqlite:////data/mawter.db`
-  - `$HOME/containers/mawter/data/attachments` →
+- Persistent host paths (default root `$HOME/containers/odojournal`):
+  - `$HOME/containers/odojournal/data/odojournal.db` →
+    `DATABASE_URL=sqlite:////data/odojournal.db`
+  - `$HOME/containers/odojournal/data/attachments` →
     `ATTACHMENT_STORAGE_DIR=/data/attachments`
-  - `$HOME/containers/mawter/backups` for local copies before off-site
+  - `$HOME/containers/odojournal/backups` for local copies before off-site
     transfer.
-- The deploy checkout defaults to `$HOME/containers/mawter/src`; runtime env
-  is `~/.config/mawter/mawter.env`; public build values are in
-  `~/.config/mawter/build.env`. The checkout may live elsewhere; the runtime
+- The deploy checkout defaults to `$HOME/containers/odojournal/src`; runtime env
+  is `~/.config/odojournal/odojournal.env`; public build values are in
+  `~/.config/odojournal/build.env`. The checkout may live elsewhere; the runtime
   root is independent and configurable.
 - SQLite and attachments are single-host, single-API state. Do not run
   multiple API containers against this directory.

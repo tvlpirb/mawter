@@ -48,7 +48,7 @@ describe('authenticated requests', () => {
   it('signals the auth gate when an authenticated request returns 401', async () => {
     setAuthTokenGetter(async () => 'test-token')
     const listener = vi.fn()
-    window.addEventListener('mawter:unauthorized', listener)
+    window.addEventListener('odojournal:unauthorized', listener)
 
     vi.stubGlobal(
       'fetch',
@@ -58,13 +58,13 @@ describe('authenticated requests', () => {
     await expect(apiRequest('/api/v1/vehicles')).rejects.toBeTruthy()
     expect(listener).toHaveBeenCalled()
 
-    window.removeEventListener('mawter:unauthorized', listener)
+    window.removeEventListener('odojournal:unauthorized', listener)
   })
 
   it('does not sign out on a 401 when no token was sent', async () => {
     setAuthTokenGetter(async () => null)
     const listener = vi.fn()
-    window.addEventListener('mawter:unauthorized', listener)
+    window.addEventListener('odojournal:unauthorized', listener)
 
     vi.stubGlobal(
       'fetch',
@@ -74,7 +74,7 @@ describe('authenticated requests', () => {
     await expect(apiRequest('/api/v1/vehicles')).rejects.toBeTruthy()
     expect(listener).not.toHaveBeenCalled()
 
-    window.removeEventListener('mawter:unauthorized', listener)
+    window.removeEventListener('odojournal:unauthorized', listener)
   })
 })
 

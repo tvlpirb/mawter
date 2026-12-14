@@ -22,10 +22,10 @@ import { loadWorkspaceMode } from './workspace'
 /** Bump when an object store or index changes; add a migration below. */
 export const LOCAL_DB_VERSION = 2
 
-export const LOCAL_DB_PREFIX = 'mawter.workspace'
+export const LOCAL_DB_PREFIX = 'odojournal.workspace'
 
-/** The former database namespace, copied forward on first open. */
-const LEGACY_DB_PREFIX = 'driveiq.workspace'
+/** Former database namespaces, copied forward on first open. */
+const LEGACY_DB_PREFIXES = ['mawter.workspace', 'driveiq.workspace']
 
 export type LocalStoreName =
   | 'vehicles'
@@ -44,7 +44,7 @@ export type MetaRecord = {
   value: unknown
 }
 
-export interface MawterDB extends DBSchema {
+export interface OdoJournalDB extends DBSchema {
   vehicles: {
     key: string
     value: LocalVehicle
@@ -115,7 +115,7 @@ export const ALL_STORES: LocalStoreName[] = [
   'attachment_files',
 ]
 
-type Upgrade = (db: IDBPDatabase<MawterDB>, oldVersion: number) => void
+type Upgrade = (db: IDBPDatabase<OdoJournalDB>, oldVersion: number) => void
 
 /**
  * Explicit, ordered migrations. Version 1 creates every store the local
@@ -163,7 +163,7 @@ const MIGRATIONS: Upgrade[] = [
 ]
 
 function upgrade(
-  db: IDBPDatabase<MawterDB>,
+  db: IDBPDatabase<OdoJournalDB>,
   oldVersion: number,
 ): void {
   for (const migrate of MIGRATIONS) {
@@ -196,7 +196,7 @@ export function currentDatabaseName(): string {
   return accountDatabaseName(getCurrentUserId())
 }
 
-const connections = new Map<string, Promise<IDBPDatabase<MawterDB>>>()
+const connections = new Map<string, Promise<IDBPDatabase<OdoJournalDB>>>()
 
 type DatabaseFactory = IDBFactory & {
   databases?: () => Promise<IDBDatabaseInfo[]>
@@ -204,11 +204,12 @@ type DatabaseFactory = IDBFactory & {
 
 const legacyMigrations = new Map<string, Promise<void>>()
 
-function legacyDatabaseName(name: string): string | null {
+function legacyDatabaseNames(name: string): string[] {
   if (!name.startsWith(LOCAL_DB_PREFIX)) {
-    return null
+    return []
   }
-  return `${LEGACY_DB_PREFIX}${name.slice(LOCAL_DB_PREFIX.length)}`
+  const suffix = name.slice(LOCAL_DB_PREFIX.length)
+  return LEGACY_DB_PREFIXES.map((prefix) => `${prefix}${suffix}`)
 }
 
 async function listDatabaseNames(): Promise<Set<string> | null> {
@@ -240,17 +241,17 @@ async function copyLegacyDatabase(
   newName: string,
   oldName: string,
 ): Promise<void> {
-  let oldDb: IDBPDatabase<MawterDB> | undefined
-  let newDb: IDBPDatabase<MawterDB> | undefined
+  let oldDb: IDBPDatabase<OdoJournalDB> | undefined
+  let newDb: IDBPDatabase<OdoJournalDB> | undefined
   let copied = false
   try {
-    oldDb = await openDB<MawterDB>(oldName)
+    oldDb = await openDB<OdoJournalDB>(oldName)
     const storeNames = Array.from(oldDb.objectStoreNames).filter(isLocalStore)
     if (storeNames.length === 0) {
       return
     }
     copied = true
-    newDb = await openDB<MawterDB>(newName, LOCAL_DB_VERSION, { upgrade })
+    newDb = await openDB<OdoJournalDB>(newName, LOCAL_DB_VERSION, { upgrade })
     for (const storeName of storeNames) {
       const rows = await oldDb.getAll(storeName)
       if (rows.length === 0) {
@@ -286,8 +287,8 @@ async function copyLegacyDatabase(
 }
 
 function migrateLegacyDatabase(name: string): Promise<void> {
-  const oldName = legacyDatabaseName(name)
-  if (!oldName) {
+  const oldNames = legacyDatabaseNames(name)
+  if (oldNames.length === 0) {
     return Promise.resolve()
   }
   const existing = legacyMigrations.get(name)
@@ -296,7 +297,12 @@ function migrateLegacyDatabase(name: string): Promise<void> {
   }
   const work = (async () => {
     const names = await listDatabaseNames()
-    if (!names || !names.has(oldName) || names.has(name)) {
+    if (!names || names.has(name)) {
+      return
+    }
+    // Prefer the most recent former name when more than one legacy DB exists.
+    const oldName = oldNames.find((candidate) => names.has(candidate))
+    if (!oldName) {
       return
     }
     try {
@@ -318,13 +324,13 @@ function migrateLegacyDatabase(name: string): Promise<void> {
 /** Open (or reuse) the IndexedDB database for the current workspace. */
 export function openLocalDatabase(
   name: string = currentDatabaseName(),
-): Promise<IDBPDatabase<MawterDB>> {
+): Promise<IDBPDatabase<OdoJournalDB>> {
   const existing = connections.get(name)
   if (existing) {
     return existing
   }
   const promise = migrateLegacyDatabase(name).then(() =>
-    openDB<MawterDB>(name, LOCAL_DB_VERSION, {
+    openDB<OdoJournalDB>(name, LOCAL_DB_VERSION, {
       upgrade,
       blocked() {
         // A stale connection in another tab must not wedge writes here.
@@ -364,13 +370,13 @@ export async function deleteLocalDatabase(
   name: string = currentDatabaseName(),
 ): Promise<void> {
   await closeLocalDatabase(name)
-  const legacyName = legacyDatabaseName(name)
+  const legacyNames = legacyDatabaseNames(name)
   try {
     await deleteDB(name)
   } catch {
     // Deleting a database that does not exist is a no-op.
   }
-  if (legacyName) {
+  for (const legacyName of legacyNames) {
     try {
       await deleteDB(legacyName)
     } catch {
@@ -392,7 +398,7 @@ export async function clearLocalDatabase(
 }
 
 /**
- * Test helper: close and delete every Mawter workspace database. Browser
+ * Test helper: close and delete every OdoJournal workspace database. Browser
  * tests use fake-indexeddb, whose `databases()` support mirrors the web API.
  */
 export async function deleteAllLocalDatabases(): Promise<void> {
@@ -405,6 +411,7 @@ export async function deleteAllLocalDatabases(): Promise<void> {
     }
   }
   connections.clear()
+  legacyMigrations.clear()
 
   if (
     typeof indexedDB === 'undefined' ||
@@ -426,7 +433,7 @@ export async function deleteAllLocalDatabases(): Promise<void> {
         const name = database.name
         return (
           name?.startsWith(LOCAL_DB_PREFIX) ||
-          name?.startsWith(LEGACY_DB_PREFIX)
+          LEGACY_DB_PREFIXES.some((prefix) => name?.startsWith(prefix))
         )
       })
       .map((database) => deleteDB(database.name as string)),

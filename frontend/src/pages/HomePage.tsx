@@ -29,7 +29,7 @@ import { buildStatSeries, buildStats, aggregateSeries } from '../stats'
 import { formatNumber, formatOdometer, volumeUnitLabel } from '../units'
 import { useUnits } from '../units-context'
 
-const ACTIVE_VEHICLE_KEY = 'mawter.activeVehicle'
+const ACTIVE_VEHICLE_KEY = 'odojournal.activeVehicle'
 
 const EMPTY_FILL_UPS: FillUp[] = []
 const EMPTY_MAINTENANCE: MaintenanceRecord[] = []
@@ -238,7 +238,7 @@ export function HomePage({ active = true }: Props) {
   return (
     <section className="page home">
       <header className="home__header" data-walkthrough="home-overview">
-        <h1>Mawter</h1>
+        <h1>OdoJournal</h1>
         <span className="home__header-actions">
           <SearchLink compact />
           <ConnectivityBadge />

@@ -154,12 +154,12 @@ describe('applyConflictResolution', () => {
       .spyOn(queryClient, 'invalidateQueries')
       .mockResolvedValue(undefined)
     const localWrite = vi.fn()
-    window.addEventListener('mawter:local-write', localWrite)
+    window.addEventListener('odojournal:local-write', localWrite)
 
     try {
       await applyConflictResolution(conflict(), resolution())
     } finally {
-      window.removeEventListener('mawter:local-write', localWrite)
+      window.removeEventListener('odojournal:local-write', localWrite)
     }
 
     expect(await db.get('vehicles', VEHICLE_ID)).toMatchObject({

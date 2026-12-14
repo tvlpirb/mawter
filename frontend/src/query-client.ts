@@ -45,10 +45,10 @@ function makePersister(key: string) {
 
 /** Persisted cache keys are scoped per workspace so accounts never mix. */
 export function queryCacheKey(userId: string | null): string {
-  return `mawter.queryCache.${userId ?? 'anonymous'}`
+  return `odojournal.queryCache.${userId ?? 'anonymous'}`
 }
 
-export const LOCAL_QUERY_CACHE_KEY = 'mawter.queryCache.local'
+export const LOCAL_QUERY_CACHE_KEY = 'odojournal.queryCache.local'
 
 const PERSISTED_QUERY_ROOTS = new Set([
   'vehicles',

@@ -1,4 +1,4 @@
-export const WALKTHROUGH_STORAGE_KEY = 'mawter.walkthrough.v1'
+export const WALKTHROUGH_STORAGE_KEY = 'odojournal.walkthrough.v1'
 
 export type WalkthroughStatus = 'pending' | 'done'
 

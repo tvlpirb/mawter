@@ -122,7 +122,13 @@ export async function forceRefresh(): Promise<void> {
       const keys = await caches.keys()
       await Promise.all(
         keys
-          .filter((key) => key.startsWith('workbox-') || key.startsWith('mawter-'))
+          .filter(
+            (key) =>
+              key.startsWith('workbox-') ||
+              key.startsWith('odojournal-') ||
+              key.startsWith('mawter-') ||
+              key.startsWith('driveiq-'),
+          )
           .map((key) => caches.delete(key)),
       )
     }

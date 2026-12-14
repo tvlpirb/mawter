@@ -147,7 +147,7 @@ describe('LinkWorkspaceGate', () => {
 
     render(<LinkWorkspaceGate onCancel={vi.fn()} onLinked={vi.fn()} />)
 
-    window.dispatchEvent(new Event('mawter:unauthorized'))
+    window.dispatchEvent(new Event('odojournal:unauthorized'))
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
   })
 })

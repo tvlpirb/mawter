@@ -39,7 +39,7 @@ type LogTab = 'fuel' | 'maintenance'
 type Exporting = 'csv' | 'fuel-pdf' | 'service-pdf' | null
 
 function logTabKey(vehicleId: string | undefined): string {
-  return `mawter.vehicleLogTab.${vehicleId ?? 'unknown'}`
+  return `odojournal.vehicleLogTab.${vehicleId ?? 'unknown'}`
 }
 
 function loadLogTab(vehicleId: string | undefined): LogTab {

@@ -15,7 +15,7 @@ dist
 .env
 .env.local
 .env.*.local
-deploy/mawter.env
+deploy/odojournal.env
 deploy/build.env
 
 # SQLite / local runtime data

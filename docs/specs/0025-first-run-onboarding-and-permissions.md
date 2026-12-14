@@ -7,7 +7,7 @@
 
 ## Problem
 
-A new install lands on Home with no explanation of what Mawter does, where the
+A new install lands on Home with no explanation of what OdoJournal does, where the
 data lives, or what to do first. Users can also miss the browser's persistent
 storage state: the browser may silently evict local records, and the current
 request button is buried in a local-only Settings section. There is no way to
@@ -35,7 +35,7 @@ the tour should always be possible from Settings.
 
 ## Non-goals
 
-- Notifications, camera, microphone, or location permissions. Mawter has no
+- Notifications, camera, microphone, or location permissions. OdoJournal has no
   feature that uses them today.
 - Server-side onboarding state or cross-device tutorial completion.
 - Analytics or tracking of onboarding steps.
@@ -61,7 +61,7 @@ the tour should always be possible from Settings.
   `/vehicles/new?onboarding=1`.
 - [x] The vehicle form in onboarding mode is titled **Add your first vehicle**
   and still creates through the normal repository/mutation path.
-- [x] Completion is persisted under `mawter.onboarding.v1`; the tour does not
+- [x] Completion is persisted under `odojournal.onboarding.v1`; the tour does not
   return on the next launch.
 
 **Storage protection**
@@ -101,7 +101,7 @@ None. This is client-only; `docs/openapi.yaml` is unchanged.
 ## Data and migration notes
 
 - No Alembic migration.
-- Add `mawter.onboarding.v1` in `localStorage` with value `done`. It is
+- Add `odojournal.onboarding.v1` in `localStorage` with value `done`. It is
   device/workspace-agnostic for now and is not synced.
 - Existing data is detected with the repository's `hasLocalData()` check; a
   positive result writes the completion flag automatically.

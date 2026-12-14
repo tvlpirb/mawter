@@ -121,7 +121,7 @@ walkthrough that points at the real controls once there is a vehicle to use.
 
 - [x] Settings shows **Replay walkthrough** in local and account modes; it
       starts at step 1 and returns to Settings when finished or skipped.
-- [x] Completion is stored under `mawter.walkthrough.v1` (values `pending` and
+- [x] Completion is stored under `odojournal.walkthrough.v1` (values `pending` and
       `done`); replay does not reset the first-run welcome flag.
 - [x] The walkthrough is covered by unit/component tests and leaves existing
       onboarding, navigation, and settings tests green.
@@ -134,7 +134,7 @@ None. This is client-only and needs no `docs/openapi.yaml` change.
 
 No Alembic migration. Add a device-local key:
 
-- `mawter.walkthrough.v1` — `pending` when the welcome is completed, `done`
+- `odojournal.walkthrough.v1` — `pending` when the welcome is completed, `done`
   when the walkthrough is finished, skipped, or the welcome itself is skipped.
   An absent key means the workspace is not eligible for the automatic tour
   (existing users).
@@ -142,7 +142,7 @@ No Alembic migration. Add a device-local key:
   The tour starts when the shell sees `pending` and the workspace has at least
   one vehicle, then writes `done` on finish or skip.
 - Replay is manual and does not require or change `pending`.
-- While the tour is active, keep a `mawter.walkthrough.session` record in
+- While the tour is active, keep a `odojournal.walkthrough.session` record in
   `sessionStorage` with the draft entity/id/vehicle references. Repository
   create calls consult the tutorial session and skip `enqueueOp` while writing
   the normal local row; edits and deletes are untouched.
@@ -152,7 +152,7 @@ No Alembic migration. Add a device-local key:
 - On app start, a leftover session with drafts (abandoned tour) is cleaned
   before normal use. No database schema change is needed; drafts are ordinary
   local rows identified by the session list.
-- The existing `mawter.onboarding.v1` flag and the storage-permission helper are
+- The existing `odojournal.onboarding.v1` flag and the storage-permission helper are
   unchanged.
 
 ## Verification

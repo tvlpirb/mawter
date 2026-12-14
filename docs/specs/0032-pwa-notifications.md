@@ -8,9 +8,9 @@
 
 ## Problem
 
-Reminders and their due state are only visible when someone opens Mawter. A due
+Reminders and their due state are only visible when someone opens OdoJournal. A due
 or overdue service is easy to miss on a phone, and a weekly summary of the
-garage requires remembering to check the app. Mawter has no browser push,
+garage requires remembering to check the app. OdoJournal has no browser push,
 service-worker notification handlers, or email delivery.
 
 ## Goals

@@ -1,7 +1,7 @@
 import { currencyPrefix } from './currency'
 
 export type UnitSystem = 'metric' | 'imperial'
-const STORAGE_KEY = 'mawter.units'
+const STORAGE_KEY = 'odojournal.units'
 const KILOMETERS_PER_MILE = 1.609344
 
 /** Read the app-wide unit preference (metric when unset or unavailable). */

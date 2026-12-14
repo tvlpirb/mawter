@@ -34,7 +34,7 @@ SessionDependency = Annotated[Session, Depends(get_session)]
 
 
 class ClerkWebhookEvent(BaseModel):
-    """The subset of a Clerk webhook delivery that Mawter handles."""
+    """The subset of a Clerk webhook delivery that OdoJournal handles."""
 
     model_config = ConfigDict(extra="ignore")
 

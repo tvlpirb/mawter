@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.models import InviteCode, RegistrationSettings, utcnow
 
-INVITE_HEADER = "X-Mawter-Invite-Code"
+INVITE_HEADER = "X-OdoJournal-Invite-Code"
+# Accepted during the staged rename while older PWAs may still be cached.
+LEGACY_INVITE_HEADER = "X-Mawter-Invite-Code"
 INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 INVITE_GROUPS = 4
 INVITE_GROUP_SIZE = 4

@@ -10,7 +10,7 @@
 `get_current_user` provisions a local account just in time for any Clerk
 identity that presents a valid token (ADR 0012). That is convenient for a
 single-user install but means anyone who can complete the provider's sign-up
-gets a Mawter account, storage quota, and sync access.
+gets an OdoJournal account, storage quota, and sync access.
 
 The owner wants an admin to be able to close registration while keeping
 existing accounts working, and to invite a specific person with a single-use
@@ -34,7 +34,7 @@ without an account.
 - For an unseen provider subject:
   - If registration is enabled, provision the account as before.
   - If registration is disabled, require a valid code in the optional
-    `X-Mawter-Invite-Code` header on the first authenticated request
+    `X-OdoJournal-Invite-Code` header on the first authenticated request
     (`GET /api/v1/me` is the client bootstrap). Without one, return 403 and
     create nothing.
   - Consume the code and create the user in one transaction, with the code
@@ -42,14 +42,14 @@ without an account.
 - Keep the first-account legacy-vehicle adoption rule, including for accounts
   provisioned with an invite.
 - Treat Clerk's own sign-up availability as a deployment concern. The app gate
-  controls Mawter accounts, data, and sync; provider-level invitations can be
+  controls OdoJournal accounts, data, and sync; provider-level invitations can be
   enabled later without changing this model.
 
 ## Consequences
 
-- Admins control who can create a Mawter account and therefore who can sync.
+- Admins control who can create an OdoJournal account and therefore who can sync.
   Existing accounts are never locked out by the toggle.
-- A Clerk identity can still exist without a Mawter account. The invite screen
+- A Clerk identity can still exist without an OdoJournal account. The invite screen
   explains the state, but fully closing provider sign-up requires Clerk
   dashboard configuration.
 - Invite codes are bearer secrets copied out of band. They are stored in

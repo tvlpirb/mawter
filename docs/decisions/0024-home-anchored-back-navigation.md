@@ -23,7 +23,7 @@ history model that produced the bouncing.
 - Keep the Home and Vehicles roots mounted and hidden when inactive; Activity
   and Settings follow once their screens are ready. Their scroll, filters, and
   loaded data survive switches.
-- Remember each tab's deepest route in `sessionStorage` (`mawter.tabPath`), so
+- Remember each tab's deepest route in `sessionStorage` (`odojournal.tabPath`), so
   tapping a tab returns to the level the user left it at.
 - In-tab navigation (detail and form screens) pushes, and back pops it.
 - Leaving Home pushes the first tab entry, so Home stays underneath. Every

@@ -1,6 +1,6 @@
 import type { AppAccount } from './auth-context'
 
-const STORAGE_KEY = 'mawter.account.v1'
+const STORAGE_KEY = 'odojournal.account.v1'
 
 /** Last signed-in account, used to open the local workspace while offline. */
 export function loadCachedAccount(): AppAccount | null {

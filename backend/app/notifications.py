@@ -231,17 +231,17 @@ def _digest_payload(
         lines.append("Nothing due right now.")
 
     if weekly:
-        title = "Mawter weekly summary"
+        title = "OdoJournal weekly summary"
     elif due:
-        title = f"Mawter: {len(due)} service{'s' if len(due) != 1 else ''} due"
+        title = f"OdoJournal: {len(due)} service{'s' if len(due) != 1 else ''} due"
     else:
-        title = "Mawter service digest"
+        title = "OdoJournal service digest"
 
     return {
         "title": title,
         "body": "\n".join(lines),
         "url": "/service",
-        "tag": f"mawter-digest-{today.isoformat()}",
+        "tag": f"odojournal-digest-{today.isoformat()}",
     }
 
 
@@ -481,10 +481,10 @@ def send_test_notification(
     stored = _stored_user(session, user)
     subscriptions = _subscriptions(session, stored)
     payload = {
-        "title": "Mawter notifications are working",
+        "title": "OdoJournal notifications are working",
         "body": "You will receive maintenance digests at your chosen local hour.",
         "url": "/settings",
-        "tag": "mawter-test",
+        "tag": "odojournal-test",
     }
     push_count = _send_push(session, subscriptions, payload, settings)
     email_sent = _send_email(stored, payload, settings)

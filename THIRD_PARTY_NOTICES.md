@@ -1,6 +1,6 @@
 # Third-party notices
 
-The items below are not covered by the Mawter Source-Available License in
+The items below are not covered by the OdoJournal Source-Available License in
 [`LICENSE`](LICENSE). They remain under the licenses stated here and in the
 license files beside them.
 
@@ -37,7 +37,7 @@ The separate CC-BY-NC 2004 Civic model is not included in this project.
 ## Bundled attachment libraries
 
 Local attachments load these libraries lazily in the browser. They remain
-under their own licenses and are not covered by the Mawter Source-Available
+under their own licenses and are not covered by the OdoJournal Source-Available
 License.
 
 - **`pdfjs-dist` 4.10.38** (PDF.js) — Apache-2.0. Renders PDF attachments to
@@ -57,7 +57,7 @@ licensing before distribution.
 
 Vehicle history PDFs are generated lazily in the browser. These libraries and
 the embedded font remain under their own licenses and are not covered by the
-Mawter Source-Available License.
+OdoJournal Source-Available License.
 
 - **`jspdf` 4.2.1** — MIT. Builds the client-side PDF documents. License text:
   `frontend/public/licenses/jspdf-MIT.txt`.

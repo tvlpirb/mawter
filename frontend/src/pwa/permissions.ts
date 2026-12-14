@@ -5,7 +5,7 @@ export type AppPermissionResult = {
 }
 
 /**
- * Request the browser permissions Mawter currently needs.
+ * Request the browser permissions OdoJournal currently needs.
  *
  * Persistent storage is part of the shared Settings/onboarding Fix action.
  * Notification permission is requested separately when the user explicitly

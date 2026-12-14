@@ -105,7 +105,7 @@ def test_invite_provisions_once_and_marks_the_code_used(
     _sign_in_as_claims(app, "invited", "invited@example.com")
     # Input normalization: lowercase, no dashes.
     messy_code = invite["code"].replace("-", "").lower()
-    response = client.get("/api/v1/me", headers={"X-Mawter-Invite-Code": messy_code})
+    response = client.get("/api/v1/me", headers={"X-OdoJournal-Invite-Code": messy_code})
 
     assert response.status_code == 200, response.text
     invited = response.json()
@@ -118,11 +118,30 @@ def test_invite_provisions_once_and_marks_the_code_used(
     _sign_in_as_claims(app, "second", "second@example.com")
     replay = client.get(
         "/api/v1/me",
-        headers={"X-Mawter-Invite-Code": invite["code"]},
+        headers={"X-OdoJournal-Invite-Code": invite["code"]},
     )
     assert replay.status_code == 403
     with app.state.session_factory() as session:
         assert session.scalar(select(User).where(User.provider_subject == "second")) is None
+
+
+def test_legacy_invite_header_still_provisions_an_account(
+    app: FastAPI,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+) -> None:
+    client, _admin = _admin_client(app, make_user, act_as)
+    client.patch("/api/v1/admin/registration", json={"registration_enabled": False})
+    invite = _create_invite(client)
+
+    _sign_in_as_claims(app, "legacy-header", "legacy-header@example.com")
+    response = client.get(
+        "/api/v1/me",
+        headers={"X-Mawter-Invite-Code": invite["code"]},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["email"] == "legacy-header@example.com"
 
 
 def test_invalid_and_revoked_codes_are_rejected(
@@ -135,7 +154,7 @@ def test_invalid_and_revoked_codes_are_rejected(
     invite = _create_invite(client)
 
     _sign_in_as_claims(app, "bogus", "bogus@example.com")
-    bad = client.get("/api/v1/me", headers={"X-Mawter-Invite-Code": "NOT-A-REAL-CODE"})
+    bad = client.get("/api/v1/me", headers={"X-OdoJournal-Invite-Code": "NOT-A-REAL-CODE"})
     assert bad.status_code == 403
 
     act_as(admin)
@@ -143,7 +162,7 @@ def test_invalid_and_revoked_codes_are_rejected(
     assert revoked.status_code == 204
 
     _sign_in_as_claims(app, "revoked-user", "revoked@example.com")
-    response = client.get("/api/v1/me", headers={"X-Mawter-Invite-Code": invite["code"]})
+    response = client.get("/api/v1/me", headers={"X-OdoJournal-Invite-Code": invite["code"]})
     assert response.status_code == 403
     with app.state.session_factory() as session:
         assert session.scalar(select(User).where(User.provider_subject == "revoked-user")) is None
@@ -207,7 +226,7 @@ def test_registration_state_and_invite_lifecycle(
     invite = _create_invite(client)
     _sign_in_as_claims(app, "lifecycle", "lifecycle@example.com")
     assert (
-        client.get("/api/v1/me", headers={"X-Mawter-Invite-Code": invite["code"]}).status_code
+        client.get("/api/v1/me", headers={"X-OdoJournal-Invite-Code": invite["code"]}).status_code
         == 200
     )
 
@@ -252,7 +271,7 @@ def test_first_account_with_an_invite_claims_legacy_vehicles(app: FastAPI) -> No
     client = _client(app)
     response = client.get(
         "/api/v1/vehicles?status=all",
-        headers={"X-Mawter-Invite-Code": code},
+        headers={"X-OdoJournal-Invite-Code": code},
     )
 
     assert response.status_code == 200, response.text

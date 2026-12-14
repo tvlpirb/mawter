@@ -6,10 +6,10 @@
 set -euo pipefail
 umask 077
 
-MAWTER_ROOT="${MAWTER_ROOT:-$HOME/containers/mawter}"
-DATA_DIR="${MAWTER_DATA_DIR:-$MAWTER_ROOT/data}"
-BACKUP_DIR="${MAWTER_BACKUP_DIR:-$MAWTER_ROOT/backups}"
-KEEP_DAYS="${MAWTER_BACKUP_KEEP_DAYS:-14}"
+ODOJOURNAL_ROOT="${ODOJOURNAL_ROOT:-$HOME/containers/odojournal}"
+DATA_DIR="${ODOJOURNAL_DATA_DIR:-$ODOJOURNAL_ROOT/data}"
+BACKUP_DIR="${ODOJOURNAL_BACKUP_DIR:-$ODOJOURNAL_ROOT/backups}"
+KEEP_DAYS="${ODOJOURNAL_BACKUP_KEEP_DAYS:-14}"
 
 command -v sqlite3 >/dev/null || {
   echo "error: sqlite3 is required" >&2
@@ -24,9 +24,9 @@ command -v sqlite3 >/dev/null || {
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 
-if [[ -f "$DATA_DIR/mawter.db" ]]; then
-  sqlite3 "$DATA_DIR/mawter.db" ".backup '$BACKUP_DIR/mawter-$STAMP.db'"
-  echo "database: $BACKUP_DIR/mawter-$STAMP.db"
+if [[ -f "$DATA_DIR/odojournal.db" ]]; then
+  sqlite3 "$DATA_DIR/odojournal.db" ".backup '$BACKUP_DIR/odojournal-$STAMP.db'"
+  echo "database: $BACKUP_DIR/odojournal-$STAMP.db"
 fi
 
 if [[ -d "$DATA_DIR/attachments" ]]; then
@@ -35,7 +35,7 @@ if [[ -d "$DATA_DIR/attachments" ]]; then
 fi
 
 find "$BACKUP_DIR" -maxdepth 1 -type f \
-  \( -name 'mawter-*.db' -o -name 'attachments-*.tar.gz' \) \
+  \( -name 'odojournal-*.db' -o -name 'attachments-*.tar.gz' \) \
   -mtime "+$KEEP_DAYS" -delete
 
 echo "local backups older than $KEEP_DAYS days were pruned"

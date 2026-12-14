@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Mawter API
+  title: OdoJournal API
   version: 1.11.0
   description: |
-    Contract for the Mawter backend. This document is the authoritative,
+    Contract for the OdoJournal backend. This document is the authoritative,
     hand-written description of the HTTP API. It covers health, accounts,
     vehicles, fill-ups, maintenance, and the incremental sync endpoints.
 servers:
@@ -122,13 +122,14 @@ paths:
       tags:
         - account
       parameters:
-        - name: X-Mawter-Invite-Code
+        - name: X-OdoJournal-Invite-Code
           in: header
           required: false
           description: |
             Single-use registration code supplied by an administrator. Only
             consulted for a verified user who has no local account while
-            registration is closed.
+            registration is closed. The legacy X-Mawter-Invite-Code header is
+            also accepted while existing PWAs are updated.
           schema:
             type: string
       responses:

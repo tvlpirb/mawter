@@ -4,7 +4,7 @@ Guidance for working in this repository.
 
 ## What this is
 
-Mawter is a multi-user car logger (fuel fill-ups for one or more vehicles,
+OdoJournal is a multi-user car logger (fuel fill-ups for one or more vehicles,
 with statistics and Fuelio-compatible import/export). Accounts are handled by
 Clerk for account workspaces; a local workspace needs no account. Every
 `/api/v1` request is authenticated and data is scoped to the caller. The
@@ -74,7 +74,7 @@ cp .env.example .env
   with `python3 scripts/version.py set X.Y.Z`, then update `CHANGELOG.md` and
   tag the release `vX.Y.Z`. `./scripts/check.sh` verifies consistency (ADR
   0014).
-- **Licensing.** Mawter is source-available and proprietary, not open source.
+- **Licensing.** OdoJournal is source-available and proprietary, not open source.
   The root `LICENSE` governs the repository, `CONTRIBUTING.md` sets the inbound
   contribution grant, and third-party components keep their own terms in
   `THIRD_PARTY_NOTICES.md` and the license files beside them (ADR 0023). Do
@@ -90,7 +90,7 @@ cp .env.example .env
   scripts. Until a registry exists, the host builds tagged images from a clean
   git ref (default `origin/master`, or a pinned tag/SHA); never deploy from a
   dirty checkout. SQLite and attachments live
-  under `$HOME/containers/mawter/data`, the API is unpublished, migrations run
+  under `$HOME/containers/odojournal/data`, the API is unpublished, migrations run
   explicitly before restart, and only one API replica is valid (ADR 0029,
   spec 0024).
 - **Path-filtered CI.** `backend-ci.yml` runs for `backend/**`,
@@ -115,7 +115,7 @@ cp .env.example .env
   singleton (a missing row means registration is enabled) and `invite_codes`
   stores single-use codes. Admins manage both from `/admin`. `get_current_user`
   provisions an unseen provider subject only when registration is open or the
-  first request carries a valid `X-Mawter-Invite-Code`; existing accounts and
+  first request carries a valid `X-OdoJournal-Invite-Code`; existing accounts and
   the local workspace bypass the gate. The frontend account access gate must
   succeed before the sync engine starts (ADR 0026, spec 0022).
 - **Account lifecycle webhooks.** `POST /webhooks/clerk` is top-level and
@@ -158,7 +158,7 @@ cp .env.example .env
   creates and updates these files and indexes rather than asking the user to
   hand-edit them. Keep them short and update `docs/openapi.yaml` alongside any
   API change.
-- **First-run onboarding.** `mawter.onboarding.v1` in localStorage marks the
+- **First-run onboarding.** `odojournal.onboarding.v1` in localStorage marks the
   guided tour done. `OnboardingGate` sends a workspace with no local data to
   `/welcome`; existing local data auto-completes it. The guide previews core
   features and a static sample dashboard (never persisted), offers persistent
@@ -167,7 +167,7 @@ cp .env.example .env
   `StoragePermission` component; only persistent storage is requested today
   (spec 0025).
 - **Local-first workspace and sync.** First launch chooses a local workspace or
-  an account and stores the choice under `mawter.workspace`. Local mode must
+  an account and stores the choice under `odojournal.workspace`. Local mode must
   not initialise Clerk or call the API; reads and writes go through
   `frontend/src/data/repository.ts`, backed by the `idb` stores in
   `frontend/src/local/`. Signed-in account mode uses the existing REST path

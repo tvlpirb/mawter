@@ -1,23 +1,50 @@
 # Production deployment
 
-Mawter runs as two rootless Podman Quadlets on one Arch Linux host:
+OdoJournal runs as two rootless Podman Quadlets on one Arch Linux host:
 
 ```text
 Internet
   │  https://mawter.skrollr.com
   ▼
-Nginx Proxy Manager (TLS) ── http://<host>:8088 ──► mawter-web (Caddy)
+Nginx Proxy Manager (TLS) ── http://<host>:8088 ──► odojournal-web (Caddy)
                                                       ├─ /             static PWA
                                                       └─ /api, /health,
-                                                         /webhooks     mawter-api:8000
+                                                         /webhooks     odojournal-api:8000
                                                                          │
-                                                              $HOME/containers/mawter/data
-                                                              ├─ mawter.db
+                                                              $HOME/containers/odojournal/data
+                                                              ├─ odojournal.db
                                                               └─ attachments/
 ```
 
 Only the web container publishes a host port. The API stays on the private
-`mawter` Podman network.
+`odojournal` Podman network.
+
+## Renaming an existing Mawter host
+
+The production hostname remains `mawter.skrollr.com` until the staged domain
+cutover (ADR 0032). Container, network, unit, env, and data names have moved
+from `mawter` to `odojournal`. To migrate an existing host:
+
+1. Stop the old stack and backup timer:
+   `systemctl --user disable --now mawter-backup.timer mawter-api mawter-web`.
+2. Move the data and configuration directories:
+   `mv "$HOME/containers/mawter" "$HOME/containers/odojournal"`;
+   `mv "$HOME/containers/odojournal/data/mawter.db" "$HOME/containers/odojournal/data/odojournal.db"`;
+   `mv "$HOME/.config/mawter" "$HOME/.config/odojournal"`;
+   rename `mawter.env` to `odojournal.env`. Update `DATABASE_URL` to
+   `sqlite:////data/odojournal.db`; keep `CORS_ORIGINS` and Clerk/domain values
+   on `mawter` until the domain cutover.
+3. Remove the old units, containers, network, and Quadlet files:
+   `rm -f "$HOME/.config/containers/systemd/mawter-api.container" "$HOME/.config/containers/systemd/mawter-web.container" "$HOME/.config/containers/systemd/mawter.network"`;
+   `podman rm -f mawter-api mawter-web`; `podman network rm mawter`; remove the
+   old `mawter-backup` user service/timer files.
+4. Install the new `odojournal-backup` service/timer using the commands below,
+   then run `./deploy/odojournal-deploy`.
+
+If you overrode `MAWTER_ROOT`, `MAWTER_DATA_DIR`, `MAWTER_BACKUP_DIR`,
+`MAWTER_ENV_FILE`, `MAWTER_BUILD_ENV_FILE`, `MAWTER_QUADLET_DIR`, or
+`MAWTER_WEB_PORT`, rename those overrides to the matching `ODOJOURNAL_*`
+variables.
 
 ## Host prerequisites
 
@@ -33,27 +60,27 @@ Create the runtime paths and source checkout under your home. No `/srv` or
 root-owned directory is required:
 
 ```bash
-mkdir -p "$HOME/containers/mawter"/{src,data,backups}
-mkdir -p "$HOME/containers/mawter/data/attachments"
-mkdir -p "$HOME/.config/mawter"
+mkdir -p "$HOME/containers/odojournal"/{src,data,backups}
+mkdir -p "$HOME/containers/odojournal/data/attachments"
+mkdir -p "$HOME/.config/odojournal"
 
-git clone git@github.com:tvlpirb/mawter.git "$HOME/containers/mawter/src"
-cd "$HOME/containers/mawter/src"
+git clone git@github.com:tvlpirb/mawter.git "$HOME/containers/odojournal/src"
+cd "$HOME/containers/odojournal/src"
 ```
 
-The scripts default to `$HOME/containers/mawter` for data and backups. If the
+The scripts default to `$HOME/containers/odojournal` for data and backups. If the
 checkout lives elsewhere, run the deploy script from that checkout; the runtime
-root stays under your home unless you override `MAWTER_ROOT`,
-`MAWTER_DATA_DIR`, or `MAWTER_BACKUP_DIR`.
+root stays under your home unless you override `ODOJOURNAL_ROOT`,
+`ODOJOURNAL_DATA_DIR`, or `ODOJOURNAL_BACKUP_DIR`.
 
 ## Configuration
 
 Create the runtime environment file:
 
 ```bash
-cp deploy/mawter.env.example "$HOME/.config/mawter/mawter.env"
-chmod 600 "$HOME/.config/mawter/mawter.env"
-$EDITOR "$HOME/.config/mawter/mawter.env"
+cp deploy/odojournal.env.example "$HOME/.config/odojournal/odojournal.env"
+chmod 600 "$HOME/.config/odojournal/odojournal.env"
+$EDITOR "$HOME/.config/odojournal/odojournal.env"
 ```
 
 At minimum set:
@@ -61,7 +88,7 @@ At minimum set:
 - `CLERK_ISSUER` from the Clerk production instance's API keys page.
 - `CLERK_WEBHOOK_SECRET` from the Clerk webhook endpoint.
 - `ADMIN_USER_IDS` with your Clerk user ID (Settings shows **Account ID**).
-- `DATABASE_URL=sqlite:////data/mawter.db`.
+- `DATABASE_URL=sqlite:////data/odojournal.db`.
 - `ATTACHMENT_STORAGE_DIR=/data/attachments`.
 - `CORS_ORIGINS=https://mawter.skrollr.com`.
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` from
@@ -75,9 +102,9 @@ At minimum set:
 Create the public web build file:
 
 ```bash
-cp deploy/build.env.example "$HOME/.config/mawter/build.env"
-chmod 600 "$HOME/.config/mawter/build.env"
-$EDITOR "$HOME/.config/mawter/build.env"
+cp deploy/build.env.example "$HOME/.config/odojournal/build.env"
+chmod 600 "$HOME/.config/odojournal/build.env"
+$EDITOR "$HOME/.config/odojournal/build.env"
 ```
 
 `VITE_API_BASE_URL=/` must stay relative. Set
@@ -116,7 +143,7 @@ instance for `mawter.skrollr.com`. Users and keys do not transfer between them.
    CAA records, allow Clerk's certificate authority or verification will fail.
 2. **Configure sign-in.** Choose the providers you want (email/password,
    Google, etc.) and complete any email verification or sender-domain setup
-   Clerk requests. Keep Clerk sign-ups available: Mawter's registration toggle
+   Clerk requests. Keep Clerk sign-ups available: OdoJournal's registration toggle
    and invite codes are enforced by the app, but a person still needs a Clerk
    identity before they can reach the invite screen.
 
@@ -139,9 +166,9 @@ instance for `mawter.skrollr.com`. Users and keys do not transfer between them.
    origin/redirect URL. Add social/OAuth callback URLs if Clerk asks for them.
    Do not point the production instance at `localhost`.
 4. **Copy the API values** from Clerk's API keys page:
-   - Publishable key (`pk_live_...`) → `~/.config/mawter/build.env`
+   - Publishable key (`pk_live_...`) → `~/.config/odojournal/build.env`
    - Issuer (for example `https://clerk.mawter.skrollr.com`) →
-     `CLERK_ISSUER` in `~/.config/mawter/mawter.env`
+     `CLERK_ISSUER` in `~/.config/odojournal/odojournal.env`
    - Leave `CLERK_JWKS_URL` empty unless Clerk gives you a custom JWKS URL.
    The backend never needs the Clerk secret key.
 5. **Create the webhook** under Clerk's webhooks configuration:
@@ -158,7 +185,7 @@ instance for `mawter.skrollr.com`. Users and keys do not transfer between them.
    for invitees; the app blocks account creation until they redeem a code.
 8. **Test the lifecycle.** Change your display name or email in Clerk; the
    webhook should update the admin list. Delete a throwaway Clerk user; its
-   Mawter account and data should disappear, and no new account should be
+   OdoJournal account and data should disappear, and no new account should be
    created by an old token. Check Clerk's webhook delivery log if either test
    fails.
 
@@ -237,14 +264,14 @@ never chosen implicitly; pass one only when you mean to pin a release. The
 checkout must contain this `deploy/` directory, so push the commit first:
 
 ```bash
-cd "$HOME/containers/mawter/src"
-./deploy/mawter-deploy
+cd "$HOME/containers/odojournal/src"
+./deploy/odojournal-deploy
 ```
 
 To pin a release instead:
 
 ```bash
-./deploy/mawter-deploy vX.Y.Z
+./deploy/odojournal-deploy vX.Y.Z
 ```
 
 The script:
@@ -253,10 +280,10 @@ The script:
    origin, and checks out the head of the remote's default branch or the
    explicitly requested tag/SHA. It prints the resolved ref and commit before
    building.
-2. Builds tagged `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>`
+2. Builds tagged `odojournal-api:<version>-<sha>` and `odojournal-web:<version>-<sha>`
    images while the current containers keep running.
 3. Stops the API, backs up SQLite and attachments to
-   `$HOME/containers/mawter/backups`, and runs `alembic upgrade head` with the
+   `$HOME/containers/odojournal/backups`, and runs `alembic upgrade head` with the
    new API image.
 4. Renders the Quadlets into `~/.config/containers/systemd`, reloads systemd,
    and restarts both services. Quadlet is a generator, so the `[Install]`
@@ -277,8 +304,8 @@ configuration; combined with lingering, the stack returns after logout/reboot.
 ## Updates
 
 ```bash
-cd "$HOME/containers/mawter/src"
-./deploy/mawter-deploy
+cd "$HOME/containers/odojournal/src"
+./deploy/odojournal-deploy
 ```
 
 This deploys the head of the remote's default branch. Pass a tag or commit SHA
@@ -287,7 +314,7 @@ hotfixes. The previous images remain available locally. Do not run a deploy
 from a dirty or hand-edited checkout.
 
 The web build records the deployed commit (`VITE_BUILD_SHA`) and Settings →
-About shows `Mawter <version> · build <sha>`, so you can confirm which build a
+About shows `OdoJournal <version> · build <sha>`, so you can confirm which build a
 device is actually running. The service worker uses `skipWaiting` and
 `clientsClaim`, and the client re-checks for updates when the app is focused,
 resumed, or reconnects. A new build therefore activates and reloads an open
@@ -300,7 +327,7 @@ their next resume. `sw.js`, `index.html`, and the manifest are served
 Re-deploy the previous tag or commit:
 
 ```bash
-./deploy/mawter-deploy <previous-tag-or-sha>
+./deploy/odojournal-deploy <previous-tag-or-sha>
 ```
 
 This rebuilds the previous images and runs its migration history. If the new
@@ -308,11 +335,11 @@ release made an incompatible schema change, stop the API and restore the
 pre-deploy database backup before starting the old version:
 
 ```bash
-systemctl --user stop mawter-api
-cp "$HOME/containers/mawter/backups/mawter-<stamp>.db" "$HOME/containers/mawter/data/mawter.db"
+systemctl --user stop odojournal-api
+cp "$HOME/containers/odojournal/backups/odojournal-<stamp>.db" "$HOME/containers/odojournal/data/odojournal.db"
 # Only if the attachments archive belongs to that same restore point:
-# tar -xzf "$HOME/containers/mawter/backups/attachments-<stamp>.tar.gz" -C "$HOME/containers/mawter/data"
-systemctl --user start mawter-api
+# tar -xzf "$HOME/containers/odojournal/backups/attachments-<stamp>.tar.gz" -C "$HOME/containers/odojournal/data"
+systemctl --user start odojournal-api
 ```
 
 Keep the backup until the release is accepted. Do not restore attachments
@@ -324,17 +351,17 @@ Install the local backup script and daily timer:
 
 ```bash
 mkdir -p "$HOME/.local/bin" "$HOME/.config/systemd/user"
-install -m 755 deploy/mawter-backup "$HOME/.local/bin/mawter-backup"
-install -m 644 deploy/systemd/mawter-backup.service \
-  "$HOME/.config/systemd/user/mawter-backup.service"
-install -m 644 deploy/systemd/mawter-backup.timer \
-  "$HOME/.config/systemd/user/mawter-backup.timer"
+install -m 755 deploy/odojournal-backup "$HOME/.local/bin/odojournal-backup"
+install -m 644 deploy/systemd/odojournal-backup.service \
+  "$HOME/.config/systemd/user/odojournal-backup.service"
+install -m 644 deploy/systemd/odojournal-backup.timer \
+  "$HOME/.config/systemd/user/odojournal-backup.timer"
 systemctl --user daemon-reload
-systemctl --user enable --now mawter-backup.timer
+systemctl --user enable --now odojournal-backup.timer
 ```
 
 The script writes a SQLite `.backup` and an attachments tarball to
-`$HOME/containers/mawter/backups` and prunes local copies after 14 days. Copy that
+`$HOME/containers/odojournal/backups` and prunes local copies after 14 days. Copy that
 directory off the host with restic, borg, or your existing backup tool. Test a
 restore on a scratch copy.
 
@@ -345,11 +372,11 @@ quiet period or use a filesystem snapshot so database rows and files match.
 ## Logs and checks
 
 ```bash
-systemctl --user status mawter-api mawter-web
-journalctl --user -u mawter-api -f
-journalctl --user -u mawter-web -f
-podman logs mawter-api
-podman logs mawter-web
+systemctl --user status odojournal-api odojournal-web
+journalctl --user -u odojournal-api -f
+journalctl --user -u odojournal-web -f
+podman logs odojournal-api
+podman logs odojournal-web
 ```
 
 Useful checks:
@@ -364,7 +391,7 @@ curl https://mawter.skrollr.com/health
 
 The Quadlet templates take the image name as a placeholder, and the deploy
 script tags images by version and commit. To switch, build the same two images
-in CI, push them to GHCR, and render `mawter-api`/`mawter-web` with the registry
+in CI, push them to GHCR, and render `odojournal-api`/`odojournal-web` with the registry
 prefix. The migration, backup, restart, and health-check flow stays the same.
 
 ## Notes and limits
@@ -374,6 +401,6 @@ prefix. The migration, backup, restart, and health-check flow stays the same.
 - The web container serves the PWA shell and API from the same origin, which
   keeps Clerk and the service worker simple.
 - Do not put runtime secrets or database files in the image or git.
-- Files in `~/.config/mawter` must be readable only by the deploy user.
+- Files in `~/.config/odojournal` must be readable only by the deploy user.
 - If the host enables SELinux, append `:Z` to the API data volume in
-  `mawter-api.container.in` and rebuild/redeploy.
+  `odojournal-api.container.in` and rebuild/redeploy.

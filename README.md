@@ -1,4 +1,4 @@
-# Mawter
+# OdoJournal
 
 Track fuel fill-ups, maintenance, and trips for one or more vehicles.
 
@@ -135,7 +135,7 @@ npm run preview
 ```
 
 Open the preview URL and use the browser's install action — Chrome/Edge: the
-install icon in the address bar or menu → **Install Mawter**; Safari/iOS:
+install icon in the address bar or menu → **Install OdoJournal**; Safari/iOS:
 **Share → Add to Home Screen**. Once installed it opens in its own window and
 the app shell works offline. API calls stay network-only, so the health
 indicator shows **Disconnected** while the backend is unreachable.
@@ -252,7 +252,7 @@ job is added (see `docs/design.md`, "Existing decisions and conventions").
 
 ## License
 
-Mawter is **source-available, not open source**. The repository is published
+OdoJournal is **source-available, not open source**. The repository is published
 so the code can be read and studied, and so individuals can run and modify it
 for their own personal, non-commercial use. It may not be redistributed,
 published, or used for commercial purposes, and modified versions must stay

@@ -7,7 +7,7 @@
 
 ## Context
 
-Mawter should run as an app on desktop and mobile. The frontend is a Vite +
+OdoJournal should run as an app on desktop and mobile. The frontend is a Vite +
 React shell that currently only reports backend connectivity. Users need to
 install it, launch it in a standalone window, and open it offline; the API is
 still required for data, so offline use must degrade honestly.

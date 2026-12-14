@@ -35,8 +35,8 @@ section "Backend tests"
 (cd backend && uv run pytest -q)
 
 section "Deployment scripts"
-bash -n deploy/mawter-deploy
-bash -n deploy/mawter-backup
+bash -n deploy/odojournal-deploy
+bash -n deploy/odojournal-backup
 
 section "Frontend lint"
 (cd frontend && npm run lint)

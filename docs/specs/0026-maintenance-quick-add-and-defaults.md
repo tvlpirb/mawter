@@ -6,7 +6,7 @@
 
 ## Problem
 
-Maintenance is a core part of Mawter, but the Home floating action button only
+Maintenance is a core part of OdoJournal, but the Home floating action button only
 started a fill-up. Logging a service required finding the vehicle screen and
 switching to the Maintenance tab. The Home maintenance area was labelled
 “Reminders”, and the vehicle screens used the quieter “Add maintenance” label.

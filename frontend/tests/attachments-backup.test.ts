@@ -115,10 +115,10 @@ describe('backup export', () => {
     const built = await buildBackupFile()
     const entries = unzipSync(await readBlobBytes(built.blob))
 
-    expect(built.filename).toMatch(/^mawter-archive-\d{4}-\d{2}-\d{2}\.zip$/)
+    expect(built.filename).toMatch(/^odojournal-archive-\d{4}-\d{2}-\d{2}\.zip$/)
     expect(Object.keys(entries)).toEqual(
       expect.arrayContaining([
-        'mawter-export.csv',
+        'odojournal-export.csv',
         'records.json',
         'attachments.json',
         `attachments/${sha256}.jpg`,
@@ -154,7 +154,7 @@ describe('backup export', () => {
     })
     expect(manifest.attachments[0]?.thumbnail).toMatch(/^thumbnails\//)
 
-    const csv = strFromU8(entries['mawter-export.csv']!)
+    const csv = strFromU8(entries['odojournal-export.csv']!)
     expect(csv).toContain('## Vehicle')
     expect(csv).toContain('Civic')
   })
@@ -188,7 +188,7 @@ describe('archive inspection', () => {
     const built = await buildBackupFile()
     const file = new File(
       [await readBlobBytes(built.blob) as unknown as BlobPart],
-      'mawter-archive.zip',
+      'odojournal-archive.zip',
       { type: 'application/zip' },
     )
 
@@ -209,7 +209,7 @@ describe('archive inspection', () => {
   it('rejects invalid and unsupported archives', async () => {
     await expect(
       inspectBackup(new File(['not a zip'], 'broken.zip')),
-    ).rejects.toThrow(/not a readable Mawter archive/)
+    ).rejects.toThrow(/not a readable OdoJournal archive/)
 
     const { zipSync, strToU8 } = await import('fflate')
     const unsupported = zipSync({
@@ -232,7 +232,7 @@ describe('backup restore', () => {
     await deleteAllLocalDatabases()
 
     const summary = await restoreBackup(
-      new File([bytes as unknown as BlobPart], 'mawter-backup.zip', {
+      new File([bytes as unknown as BlobPart], 'odojournal-backup.zip', {
         type: 'application/zip',
       }),
     )

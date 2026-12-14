@@ -199,11 +199,11 @@ export function SettingsPage() {
       case 'checking':
         return 'Checking whether this browser will keep your data…'
       case 'granted':
-        return 'Persistent storage is on. The browser will not clear Mawter data just to free space.'
+        return 'Persistent storage is on. The browser will not clear OdoJournal data just to free space.'
       case 'not-granted':
-        return 'Not granted yet. The browser may clear this site’s data under storage pressure. Mawter asks after you add records.'
+        return 'Not granted yet. The browser may clear this site’s data under storage pressure. OdoJournal asks after you add records.'
       case 'unsupported':
-        return 'This browser does not report storage persistence. Export a Mawter archive to keep a full backup.'
+        return 'This browser does not report storage persistence. Export an OdoJournal archive to keep a full backup.'
     }
   })()
 
@@ -218,7 +218,7 @@ export function SettingsPage() {
           fillUps: await listFillUps(vehicle.id, { includeQuarantined: true }),
         })),
       )
-      downloadTextFile('mawter-fuelio-export.csv', serializeFullCsv(entries))
+      downloadTextFile('odojournal-fuelio-export.csv', serializeFullCsv(entries))
       setStatus('Fuelio CSV exported.')
     } catch (error) {
       setStatus(errorMessage(error))
@@ -328,7 +328,7 @@ export function SettingsPage() {
         onProgress: setBackupStatus,
       })
       setBackupStatus(
-        `Mawter archive ${result.destination === 'saved' ? 'saved' : 'downloaded'} (${formatBytes(result.bytes)}).`,
+        `OdoJournal archive ${result.destination === 'saved' ? 'saved' : 'downloaded'} (${formatBytes(result.bytes)}).`,
       )
     } catch (error) {
       if (error instanceof BackupTooLargeError) {
@@ -353,7 +353,7 @@ export function SettingsPage() {
   const chooseRestoreFile = async (file: File) => {
     setInspectingRestore(true)
     setBackupError('')
-    setBackupStatus('Reading Mawter archive…')
+    setBackupStatus('Reading OdoJournal archive…')
     try {
       const inspection = await inspectBackup(file)
       setRestoreCandidate({ file, inspection })
@@ -385,7 +385,7 @@ export function SettingsPage() {
           ? ` ${summary.failures.length} item(s) could not be restored: ${summary.failures[0]}`
           : ''
       setBackupStatus(
-        `Mawter archive imported — ${summary.vehicles} vehicle(s), ${summary.fillUps} fill-up(s), ${summary.maintenance} maintenance record(s), ${summary.reminders} reminder(s), and ${summary.attachments} attachment(s).${failed}`,
+        `OdoJournal archive imported — ${summary.vehicles} vehicle(s), ${summary.fillUps} fill-up(s), ${summary.maintenance} maintenance record(s), ${summary.reminders} reminder(s), and ${summary.attachments} attachment(s).${failed}`,
       )
     } catch (error) {
       setBackupError(errorMessage(error))
@@ -415,7 +415,7 @@ export function SettingsPage() {
         : browserLevel === 'block'
           ? 'This browser is nearly out of storage. Delete files or export a backup before adding more.'
           : browserLevel === 'warn'
-            ? 'Browser storage is above 75% of its estimate. Export a Mawter archive and clean up files.'
+            ? 'Browser storage is above 75% of its estimate. Export an OdoJournal archive and clean up files.'
             : browserStorage?.persisted === false
               ? 'Persistent storage is not granted, so the browser may clear attachments under pressure.'
               : ''
@@ -593,7 +593,7 @@ export function SettingsPage() {
           ) : null}
           <StoragePermission onFixed={() => void loadStorage()} />
           <p className="muted">
-            <strong>Mawter archive</strong> — a full copy of vehicles,
+            <strong>OdoJournal archive</strong> — a full copy of vehicles,
             fill-ups, maintenance, reminders, and attachments. Importing
             updates matching IDs and adds new records; it never deletes.
           </p>
@@ -633,7 +633,7 @@ export function SettingsPage() {
                 onClick={() => void runBackup()}
                 disabled={backingUp || restoring || inspectingRestore}
               >
-                {backingUp ? 'Preparing archive…' : 'Export Mawter archive'}
+                {backingUp ? 'Preparing archive…' : 'Export OdoJournal archive'}
               </button>
               <button
                 type="button"
@@ -645,7 +645,7 @@ export function SettingsPage() {
                   ? 'Importing…'
                   : inspectingRestore
                     ? 'Reading archive…'
-                    : 'Import Mawter archive'}
+                    : 'Import OdoJournal archive'}
               </button>
               <input
                 ref={restoreRef}
@@ -683,11 +683,11 @@ export function SettingsPage() {
             {ios && !installed ? (
               <p className="field__error" role="alert">
                 iOS can remove data from a Safari tab after seven days without
-                use. Add Mawter to your Home Screen for durable storage.
+                use. Add OdoJournal to your Home Screen for durable storage.
               </p>
             ) : null}
             <p className="muted">
-              Export a Mawter archive from Records &amp; storage to keep a full
+              Export an OdoJournal archive from Records &amp; storage to keep a full
               backup. Clearing website data or losing the device removes local
               records.
             </p>
@@ -798,7 +798,7 @@ export function SettingsPage() {
           <p className="muted">
             Fuelio CSV is a compatibility format for moving vehicles and
             fill-ups to or from Fuelio. It does not include maintenance,
-            reminders, attachments, or preferences — use a Mawter archive for a
+            reminders, attachments, or preferences — use an OdoJournal archive for a
             full copy.
           </p>
           <div className="form-actions">
@@ -860,14 +860,14 @@ export function SettingsPage() {
           ) : canInstall ? (
             <>
               <p className="muted">
-                Install Mawter to open it full-screen, without the browser bar.
+                Install OdoJournal to open it full-screen, without the browser bar.
               </p>
               <button
                 type="button"
                 className="button button--primary"
                 onClick={() => void install()}
               >
-                Install Mawter
+                Install OdoJournal
               </button>
             </>
           ) : (
@@ -882,7 +882,7 @@ export function SettingsPage() {
         <fieldset className="fieldset" data-settings-group="about">
           <legend>About</legend>
           <p className="muted">
-            Mawter {__APP_VERSION__} · build {__BUILD_SHA__}
+            OdoJournal {__APP_VERSION__} · build {__BUILD_SHA__}
           </p>
           <p className="muted">API surface: /api/v1</p>
           <div className="form-actions">
@@ -1063,7 +1063,7 @@ export function SettingsPage() {
 
       <ConfirmDialog
         open={restoreCandidate !== null}
-        title="Import this Mawter archive?"
+        title="Import this OdoJournal archive?"
         message={
           restoreCandidate
             ? `This archive contains ${restoreCandidate.inspection.vehicles} vehicle(s), ` +
@@ -1074,7 +1074,7 @@ export function SettingsPage() {
               'Records with matching IDs will be updated and attachments will be added. Nothing is deleted.'
             : ''
         }
-        confirmLabel="Import Mawter archive"
+        confirmLabel="Import OdoJournal archive"
         busy={restoring}
         onConfirm={() => void confirmRestore()}
         onCancel={() => {

@@ -62,12 +62,12 @@ export function SyncReviewBanner({ vehicleId, className }: Props) {
     const unsubscribeQueue = subscribeQueue(reload)
     const unsubscribeStatus = subscribeSyncStatus(reload)
     const onLocalWrite = () => reload()
-    window.addEventListener('mawter:local-write', onLocalWrite)
+    window.addEventListener('odojournal:local-write', onLocalWrite)
     return () => {
       cancelled = true
       unsubscribeQueue()
       unsubscribeStatus()
-      window.removeEventListener('mawter:local-write', onLocalWrite)
+      window.removeEventListener('odojournal:local-write', onLocalWrite)
     }
   }, [local, vehicleId])
   // oxlint-enable react/set-state-in-effect

@@ -1,12 +1,12 @@
 [Unit]
-Description=Mawter API
+Description=OdoJournal API
 After=network-online.target
 Wants=network-online.target
 
 [Container]
 Image=@@API_IMAGE@@
-ContainerName=mawter-api
-Network=mawter.network
+ContainerName=odojournal-api
+Network=odojournal.network
 EnvironmentFile=@@ENV_FILE@@
 Volume=@@DATA_DIR@@:/data
 

@@ -114,7 +114,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await stop_notification_scheduler(task)
 
     app = FastAPI(
-        title="Mawter API",
+        title="OdoJournal API",
         version=__version__,
         lifespan=lifespan,
     )

@@ -9,7 +9,7 @@
 ## Problem
 
 Clerk currently lets anyone who reaches the sign-in page create an identity,
-and the backend provisions a Mawter account on that identity's first API
+and the backend provisions an OdoJournal account on that identity's first API
 request. Once self-hosted, the owner needs a way to stop open sign-up without
 losing access for existing accounts. A first admin needs to be able to hand a
 single-use code to a person they want to invite, and the invitee should be
@@ -22,7 +22,7 @@ stay account-free and unchanged.
 - An admin can generate, copy, and revoke single-use invite codes, and see
   whether each code is active, used, or revoked.
 - When registration is open, a verified Clerk user is provisioned normally.
-- When registration is closed, a new Clerk user gets no Mawter account and
+- When registration is closed, a new Clerk user gets no OdoJournal account and
   cannot sync until they enter a valid active invite code.
 - Existing accounts sign in and sync normally regardless of the setting.
 - A local workspace remains available without an account and never calls the
@@ -31,7 +31,7 @@ stay account-free and unchanged.
 ## Non-goals
 
 - Disabling Clerk's own sign-up page or deleting Clerk identities. The backend
-  gates Mawter account provisioning; provider-level sign-up restrictions remain
+  gates OdoJournal account provisioning; provider-level sign-up restrictions remain
   a deployment setting.
 - Emailing or messaging invite codes; admins copy and share them out of band.
 - Expiring codes, multi-use codes, binding a code to an email address, or
@@ -94,7 +94,7 @@ stay account-free and unchanged.
 
 ## API contract delta
 
-- `GET /api/v1/me` accepts an optional `X-Mawter-Invite-Code` header. It is
+- `GET /api/v1/me` accepts an optional `X-OdoJournal-Invite-Code` header. It is
   only consulted when the verified user has no local account and registration
   is closed. Responses:
   - 200 with `CurrentUser` when the account exists, is provisioned because

@@ -75,7 +75,7 @@ function AppProviders({
 function SignInScreen() {
   return (
     <div className="auth-screen">
-      <div className="auth-screen__brand">Mawter</div>
+      <div className="auth-screen__brand">OdoJournal</div>
       <SignIn routing="hash" />
     </div>
   )
@@ -268,8 +268,8 @@ function AuthenticatedApp() {
       clearCachedAccount()
       void signOut()
     }
-    window.addEventListener('mawter:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('mawter:unauthorized', onUnauthorized)
+    window.addEventListener('odojournal:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('odojournal:unauthorized', onUnauthorized)
   }, [signOut])
 
   if (!isLoaded) {
@@ -278,7 +278,7 @@ function AuthenticatedApp() {
     }
     return (
       <div className="auth-screen">
-        <div className="auth-screen__brand">Mawter</div>
+        <div className="auth-screen__brand">OdoJournal</div>
         <p className="muted">
           {typeof navigator !== 'undefined' && !navigator.onLine
             ? 'You are offline. Sign in once while online to use the account workspace on this device.'
@@ -346,7 +346,7 @@ function App({ clerkKey = CLERK_PUBLISHABLE_KEY }: AppProps = {}) {
       return (
         <div className="auth-screen">
           <div className="workspace-choice__card">
-            <p className="auth-screen__brand">Mawter</p>
+            <p className="auth-screen__brand">OdoJournal</p>
             <h1>Sign-in isn’t available</h1>
             <p className="muted">
               This build has no account configuration. Your local workspace is

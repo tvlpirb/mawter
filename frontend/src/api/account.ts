@@ -17,7 +17,7 @@ export type CurrentAccount = {
 export function getCurrentAccount(inviteCode?: string): Promise<CurrentAccount> {
   const code = inviteCode?.trim()
   return apiRequest<CurrentAccount>('/api/v1/me', {
-    headers: code ? { 'X-Mawter-Invite-Code': code } : undefined,
+    headers: code ? { 'X-OdoJournal-Invite-Code': code } : undefined,
   })
 }
 

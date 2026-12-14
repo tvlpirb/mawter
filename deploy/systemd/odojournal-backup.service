@@ -1,0 +1,6 @@
+[Unit]
+Description=Back up the OdoJournal database and attachments
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/odojournal-backup

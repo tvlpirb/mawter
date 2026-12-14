@@ -1,43 +1,50 @@
 import { delMany, entries, setMany } from 'idb-keyval'
 
 /**
- * One-time copies from the app's former "driveiq" namespaces to "mawter".
+ * One-time copies from the app's former namespaces to "odojournal".
  * The browser has no way to rename a database or move every local key, so the
  * first read/open copies data forward and then removes the old copy.
  *
- * These literals are the only place the old name is intentionally retained.
+ * These literals are the only place the old names are intentionally retained.
  */
-const LEGACY_STORAGE_PREFIX = 'driveiq.'
-const STORAGE_PREFIX = 'mawter.'
-const LEGACY_QUERY_PREFIX = 'driveiq.queryCache.'
-const QUERY_PREFIX = 'mawter.queryCache.'
-const LEGACY_MODEL_CACHE = 'driveiq-vehicle-models'
+const LEGACY_STORAGE_PREFIXES = ['mawter.', 'driveiq.']
+const STORAGE_PREFIX = 'odojournal.'
+const LEGACY_QUERY_PREFIXES = ['mawter.queryCache.', 'driveiq.queryCache.']
+const QUERY_PREFIX = 'odojournal.queryCache.'
+const LEGACY_RUNTIME_CACHES = [
+  'mawter-vehicle-models',
+  'mawter-attachment-viewers',
+  'driveiq-vehicle-models',
+  'driveiq-attachment-viewers',
+]
 
 function migrateStorage(storage: Storage | null): void {
   if (!storage) {
     return
   }
   try {
-    const legacyKeys: string[] = []
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index)
-      if (key?.startsWith(LEGACY_STORAGE_PREFIX)) {
-        legacyKeys.push(key)
-      }
-    }
-    for (const key of legacyKeys) {
-      const value = storage.getItem(key)
-      if (value === null) {
-        continue
-      }
-      const nextKey = STORAGE_PREFIX + key.slice(LEGACY_STORAGE_PREFIX.length)
-      try {
-        if (storage.getItem(nextKey) === null) {
-          storage.setItem(nextKey, value)
+    for (const legacyPrefix of LEGACY_STORAGE_PREFIXES) {
+      const legacyKeys: string[] = []
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index)
+        if (key?.startsWith(legacyPrefix)) {
+          legacyKeys.push(key)
         }
-        storage.removeItem(key)
-      } catch {
-        // Leave the legacy value in place if the new one could not be written.
+      }
+      for (const key of legacyKeys) {
+        const value = storage.getItem(key)
+        if (value === null) {
+          continue
+        }
+        const nextKey = STORAGE_PREFIX + key.slice(legacyPrefix.length)
+        try {
+          if (storage.getItem(nextKey) === null) {
+            storage.setItem(nextKey, value)
+          }
+          storage.removeItem(key)
+        } catch {
+          // Leave the legacy value in place if the new one could not be written.
+        }
       }
     }
   } catch {
@@ -66,31 +73,43 @@ export function migrateLegacyWebStorage(): void {
 export async function migrateLegacyQueryCache(): Promise<void> {
   try {
     const all = await entries()
-    const legacy = all.filter(
-      (entry): entry is [string, unknown] =>
-        typeof entry[0] === 'string' && entry[0].startsWith(LEGACY_QUERY_PREFIX),
-    )
-    if (legacy.length === 0) {
+    const existingKeys = new Set(all.map(([key]) => key))
+    const updates: [string, unknown][] = []
+    const legacyKeys: string[] = []
+
+    for (const legacyPrefix of LEGACY_QUERY_PREFIXES) {
+      for (const [key, value] of all) {
+        if (typeof key !== 'string' || !key.startsWith(legacyPrefix)) {
+          continue
+        }
+        legacyKeys.push(key)
+        const nextKey = QUERY_PREFIX + key.slice(legacyPrefix.length)
+        if (!existingKeys.has(nextKey)) {
+          updates.push([nextKey, value])
+          existingKeys.add(nextKey)
+        }
+      }
+    }
+    if (legacyKeys.length === 0) {
       return
     }
-    await setMany(
-      legacy.map(([key, value]) => [
-        QUERY_PREFIX + key.slice(LEGACY_QUERY_PREFIX.length),
-        value,
-      ]),
-    )
-    await delMany(legacy.map(([key]) => key))
+    if (updates.length > 0) {
+      await setMany(updates)
+    }
+    await delMany(legacyKeys)
   } catch {
     // The entity stores are authoritative; a lost query cache just refetches.
   }
 }
 
-/** Remove the old Workbox runtime cache for vehicle models. */
+/** Remove the old Workbox runtime caches written under former names. */
 export function deleteLegacyRuntimeCaches(): void {
   if (typeof caches === 'undefined') {
     return
   }
-  void caches.delete(LEGACY_MODEL_CACHE).catch(() => {
-    // Cache Storage may be unavailable; the cache is rebuilt on demand.
-  })
+  for (const cacheName of LEGACY_RUNTIME_CACHES) {
+    void caches.delete(cacheName).catch(() => {
+      // Cache Storage may be unavailable; the cache is rebuilt on demand.
+    })
+  }
 }

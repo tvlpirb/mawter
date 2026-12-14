@@ -4,7 +4,7 @@ import { applyUpdate, checkForUpdates, type UpdateCheck } from '../pwa/updates'
 
 const CHECK_INTERVAL_MS = 5 * 60_000
 const FIRST_CHECK_DELAY_MS = 8_000
-const DISMISSED_KEY = 'mawter.update.dismissed'
+const DISMISSED_KEY = 'odojournal.update.dismissed'
 
 function readDismissedBuild(): string | null {
   try {
@@ -72,7 +72,7 @@ export function UpdatePrompt() {
     document.addEventListener('visibilitychange', whenVisible)
     window.addEventListener('focus', whenVisible)
     window.addEventListener('online', whenVisible)
-    window.addEventListener('mawter:check-updates', onManual)
+    window.addEventListener('odojournal:check-updates', onManual)
 
     return () => {
       cancelled = true
@@ -81,7 +81,7 @@ export function UpdatePrompt() {
       document.removeEventListener('visibilitychange', whenVisible)
       window.removeEventListener('focus', whenVisible)
       window.removeEventListener('online', whenVisible)
-      window.removeEventListener('mawter:check-updates', onManual)
+      window.removeEventListener('odojournal:check-updates', onManual)
     }
   }, [])
 

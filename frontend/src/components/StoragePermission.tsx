@@ -26,11 +26,11 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
       onFixed?.()
       if (result.persistentStorage === 'not-granted') {
         setMessage(
-          'The browser did not grant persistent storage. Installing Mawter or adding it to your Home Screen can help, and an export is still the dependable backup.',
+          'The browser did not grant persistent storage. Installing OdoJournal or adding it to your Home Screen can help, and an export is still the dependable backup.',
         )
       } else if (result.persistentStorage === 'unsupported') {
         setMessage(
-          'This browser does not support persistent storage. Export a Mawter archive from Settings to keep a copy.',
+          'This browser does not support persistent storage. Export an OdoJournal archive from Settings to keep a copy.',
         )
       }
     } finally {
@@ -46,7 +46,7 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
     return (
       <p className="storage-permission storage-permission--ok" role="status">
         Storage protection is on. The browser has been asked not to clear
-        Mawter data automatically.
+        OdoJournal data automatically.
       </p>
     )
   }
@@ -54,7 +54,7 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
   if (storage.status === 'unsupported') {
     return (
       <p className="muted">
-        This browser cannot promise persistent storage. Export a Mawter
+        This browser cannot promise persistent storage. Export an OdoJournal
         archive from Settings if the records matter.
       </p>
     )
@@ -67,11 +67,11 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
       <div className="storage-permission__copy">
         <p>
           <strong>Storage protection is off.</strong> The browser may clear
-          this device&apos;s Mawter data when space runs low.
+          this device&apos;s OdoJournal data when space runs low.
         </p>
         <p className="field__hint">
           Fix asks for persistent storage. This is the only browser permission
-          Mawter uses; it does not ask for notifications, camera, or location.
+          OdoJournal uses; it does not ask for notifications, camera, or location.
         </p>
       </div>
       <button

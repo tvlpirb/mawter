@@ -24,8 +24,8 @@ export function LinkWorkspaceGate({ onCancel, onLinked }: Props) {
     const onUnauthorized = () => {
       void signOut()
     }
-    window.addEventListener('mawter:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('mawter:unauthorized', onUnauthorized)
+    window.addEventListener('odojournal:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('odojournal:unauthorized', onUnauthorized)
   }, [signOut])
 
   if (!isLoaded) {
@@ -40,7 +40,7 @@ export function LinkWorkspaceGate({ onCancel, onLinked }: Props) {
     return (
       <div className="auth-screen link-workspace">
         <div className="link-workspace__signin">
-          <p className="auth-screen__brand">Mawter</p>
+          <p className="auth-screen__brand">OdoJournal</p>
           <p className="muted">
             Sign in to preview and link this on-device workspace to your
             account.

@@ -136,10 +136,10 @@ a separate storage and access problem and is deliberately out of scope.
 
 **Backup**
 
-- [x] **Export Mawter archive** produces the existing CSV, a versioned
+- [x] **Export OdoJournal archive** produces the existing CSV, a versioned
       `attachments.json` manifest, and attachment files named by content hash;
       the Fuelio-compatible CSV export stays available. The archive and import
-      flow are detailed in [spec 0034](0034-mawter-archive-import-export.md).
+      flow are detailed in [spec 0034](0034-odojournal-archive-import-export.md).
 - [x] The manifest records each attachment's entity link, caption, filename,
       MIME type, hash, and metadata.
 - [x] Export asks to save through the File System Access API with the browser's

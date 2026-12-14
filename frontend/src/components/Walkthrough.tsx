@@ -211,11 +211,11 @@ export function Walkthrough() {
     }
     void attempt()
     const onWrite = () => void attempt()
-    window.addEventListener('mawter:local-write', onWrite)
+    window.addEventListener('odojournal:local-write', onWrite)
     const timer = window.setInterval(() => void attempt(), 5_000)
     return () => {
       cancelled = true
-      window.removeEventListener('mawter:local-write', onWrite)
+      window.removeEventListener('odojournal:local-write', onWrite)
       window.clearInterval(timer)
     }
   }, [runtime.active, location.pathname])

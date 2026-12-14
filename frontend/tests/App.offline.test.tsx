@@ -34,9 +34,9 @@ beforeEach(async () => {
   localStorage.clear()
   await deleteAllLocalDatabases()
   resetSyncReadyCache()
-  localStorage.setItem('mawter.workspace', 'account')
+  localStorage.setItem('odojournal.workspace', 'account')
   localStorage.setItem(
-    'mawter.account.v1',
+    'odojournal.account.v1',
     JSON.stringify({
       id: USER_ID,
       name: 'Offline driver',

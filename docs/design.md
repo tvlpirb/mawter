@@ -1,4 +1,4 @@
-# Mawter — design overview
+# OdoJournal — design overview
 
 - Status: Draft
 - Last updated: 2026-12-14
@@ -21,7 +21,7 @@ Labels used below:
 
 **Known**
 
-- Mawter is a multi-user car logger.
+- OdoJournal is a multi-user car logger.
 - It tracks fuel fill-ups and maintenance. Trips are planned but not
   implemented yet.
 - It supports one or more vehicles per account.
@@ -86,7 +86,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, full **Mawter archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -144,7 +144,7 @@ content area and denser tables/lists.
   Accounts are optional and used for sync and sharing. See
   [spec 0019](specs/0019-local-first-optional-sync.md).
 - After the workspace choice, a new device with no local data sees a short
-  guide. It explains what Mawter does, shows where the data lives, offers
+  guide. It explains what OdoJournal does, shows where the data lives, offers
   persistent storage, and hands off to the add-vehicle form. Existing local
   data skips it, and Settings can replay it at any time. The guide's storage
   step and Settings share one **Fix** action for persistent storage. See
@@ -425,14 +425,14 @@ keyboard and screen-reader order. See
   additive: existing account records are kept, same-UUID server records win for
   now, and the on-device copy stays as a backup.
 - New-account registration is open by default. An admin can close it, after
-  which a verified identity with no Mawter account sees an invite screen and
+  which a verified identity with no OdoJournal account sees an invite screen and
   must enter a valid single-use code before the app or sync engine starts.
   Existing accounts always sign in, and the local workspace never needs an
   account. See [ADR 0026](decisions/0026-admin-controlled-registration-and-invites.md)
   and [spec 0022](specs/0022-registration-controls-and-invites.md).
 - Clerk profile changes are applied through signed webhooks: a verified
   primary email and the display name update the local account, so the admin
-  list stays current. Deleting the Clerk account deletes the Mawter account
+  list stays current. Deleting the Clerk account deletes the OdoJournal account
   and its data; a tombstone stops an unexpired token from recreating it. The
   browser's IndexedDB copy on that person's devices is not reached remotely.
   See [ADR 0028](decisions/0028-clerk-webhooks-account-lifecycle.md) and
@@ -454,11 +454,11 @@ keyboard and screen-reader order. See
   [ADR 0019](decisions/0019-account-linking-local-workspace.md).
 - Settings shows the workspace type (or the signed-in account's name and
   email), persistent-storage status, sign-in availability, and a local-only
-  iOS install warning. The native **Mawter archive** path exports all vehicles,
+  iOS install warning. The native **OdoJournal archive** path exports all vehicles,
   fill-ups, maintenance, reminders, and attachments; importing an archive
   validates it, previews its counts, and merges by ID without deleting.
   **Fuelio compatibility** is a separate CSV path covering only vehicles and
-  fill-ups. See [spec 0034](specs/0034-mawter-archive-import-export.md).
+  fill-ups. See [spec 0034](specs/0034-odojournal-archive-import-export.md).
 - The vehicle screen generates a **Fuel log** PDF and a separate **Service
   history** PDF from the local store, using the active units, currency, and
   economy preferences and an embedded Latin/Arabic font. The service report

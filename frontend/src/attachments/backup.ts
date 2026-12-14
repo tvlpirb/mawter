@@ -105,7 +105,7 @@ function filenameFor(vehicleName: string | null): string {
   const suffix = vehicleName
     ? `-${vehicleName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
     : ''
-  return `mawter-archive-${todayISO()}${suffix}.zip`
+  return `odojournal-archive-${todayISO()}${suffix}.zip`
 }
 
 async function readSnapshot(vehicleId: string | null): Promise<{
@@ -202,7 +202,7 @@ async function buildZip(
 
   const fflate = await import('fflate')
   const data: Record<string, Uint8Array> = {
-    'mawter-export.csv': fflate.strToU8(snapshot.csv),
+    'odojournal-export.csv': fflate.strToU8(snapshot.csv),
     'records.json': fflate.strToU8(
       JSON.stringify(snapshot.records, null, 2),
     ),
@@ -301,7 +301,7 @@ export async function exportBackup(options: {
         suggestedName: filename,
         types: [
           {
-            description: 'Mawter backup',
+            description: 'OdoJournal backup',
             accept: { 'application/zip': ['.zip'] },
           },
         ],
@@ -525,20 +525,20 @@ async function readArchive(file: File): Promise<{
   try {
     entries = fflate.unzipSync(await readBlobBytes(file))
   } catch {
-    throw new Error('This file is not a readable Mawter archive.')
+    throw new Error('This file is not a readable OdoJournal archive.')
   }
   const recordsBytes = entries['records.json']
   if (!recordsBytes) {
-    throw new Error('This file is not a Mawter archive: records.json is missing.')
+    throw new Error('This file is not an OdoJournal archive: records.json is missing.')
   }
   let records: ArchiveRecords
   try {
     records = JSON.parse(fflate.strFromU8(recordsBytes)) as ArchiveRecords
   } catch {
-    throw new Error('This Mawter archive has unreadable records.')
+    throw new Error('This OdoJournal archive has unreadable records.')
   }
   if (records.version !== 1) {
-    throw new Error('This archive was made by an unsupported version of Mawter.')
+    throw new Error('This archive was made by an unsupported version of OdoJournal.')
   }
   return { fflate, entries, records }
 }
@@ -553,11 +553,11 @@ export async function inspectBackup(file: File): Promise<BackupInspection> {
     try {
       manifest = JSON.parse(fflate.strFromU8(manifestBytes)) as AttachmentManifest
     } catch {
-      throw new Error('This Mawter archive has an unreadable attachment manifest.')
+      throw new Error('This OdoJournal archive has an unreadable attachment manifest.')
     }
     if (manifest.version !== 1) {
       throw new Error(
-        'The attachment manifest was made by an unsupported version of Mawter.',
+        'The attachment manifest was made by an unsupported version of OdoJournal.',
       )
     }
     attachments = manifest.attachments?.length ?? 0
@@ -604,7 +604,7 @@ export async function restoreBackup(
     const manifest = JSON.parse(fflate.strFromU8(manifestBytes)) as AttachmentManifest
     if (manifest.version !== 1) {
       throw new Error(
-        'The attachment manifest was made by an unsupported version of Mawter.',
+        'The attachment manifest was made by an unsupported version of OdoJournal.',
       )
     }
     progress?.('Restoring attachments…')

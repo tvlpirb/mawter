@@ -1,1 +1,1 @@
-"""Mawter backend application package."""
+"""OdoJournal backend application package."""

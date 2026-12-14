@@ -12,7 +12,7 @@ backend manifests. Without an explicit grant, default copyright applied: the
 code was visible on the hosting service, but nobody had permission to copy,
 modify, or use it, and the project had no stated commercial terms.
 
-The owner intends to commercialize Mawter. That requires retaining the
+The owner intends to commercialize OdoJournal. That requires retaining the
 commercial rights, the ability to stop publishing source, and the ability to
 license future versions under different terms. An OSI open-source license would
 grant everyone the right to use, modify, and redistribute the code, including
@@ -25,7 +25,7 @@ dependency tree. Those licenses cannot be overridden by a project license.
 
 ## Decision
 
-Adopt the **Mawter Source-Available License, Version 1.0** at the repository
+Adopt the **OdoJournal Source-Available License, Version 1.0** at the repository
 root (`LICENSE`). It is a proprietary, source-available license, not an
 open-source license.
 

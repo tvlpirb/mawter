@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Build and deploy Mawter on the target host. Run from the clean source
+# Build and deploy OdoJournal on the target host. Run from the clean source
 # checkout as the rootless Podman user:
 #
-#   ./deploy/mawter-deploy              # head of origin's default branch
-#   ./deploy/mawter-deploy v1.1.0       # explicit pinned tag or commit
+#   ./deploy/odojournal-deploy              # head of origin's default branch
+#   ./deploy/odojournal-deploy v1.1.0       # explicit pinned tag or commit
 #
 # Runtime data defaults under the deploy user's home. Override the layout with
-# MAWTER_ROOT, MAWTER_DATA_DIR, MAWTER_BACKUP_DIR, MAWTER_ENV_FILE,
-# MAWTER_BUILD_ENV_FILE, MAWTER_QUADLET_DIR, and MAWTER_WEB_PORT.
+# ODOJOURNAL_ROOT, ODOJOURNAL_DATA_DIR, ODOJOURNAL_BACKUP_DIR, ODOJOURNAL_ENV_FILE,
+# ODOJOURNAL_BUILD_ENV_FILE, ODOJOURNAL_QUADLET_DIR, and ODOJOURNAL_WEB_PORT.
 #
 # Re-running builds the requested ref again and replaces both services. Old
 # containers stay up while images build; the API is stopped only for the
@@ -18,13 +18,13 @@ set -euo pipefail
 umask 022
 
 ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MAWTER_ROOT="${MAWTER_ROOT:-$HOME/containers/mawter}"
-ENV_FILE="${MAWTER_ENV_FILE:-$HOME/.config/mawter/mawter.env}"
-BUILD_ENV_FILE="${MAWTER_BUILD_ENV_FILE:-$HOME/.config/mawter/build.env}"
-DATA_DIR="${MAWTER_DATA_DIR:-$MAWTER_ROOT/data}"
-BACKUP_DIR="${MAWTER_BACKUP_DIR:-$MAWTER_ROOT/backups}"
-QUADLET_DIR="${MAWTER_QUADLET_DIR:-$HOME/.config/containers/systemd}"
-WEB_PORT="${MAWTER_WEB_PORT:-8088}"
+ODOJOURNAL_ROOT="${ODOJOURNAL_ROOT:-$HOME/containers/odojournal}"
+ENV_FILE="${ODOJOURNAL_ENV_FILE:-$HOME/.config/odojournal/odojournal.env}"
+BUILD_ENV_FILE="${ODOJOURNAL_BUILD_ENV_FILE:-$HOME/.config/odojournal/build.env}"
+DATA_DIR="${ODOJOURNAL_DATA_DIR:-$ODOJOURNAL_ROOT/data}"
+BACKUP_DIR="${ODOJOURNAL_BACKUP_DIR:-$ODOJOURNAL_ROOT/backups}"
+QUADLET_DIR="${ODOJOURNAL_QUADLET_DIR:-$HOME/.config/containers/systemd}"
+WEB_PORT="${ODOJOURNAL_WEB_PORT:-8088}"
 REQUESTED_REF="${1:-}"
 
 die() {
@@ -48,7 +48,7 @@ fi
 systemctl --user show-environment >/dev/null 2>&1 || die \
   "the systemd user manager is not reachable; enable lingering for this user"
 
-LOCK_FILE="${XDG_RUNTIME_DIR}/mawter-deploy.lock"
+LOCK_FILE="${XDG_RUNTIME_DIR}/odojournal-deploy.lock"
 exec 9>"$LOCK_FILE"
 flock -n 9 || die "another deploy is already running (lock: $LOCK_FILE)"
 
@@ -78,8 +78,8 @@ VERSION="$(tr -d '[:space:]' < VERSION)"
 SHORT_SHA="$(git rev-parse --short HEAD)"
 BUILD_TAG="${VERSION}-${SHORT_SHA}"
 printf '==> Deploying %s (%s)\n' "$REF" "$(git log -1 --format='%h %s')"
-API_IMAGE="mawter-api:${BUILD_TAG}"
-WEB_IMAGE="mawter-web:${BUILD_TAG}"
+API_IMAGE="odojournal-api:${BUILD_TAG}"
+WEB_IMAGE="odojournal-web:${BUILD_TAG}"
 
 # shellcheck disable=SC1090
 set -a
@@ -103,13 +103,13 @@ podman build \
   .
 
 printf '==> Stopping the API for backup and migration\n'
-systemctl --user stop mawter-api.service 2>/dev/null || true
+systemctl --user stop odojournal-api.service 2>/dev/null || true
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DB_BACKUP=""
-if [[ -f "$DATA_DIR/mawter.db" ]]; then
-  DB_BACKUP="$BACKUP_DIR/mawter-${STAMP}.db"
-  sqlite3 "$DATA_DIR/mawter.db" ".backup '$DB_BACKUP'"
+if [[ -f "$DATA_DIR/odojournal.db" ]]; then
+  DB_BACKUP="$BACKUP_DIR/odojournal-${STAMP}.db"
+  sqlite3 "$DATA_DIR/odojournal.db" ".backup '$DB_BACKUP'"
   chmod 600 "$DB_BACKUP"
   printf '==> Database backup: %s\n' "$DB_BACKUP"
 fi
@@ -132,9 +132,9 @@ render_quadlet() {
     "$template" >"$QUADLET_DIR/$target"
 }
 
-render_quadlet deploy/quadlet/mawter-api.container.in mawter-api.container
-render_quadlet deploy/quadlet/mawter-web.container.in mawter-web.container
-install -m 0644 deploy/quadlet/mawter.network "$QUADLET_DIR/mawter.network"
+render_quadlet deploy/quadlet/odojournal-api.container.in odojournal-api.container
+render_quadlet deploy/quadlet/odojournal-web.container.in odojournal-web.container
+install -m 0644 deploy/quadlet/odojournal.network "$QUADLET_DIR/odojournal.network"
 
 # Quadlet is a systemd generator: [Install] in the source files creates the
 # boot-time wants links on daemon-reload. Generated units cannot be enabled
@@ -169,8 +169,8 @@ restart_service() {
 }
 
 printf '==> Starting the stack\n'
-restart_service mawter-api.service mawter-api
-restart_service mawter-web.service mawter-web
+restart_service odojournal-api.service odojournal-api
+restart_service odojournal-web.service odojournal-web
 
 printf '==> Waiting for health on http://127.0.0.1:%s/health\n' "$WEB_PORT"
 healthy=0
@@ -184,8 +184,8 @@ done
 
 if [[ "$healthy" != "1" ]]; then
   printf 'error: health check failed after deploy\n' >&2
-  printf '  API logs:  journalctl --user -u mawter-api -n 100 --no-pager\n' >&2
-  printf '  web logs:  journalctl --user -u mawter-web -n 100 --no-pager\n' >&2
+  printf '  API logs:  journalctl --user -u odojournal-api -n 100 --no-pager\n' >&2
+  printf '  web logs:  journalctl --user -u odojournal-web -n 100 --no-pager\n' >&2
   if [[ -n "$DB_BACKUP" ]]; then
     printf '  DB backup: %s\n' "$DB_BACKUP" >&2
   fi

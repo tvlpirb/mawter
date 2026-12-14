@@ -34,6 +34,7 @@ from app.models import (
 )
 from app.registration import (
     INVITE_HEADER,
+    LEGACY_INVITE_HEADER,
     InviteCodeRejected,
     claim_invite,
     registration_enabled,
@@ -144,6 +145,7 @@ def get_current_user(
     session: SessionDependency,
     settings: SettingsDependency,
     invite_code: Annotated[str | None, Header(alias=INVITE_HEADER)] = None,
+    legacy_invite_code: Annotated[str | None, Header(alias=LEGACY_INVITE_HEADER)] = None,
 ) -> User:
     """Return the local user for the token, creating it on first sign-in.
 
@@ -163,10 +165,11 @@ def get_current_user(
 
     invite = None
     if not registration_enabled(session):
-        if not invite_code:
+        supplied_code = invite_code or legacy_invite_code
+        if not supplied_code:
             raise _registration_forbidden("Registration is closed. An invite code is required.")
         try:
-            invite = claim_invite(session, invite_code)
+            invite = claim_invite(session, supplied_code)
         except InviteCodeRejected as error:
             raise _registration_forbidden(
                 "That invite code is invalid, used, or revoked."

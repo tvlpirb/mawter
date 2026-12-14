@@ -16,7 +16,7 @@ type Props = {
 }
 
 /**
- * Confirms that the signed-in Clerk identity has a Mawter account before the
+ * Confirms that the signed-in Clerk identity has an OdoJournal account before the
  * app or sync engine starts. When registration is closed, a valid single-use
  * invite code claims the account (ADR 0026).
  */
@@ -91,7 +91,7 @@ export function AccountAccessGate({ userId, children, onSignOut }: Props) {
   if (status === 'checking') {
     return (
       <div className="auth-screen">
-        <div className="auth-screen__brand">Mawter</div>
+        <div className="auth-screen__brand">OdoJournal</div>
         <LoadingState label="Checking your account…" />
       </div>
     )
@@ -100,7 +100,7 @@ export function AccountAccessGate({ userId, children, onSignOut }: Props) {
   return (
     <div className="auth-screen registration-gate">
       <div className="workspace-choice__card">
-        <p className="auth-screen__brand">Mawter</p>
+        <p className="auth-screen__brand">OdoJournal</p>
         {status === 'error' ? (
           <>
             <h1>Couldn’t check your account</h1>

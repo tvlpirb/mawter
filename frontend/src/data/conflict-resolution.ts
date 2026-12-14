@@ -160,7 +160,7 @@ async function invalidateAndResumeBatch(
     })
   }
   // Server truth, not a queued local write: no outbox op and no
-  // `mawter:local-write` event. The next pull repairs anything the local
+  // `odojournal:local-write` event. The next pull repairs anything the local
   // write could not apply.
   await syncNow('conflict-resolved')
 }

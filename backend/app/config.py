@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     # (or py-vapid). Empty keys leave push disabled.
     vapid_public_key: str = ""
     vapid_private_key: str = ""
-    vapid_subject: str = "mailto:notifications@mawter.local"
+    vapid_subject: str = "mailto:notifications@odojournal.local"
     # Optional SMTP delivery. Email stays disabled until a host and From
     # address are configured; every field is off by default.
     smtp_host: str = ""

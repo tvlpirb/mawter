@@ -52,7 +52,7 @@ admin email matching must only use provider-verified data.
 - Profile changes and deletions now require the Clerk webhook endpoint to be
   configured with the signing secret. Without it the rest of the app still
   works, but profile data can go stale and deletions are not propagated.
-- A Clerk deletion is irreversible in Mawter: the account and all owned data,
+- A Clerk deletion is irreversible in OdoJournal: the account and all owned data,
   including vehicles shared with other members, are removed. This matches the
   full-sync choice; a soft-delete or ownership-transfer policy would need a
   new decision.

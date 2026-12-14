@@ -10,17 +10,17 @@
 ## Problem
 
 Clerk lets a person change their username or email and delete their account.
-Mawter keys local accounts by the immutable Clerk user ID, so those changes do
+OdoJournal keys local accounts by the immutable Clerk user ID, so those changes do
 not break sign-in or data access, but two gaps remain:
 
 - The admin list caches the name and email captured at first sign-in. Profile
   changes never reach it unless the session token happens to carry an email
   claim.
-- Deleting the Clerk account leaves the Mawter account, vehicles, membership
+- Deleting the Clerk account leaves the OdoJournal account, vehicles, membership
   rows, sync history, and other data orphaned. A still-valid token could even
   re-provision the deleted subject while registration is open.
 
-Mawter needs trusted lifecycle events from Clerk rather than polling or
+OdoJournal needs trusted lifecycle events from Clerk rather than polling or
 trusting profile data supplied by the browser.
 
 ## Goals
@@ -28,7 +28,7 @@ trusting profile data supplied by the browser.
 - Verify Clerk webhook deliveries with the signing secret.
 - On `user.updated`, sync the display name and verified primary email into the
   local account so Settings and the admin list stay current.
-- On `user.deleted`, hard-delete the Mawter account and cascading data, then
+- On `user.deleted`, hard-delete the OdoJournal account and cascading data, then
   remember the deleted provider subject so an unexpired token cannot create a
   new account.
 - Keep provider-subject identity and the existing registration/invite rules.

@@ -7,7 +7,7 @@
 
 ## Context
 
-Mawter is a local-first PWA with a FastAPI API, a SQLite database, and
+OdoJournal is a local-first PWA with a FastAPI API, a SQLite database, and
 (future) filesystem attachments. It needs a small production deployment for a
 single owner and invited users. The available host is a separate Arch Linux
 machine running rootless Podman with systemd user lingering and an existing
@@ -30,16 +30,16 @@ should not block the first deployment.
   host port (default `8088`). The API is never published.
 - **Caddy is the web leaf.** A Caddy container serves the built PWA from the
   web image, applies cache headers, and proxies `/api/*`, `/health`, and
-  `/webhooks/*` to `mawter-api:8000` on a private Podman network. The browser
+  `/webhooks/*` to `odojournal-api:8000` on a private Podman network. The browser
   sees one origin, so `VITE_API_BASE_URL=/`.
 - **Persistent data under the deploy user's home.** SQLite and attachments
-  live under `$HOME/containers/mawter/data`, bind-mounted at `/data`, because
+  live under `$HOME/containers/odojournal/data`, bind-mounted at `/data`, because
   the host has no writable `/srv` directory. Runtime secrets live in
-  `~/.config/mawter/mawter.env` with mode 600. The repository contains
+  `~/.config/odojournal/odojournal.env` with mode 600. The repository contains
   examples only.
 - **Host builds without a registry for now.** A deploy script defaults to
   `origin/master` and also accepts a pinned tag or commit. It builds
-  `mawter-api:<version>-<sha>` and `mawter-web:<version>-<sha>` with Podman,
+  `odojournal-api:<version>-<sha>` and `odojournal-web:<version>-<sha>` with Podman,
   backs up SQLite, stops the API, runs `alembic upgrade head`, renders the
   Quadlets with the new image tags, restarts, and health-checks. Image names
   remain registry-compatible so GHCR or another registry can replace host

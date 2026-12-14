@@ -1,7 +1,7 @@
 [project]
-name = "mawter-backend"
+name = "odojournal-backend"
 version = "1.11.0"
-description = "Mawter backend API and persistence"
+description = "OdoJournal backend API and persistence"
 license = { text = "Proprietary source-available; see the repository LICENSE file" }
 requires-python = ">=3.14"
 dependencies = [

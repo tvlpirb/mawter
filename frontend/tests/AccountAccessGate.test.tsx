@@ -96,7 +96,7 @@ describe('AccountAccessGate', () => {
     expect(await screen.findByText('Account app')).toBeInTheDocument()
     const claimCall = fetchMock.mock.calls[1]
     const headers = new Headers(claimCall?.[1]?.headers)
-    expect(headers.get('X-Mawter-Invite-Code')).toBe('abcd-efgh-jklm-npqr')
+    expect(headers.get('X-OdoJournal-Invite-Code')).toBe('abcd-efgh-jklm-npqr')
   })
 
   it('shows an error for a rejected invite code', async () => {

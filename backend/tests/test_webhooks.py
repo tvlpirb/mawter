@@ -18,7 +18,7 @@ from app.auth import get_current_claims, get_current_user
 from app.config import get_settings
 from app.models import DeletedAccount, User, Vehicle
 
-WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"mawter-test-webhook-key").decode()
+WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"odojournal-test-webhook-key").decode()
 
 
 def _headers(

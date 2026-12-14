@@ -141,7 +141,7 @@ class InviteCode(Base):
 
 
 class DeletedAccount(Base):
-    """A provider subject whose Mawter account was deleted.
+    """A provider subject whose OdoJournal account was deleted.
 
     The tombstone blocks an unexpired token from re-provisioning the account
     after Clerk reports the identity as deleted (ADR 0028).
@@ -156,7 +156,7 @@ class DeletedAccount(Base):
 
 
 class Vehicle(Base):
-    """A vehicle owned by the single Mawter user.
+    """A vehicle owned by the single OdoJournal user.
 
     Future vehicle-owned tables must declare a foreign key to ``vehicles`` with
     ``ondelete="CASCADE"``; permanent vehicle deletion cascades (ADR 0004).

@@ -67,3 +67,4 @@ record over a long discussion.
 | [0029](0029-single-host-podman-deployment.md) | Accepted | Single-host Podman deployment behind Nginx Proxy Manager |
 | [0030](0030-service-first-navigation-and-settings-access.md) | Accepted | Service-first navigation with a Settings cog utility item |
 | [0031](0031-notification-scheduler-and-delivery.md) | Accepted | In-process notification scheduler with web push and optional email |
+| [0032](0032-rename-to-odojournal.md) | Accepted | Rename the product to OdoJournal with staged domain migration |

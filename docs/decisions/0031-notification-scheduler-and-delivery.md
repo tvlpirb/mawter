@@ -7,7 +7,7 @@
 
 ## Context
 
-Mawter is a single-replica FastAPI/SQLite deployment (ADR 0029) with derived
+OdoJournal is a single-replica FastAPI/SQLite deployment (ADR 0029) with derived
 maintenance reminders (ADR 0013). Users need notifications without adding a
 worker service, message queue, or third-party notification vendor. Web Push
 requires VAPID keys, a service-worker push handler, and server-side

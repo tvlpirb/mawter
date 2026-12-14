@@ -5,6 +5,18 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Changed
+
+- Renamed the product from Mawter to **OdoJournal** across the UI, PWA
+  metadata, notifications, PDFs, archives, docs, backend package and API
+  titles, deploy scripts and environment names, and local data namespaces.
+  Browser data migrates automatically from the former `mawter` and `driveiq`
+  namespaces; existing archives and the legacy invite header remain accepted.
+  The production domain stays on `mawter.skrollr.com` until the staged domain
+  cutover (ADR 0032).
+
 ## [1.11.0] - 2026-12-14
 
 ### Changed

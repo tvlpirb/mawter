@@ -132,7 +132,7 @@ async function createDocument(
   doc.addFileToVFS(FONT_BOLD_FILE, fonts.bold)
   doc.addFont(FONT_BOLD_FILE, FONT_FAMILY, 'bold')
   doc.setFont(FONT_FAMILY, 'normal')
-  doc.setProperties({ title, creator: 'Mawter' })
+  doc.setProperties({ title, creator: 'OdoJournal' })
   return doc
 }
 
@@ -148,7 +148,7 @@ function drawHeader(
   doc.setTextColor(...ACCENT)
   doc.setFont(FONT_FAMILY, 'bold')
   doc.setFontSize(10)
-  doc.text(bidiText('MAWTER'), MARGIN, 16)
+  doc.text(bidiText('ODOJOURNAL'), MARGIN, 16)
 
   doc.setTextColor(...MUTED)
   doc.setFont(FONT_FAMILY, 'normal')
@@ -249,7 +249,7 @@ function drawFooters(doc: jsPDF, reportTitle: string): void {
     doc.setFont(FONT_FAMILY, 'normal')
     doc.setFontSize(7)
     doc.text(
-      bidiText(`Mawter · ${reportTitle}`),
+      bidiText(`OdoJournal · ${reportTitle}`),
       MARGIN,
       pageHeight - 8,
     )

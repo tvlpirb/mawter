@@ -7,7 +7,7 @@
 
 ## Context
 
-Mawter's core loop is maintenance: know what is due, log the service with
+OdoJournal's core loop is maintenance: know what is due, log the service with
 evidence, and compute the next due. Fuel fill-ups support that loop with
 odometer and cost data, but they are not the organizing job. The navigation
 still treated fuel-era destinations as peers — Home, Vehicles, Stats, Activity,

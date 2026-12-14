@@ -5,14 +5,14 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    data = { title: 'Mawter', body: event.data ? event.data.text() : '' }
+    data = { title: 'OdoJournal', body: event.data ? event.data.text() : '' }
   }
-  const title = typeof data.title === 'string' ? data.title : 'Mawter'
+  const title = typeof data.title === 'string' ? data.title : 'OdoJournal'
   const options = {
     body: typeof data.body === 'string' ? data.body : '',
     icon: '/icons/pwa-192x192.png',
     badge: '/icons/pwa-192x192.png',
-    tag: typeof data.tag === 'string' ? data.tag : 'mawter',
+    tag: typeof data.tag === 'string' ? data.tag : 'odojournal',
     data: { url: typeof data.url === 'string' ? data.url : '/' },
   }
   event.waitUntil(self.registration.showNotification(title, options))

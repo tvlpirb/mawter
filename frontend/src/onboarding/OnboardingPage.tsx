@@ -238,7 +238,7 @@ export function OnboardingPage() {
     {
       eyebrow: 'Where it lives',
       title: 'Works on this device',
-      body: 'Mawter is local-first. Keep this workspace on this device, or sign in later to sync it across devices.',
+      body: 'OdoJournal is local-first. Keep this workspace on this device, or sign in later to sync it across devices.',
       icon: 'device',
     },
     {
@@ -297,7 +297,7 @@ export function OnboardingPage() {
     <main className="onboarding">
       <div className="onboarding__card">
         <header className="onboarding__header">
-          <p className="onboarding__brand">Mawter</p>
+          <p className="onboarding__brand">OdoJournal</p>
           <button
             type="button"
             className="onboarding__skip"

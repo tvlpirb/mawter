@@ -82,7 +82,7 @@ def test_email_opt_in_requires_smtp(
     client: TestClient,
 ) -> None:
     app.state.settings.smtp_host = "smtp.example.com"
-    app.state.settings.smtp_from = "mawter@example.com"
+    app.state.settings.smtp_from = "odojournal@example.com"
     response = client.patch(
         "/api/v1/notifications/settings",
         json={"email_notifications": True},
@@ -270,6 +270,6 @@ def test_monday_weekly_summary_sends_upcoming_work(
     )
 
     assert delivered == 1
-    assert sent[0]["title"] == "Mawter weekly summary"
+    assert sent[0]["title"] == "OdoJournal weekly summary"
     assert "Upcoming" in sent[0]["body"]
     assert "Tires" in sent[0]["body"]

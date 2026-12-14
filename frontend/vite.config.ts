@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => {
         // Served no-cache by Caddy. The client compares this with its own
         // build to notice a deployment even when the service worker has not
         // checked for a new script yet.
-        name: 'mawter-version-manifest',
+        name: 'odojournal-version-manifest',
         generateBundle() {
           this.emitFile({
             type: 'asset',
@@ -113,7 +113,7 @@ export default defineConfig(({ mode }) => {
               urlPattern: /\/models\/.*\.glb$/,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'mawter-vehicle-models',
+                cacheName: 'odojournal-vehicle-models',
                 expiration: {
                   maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
@@ -128,7 +128,7 @@ export default defineConfig(({ mode }) => {
                 /\/assets\/(?:heic-to|pdf|pdf\.worker|browser)-[^/]+\.(?:js|mjs)$/,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'mawter-attachment-viewers',
+                cacheName: 'odojournal-attachment-viewers',
                 expiration: {
                   maxEntries: 8,
                   maxAgeSeconds: 60 * 60 * 24 * 90,

@@ -74,7 +74,7 @@ describe('Settings sections', () => {
 })
 
 describe('Settings data transfer', () => {
-  it('separates the full Mawter archive from Fuelio compatibility CSV', () => {
+  it('separates the full OdoJournal archive from Fuelio compatibility CSV', () => {
     render(
       <MemoryRouter>
         <SettingsPage />
@@ -84,10 +84,10 @@ describe('Settings data transfer', () => {
     selectSection('Data')
 
     expect(
-      screen.getByRole('button', { name: 'Export Mawter archive' }),
+      screen.getByRole('button', { name: 'Export OdoJournal archive' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Import Mawter archive' }),
+      screen.getByRole('button', { name: 'Import OdoJournal archive' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('group', { name: 'Fuelio compatibility' }),
@@ -329,7 +329,7 @@ describe('Settings about', () => {
     selectSection('About')
 
     expect(
-      screen.getByText(`Mawter ${__APP_VERSION__} · build ${__BUILD_SHA__}`),
+      screen.getByText(`OdoJournal ${__APP_VERSION__} · build ${__BUILD_SHA__}`),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'claveranass' }),
@@ -430,12 +430,12 @@ describe('Settings appearance', () => {
     for (const [label, id] of themes) {
       fireEvent.click(screen.getByLabelText(new RegExp(label)))
       expect(document.documentElement.dataset.theme).toBe(id)
-      expect(localStorage.getItem('mawter.theme')).toBe(id)
+      expect(localStorage.getItem('odojournal.theme')).toBe(id)
     }
 
     fireEvent.click(screen.getByLabelText(/Workshop/))
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
-    expect(localStorage.getItem('mawter.theme')).toBe('default')
+    expect(localStorage.getItem('odojournal.theme')).toBe('default')
   })
 
   it('applies and remembers the density preference', () => {
@@ -448,10 +448,10 @@ describe('Settings appearance', () => {
 
     fireEvent.click(screen.getByLabelText(/Comfortable/))
     expect(document.documentElement.dataset.density).toBe('comfortable')
-    expect(localStorage.getItem('mawter.density')).toBe('comfortable')
+    expect(localStorage.getItem('odojournal.density')).toBe('comfortable')
 
     fireEvent.click(screen.getByLabelText(/Compact/))
     expect(document.documentElement.dataset.density).toBe('compact')
-    expect(localStorage.getItem('mawter.density')).toBe('compact')
+    expect(localStorage.getItem('odojournal.density')).toBe('compact')
   })
 })

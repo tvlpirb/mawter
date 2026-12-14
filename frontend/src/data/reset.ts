@@ -10,7 +10,7 @@ import {
 } from '../local/db'
 import { queryClient } from '../query-client'
 
-const STORAGE_PREFIXES = ['mawter.', 'driveiq.']
+const STORAGE_PREFIXES = ['odojournal.', 'mawter.', 'driveiq.']
 
 function clearWebStorage(storage: Storage): void {
   try {
@@ -29,7 +29,7 @@ function clearWebStorage(storage: Storage): void {
   }
 }
 
-async function clearMawterCaches(): Promise<void> {
+async function clearOdoJournalCaches(): Promise<void> {
   if (typeof caches === 'undefined') {
     return
   }
@@ -38,7 +38,11 @@ async function clearMawterCaches(): Promise<void> {
     await Promise.all(
       keys
         .filter(
-          (key) => key.startsWith('workbox-') || key.startsWith('mawter-'),
+          (key) =>
+            key.startsWith('workbox-') ||
+            key.startsWith('odojournal-') ||
+            key.startsWith('mawter-') ||
+            key.startsWith('driveiq-'),
         )
         .map((key) => caches.delete(key)),
     )
@@ -60,7 +64,7 @@ async function unregisterServiceWorkers(): Promise<void> {
 }
 
 /**
- * Erase every Mawter database, query cache, service-worker cache, app
+ * Erase every OdoJournal database, query cache, service-worker cache, app
  * preference, and onboarding flag in this browser. Clerk/session keys and
  * unrelated origin keys are left alone.
  */
@@ -84,7 +88,7 @@ export async function clearBrowserData(): Promise<void> {
 
   clearWebStorage(localStorage)
   clearWebStorage(sessionStorage)
-  await clearMawterCaches()
+  await clearOdoJournalCaches()
   await unregisterServiceWorkers()
 }
 

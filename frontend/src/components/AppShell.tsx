@@ -283,7 +283,7 @@ export function AppShell() {
               <circle cx="12" cy="17" r="1.6" fill="currentColor" stroke="none" />
             </svg>
           </span>
-          <span>Mawter</span>
+          <span>OdoJournal</span>
         </Link>
         <nav className="rail__nav" aria-label="Primary">
           {navItems.map((item) => (

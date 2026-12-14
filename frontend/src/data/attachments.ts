@@ -15,7 +15,7 @@ import { readBlobBytes } from '../attachments/blob'
 import { ensureAttachmentCapacity } from '../attachments/storage'
 import { isLocalWorkspace } from '../local/workspace'
 
-export const ATTACHMENT_WRITE_EVENT = 'mawter:attachment-write'
+export const ATTACHMENT_WRITE_EVENT = 'odojournal:attachment-write'
 
 function notifyAttachmentWrite(): void {
   if (typeof window !== 'undefined') {

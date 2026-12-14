@@ -8,7 +8,7 @@
 ## Problem
 
 Selling a car means handing over a believable history of what was done and
-what it cost. Mawter can export a Fuelio-compatible CSV, but buyers cannot
+what it cost. OdoJournal can export a Fuelio-compatible CSV, but buyers cannot
 read that easily, and maintenance line items are not included in any export.
 Owners need a polished, self-contained PDF for the fuel log and a separate
 PDF for the maintenance log.
@@ -61,7 +61,7 @@ PDF for the maintenance log.
 - [x] Empty logs still produce a readable report with an explicit empty-state
       message.
 - [x] Reports use the currently selected units, currency symbol, and economy
-      unit, and show the Mawter name and “generated from the owner’s records”
+      unit, and show the OdoJournal name and “generated from the owner’s records”
       context.
 - [x] Arabic and Latin text in vehicle names, stations, vendors, service
       names, and notes render legibly.

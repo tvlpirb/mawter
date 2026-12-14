@@ -11,7 +11,7 @@
 
 Imported, test, or conflicting data can leave an account and a device in a
 state that is easier to reset than repair. There is no supported way to erase
-all of a signed-in account's server records and the Mawter data kept in the
+all of a signed-in account's server records and the OdoJournal data kept in the
 browser without deleting the Clerk identity or hand-editing IndexedDB.
 Starting over should be explicit, final, and not affect anyone else.
 
@@ -24,11 +24,11 @@ Starting over should be explicit, final, and not affect anyone else.
   configuration, and the global revision counter.
 - Bump the account's `access_version` so other signed-in devices receive a
   scope reset and prune their copies on the next pull.
-- In the browser, erase every Mawter workspace database (all accounts and the
-  local workspace), the persisted query cache, Mawter service-worker caches,
-  and app `localStorage`/`sessionStorage` keys (`mawter.*` and legacy
+- In the browser, erase every OdoJournal workspace database (all accounts and the
+  local workspace), the persisted query cache, OdoJournal service-worker caches,
+  and app `localStorage`/`sessionStorage` keys (`odojournal.*` and legacy
   `driveiq.*`). Keep Clerk/session storage and unrelated keys.
-- Unregister Mawter service workers so the reload starts from the network.
+- Unregister OdoJournal service workers so the reload starts from the network.
 - Require typing `DELETE`; make the irreversibility and multi-device effect
   clear. Account mode requires a successful server call before wiping the
   browser.
@@ -37,7 +37,7 @@ Starting over should be explicit, final, and not affect anyone else.
 
 ## Non-goals
 
-- Deleting the Clerk or Mawter account identity. That remains Clerk account
+- Deleting the Clerk or OdoJournal account identity. That remains Clerk account
   deletion / the account lifecycle webhook.
 - Deleting server data owned by other accounts, including vehicles shared with
   the signed-in user. The reset removes the user's memberships only.
@@ -59,8 +59,8 @@ Starting over should be explicit, final, and not affect anyone else.
       maintenance records, reminders, attachments, and memberships; removes
       its sync operations and conflicts; bumps `access_version`; leaves other
       accounts and the account/profile intact.
-- [x] Browser reset removes all Mawter workspace and legacy databases, the
-      query cache, Mawter service-worker caches, Mawter storage keys, and
+- [x] Browser reset removes all OdoJournal workspace and legacy databases, the
+      query cache, OdoJournal service-worker caches, OdoJournal storage keys, and
       service-worker registrations; Clerk and unrelated keys remain.
 - [x] After success the app reloads to the workspace choice/welcome with no
       old records, conflicts, outbox entries, or onboarding-complete flag.

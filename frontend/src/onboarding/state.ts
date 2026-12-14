@@ -1,4 +1,4 @@
-export const ONBOARDING_STORAGE_KEY = 'mawter.onboarding.v1'
+export const ONBOARDING_STORAGE_KEY = 'odojournal.onboarding.v1'
 const COMPLETE_VALUE = 'done'
 
 /** Whether this device has already finished or skipped the tour. */

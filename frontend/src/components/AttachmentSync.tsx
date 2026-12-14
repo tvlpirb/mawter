@@ -38,7 +38,7 @@ export function AttachmentSync() {
     window.addEventListener(ATTACHMENT_WRITE_EVENT, schedule)
     window.addEventListener('online', schedule)
     window.addEventListener('focus', schedule)
-    window.addEventListener('mawter:sync-complete', schedule)
+    window.addEventListener('odojournal:sync-complete', schedule)
     return () => {
       cancelled = true
       window.clearTimeout(debounce)
@@ -46,7 +46,7 @@ export function AttachmentSync() {
       window.removeEventListener(ATTACHMENT_WRITE_EVENT, schedule)
       window.removeEventListener('online', schedule)
       window.removeEventListener('focus', schedule)
-      window.removeEventListener('mawter:sync-complete', schedule)
+      window.removeEventListener('odojournal:sync-complete', schedule)
     }
   }, [queryClient])
 

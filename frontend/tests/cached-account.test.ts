@@ -21,7 +21,7 @@ describe('cached account identity', () => {
   })
 
   it('ignores malformed cache values and clears cleanly', () => {
-    localStorage.setItem('mawter.account.v1', '{not json')
+    localStorage.setItem('odojournal.account.v1', '{not json')
     expect(loadCachedAccount()).toBeNull()
     saveCachedAccount({ id: 'user-1', name: null, email: null })
     clearCachedAccount()

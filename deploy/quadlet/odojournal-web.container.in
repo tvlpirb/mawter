@@ -1,12 +1,12 @@
 [Unit]
-Description=Mawter web and PWA
-After=network-online.target mawter-api.service
+Description=OdoJournal web and PWA
+After=network-online.target odojournal-api.service
 Wants=network-online.target
 
 [Container]
 Image=@@WEB_IMAGE@@
-ContainerName=mawter-web
-Network=mawter.network
+ContainerName=odojournal-web
+Network=odojournal.network
 PublishPort=@@WEB_PORT@@:80
 
 [Service]

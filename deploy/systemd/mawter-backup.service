@@ -1,6 +1,0 @@
-[Unit]
-Description=Back up the Mawter database and attachments
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/mawter-backup

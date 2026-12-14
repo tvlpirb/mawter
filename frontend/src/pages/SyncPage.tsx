@@ -864,7 +864,7 @@ export function SyncPage() {
                   : 'Checking storage persistence…'}
           </p>
           <p className="muted">
-            Export a Mawter archive from <Link to="/settings">Settings</Link>{' '}
+            Export an OdoJournal archive from <Link to="/settings">Settings</Link>{' '}
             for a full backup.
           </p>
         </fieldset>

@@ -14,11 +14,11 @@ import { migrateLegacyWebStorage } from './legacy-migration'
  */
 export type WorkspaceMode = 'local' | 'account'
 
-export const WORKSPACE_STORAGE_KEY = 'mawter.workspace'
-export const WORKSPACE_LINK_KEY = 'mawter.workspace.linkPending'
-export const WORKSPACE_LINK_EVENT = 'mawter:workspace-link'
+export const WORKSPACE_STORAGE_KEY = 'odojournal.workspace'
+export const WORKSPACE_LINK_KEY = 'odojournal.workspace.linkPending'
+export const WORKSPACE_LINK_EVENT = 'odojournal:workspace-link'
 
-// Copy the former "driveiq" keys before anything reads the workspace choice.
+// Copy the former "driveiq" and "mawter" keys before anything reads the workspace choice.
 // This is intentionally a module side effect: it must run before App renders.
 migrateLegacyWebStorage()
 

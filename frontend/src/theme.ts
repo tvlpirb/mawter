@@ -5,7 +5,7 @@ export type ThemeId =
   | 'jade'
   | 'graphite'
 
-const THEME_KEY = 'mawter.theme'
+const THEME_KEY = 'odojournal.theme'
 
 export type ThemeOption = { id: ThemeId; label: string; accent: string }
 
