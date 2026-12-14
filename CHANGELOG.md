@@ -5,7 +5,7 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
-## [Unreleased]
+## [1.10.0] - 2026-12-14
 
 ### Added
 
@@ -13,9 +13,9 @@ All notable changes to Mawter are recorded here. The format follows
   **Service history** PDF with totals, line items, vendors, notes, and page
   numbers. Service history uses a **Major services** summary plus a
   newest-first, year-grouped timeline of service cards with service badges
-  and emphasized major work. Reports use the active units and currency and embed a
-  Latin/Arabic font for Arabic station, vendor, and vehicle text. Attachments
-  are deferred to a later stage.
+  and emphasized major work. Reports use the active units and currency and
+  embed a Latin/Arabic font for Arabic station, vendor, and vehicle text.
+  Attachments are deferred to a later stage.
 - Three appearance palettes in Settings: vibrant **Cobalt** (electric blue
   on cool paper) and **Jade** (saturated emerald on pale mint), plus
   **Graphite**, a vivid dark theme with green-black surfaces and an
