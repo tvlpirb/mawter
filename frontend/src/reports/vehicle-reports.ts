@@ -44,11 +44,49 @@ export type ServiceHistoryEntry = {
   id: string
   performedAt: string
   odometerKm: number
+  serviceTypes: string[]
   services: string[]
   vendor: string | null
   cost: number | null
   items: ServiceHistoryItem[]
   notes: string | null
+}
+
+/** Service types treated as major work in the buyer-facing history. */
+export const MAJOR_SERVICE_TYPES = [
+  'timing_belt',
+  'transmission',
+  'differential',
+  'transfer_case',
+  'brakes',
+  'brake_rotors',
+  'brake_fluid',
+  'tires',
+  'battery',
+  'coolant',
+  'suspension',
+  'steering',
+  'clutch',
+  'spark_plugs',
+  'inspection',
+] as const
+
+const MAJOR_SERVICE_ORDER = new Map<string, number>(
+  MAJOR_SERVICE_TYPES.map((type, index) => [type, index]),
+)
+
+export function isMajorServiceType(type: string): boolean {
+  return MAJOR_SERVICE_ORDER.has(type)
+}
+
+export type MajorServiceSummary = {
+  type: string
+  label: string
+  count: number
+  lastPerformedAt: string
+  odometerKm: number
+  vendor: string | null
+  cost: number | null
 }
 
 export type ServiceHistoryReport = {
@@ -137,20 +175,24 @@ export function buildServiceHistoryReport(
   generatedAt: string = new Date().toISOString(),
 ): ServiceHistoryReport {
   const ordered = sortMaintenance(records)
-  const entries: ServiceHistoryEntry[] = ordered.map((record) => ({
-    id: record.id,
-    performedAt: record.performed_at,
-    odometerKm: record.odometer_km,
-    services: recordServiceTypes(record).map(maintenanceTypeLabel),
-    vendor: record.vendor,
-    cost: resolvedServiceCost(record),
-    items: (record.items ?? []).map((item) => ({
-      id: item.id,
-      name: item.name,
-      cost: item.cost,
-    })),
-    notes: record.notes,
-  }))
+  const entries: ServiceHistoryEntry[] = ordered.map((record) => {
+    const serviceTypes = recordServiceTypes(record)
+    return {
+      id: record.id,
+      performedAt: record.performed_at,
+      odometerKm: record.odometer_km,
+      serviceTypes,
+      services: serviceTypes.map(maintenanceTypeLabel),
+      vendor: record.vendor,
+      cost: resolvedServiceCost(record),
+      items: (record.items ?? []).map((item) => ({
+        id: item.id,
+        name: item.name,
+        cost: item.cost,
+      })),
+      notes: record.notes,
+    }
+  })
 
   const odometers = entries.map((entry) => entry.odometerKm)
   return {
@@ -165,4 +207,44 @@ export function buildServiceHistoryReport(
       totalSpend: entries.reduce((sum, entry) => sum + (entry.cost ?? 0), 0),
     },
   }
+}
+
+/** Latest completion for each major service type actually present in the log. */
+export function majorServicesAtAGlance(
+  report: ServiceHistoryReport,
+): MajorServiceSummary[] {
+  const found = new Map<string, MajorServiceSummary>()
+  for (const entry of report.entries) {
+    for (const type of entry.serviceTypes) {
+      if (!isMajorServiceType(type)) {
+        continue
+      }
+      const existing = found.get(type)
+      found.set(type, {
+        type,
+        label: maintenanceTypeLabel(type),
+        count: (existing?.count ?? 0) + 1,
+        lastPerformedAt: entry.performedAt,
+        odometerKm: entry.odometerKm,
+        vendor: entry.vendor,
+        cost: entry.cost,
+      })
+    }
+  }
+  return Array.from(found.values()).sort((a, b) => {
+    if (a.lastPerformedAt !== b.lastPerformedAt) {
+      return a.lastPerformedAt < b.lastPerformedAt ? 1 : -1
+    }
+    return (
+      (MAJOR_SERVICE_ORDER.get(a.type) ?? 0) -
+      (MAJOR_SERVICE_ORDER.get(b.type) ?? 0)
+    )
+  })
+}
+
+/** Timeline entries newest first for the buyer-facing service report. */
+export function serviceTimelineEntries(
+  report: ServiceHistoryReport,
+): ServiceHistoryEntry[] {
+  return [...report.entries].reverse()
 }

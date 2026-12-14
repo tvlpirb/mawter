@@ -459,7 +459,10 @@ keyboard and screen-reader order. See
 - The vehicle screen generates a **Fuel log** PDF and a separate **Service
   history** PDF from the local store, using the active units, currency, and
   economy preferences and an embedded Latin/Arabic font. The service report
-  includes line items, vendors, and notes; attachments and receipt footnotes
+  opens with a **Major services** summary and continues as a newest-first,
+  year-grouped timeline of service cards with prose-like hierarchy: date,
+  odometer, vendor, cost, service badges, line items, and notes. Major
+  services use filled accent badges and a stronger card rail. Attachments and receipt footnotes
   are deferred. CSV remains the Fuelio-compatible backup. See
   [spec 0033](specs/0033-vehicle-history-pdf.md).
 - Settings has a **Danger zone** that permanently clears every record on the

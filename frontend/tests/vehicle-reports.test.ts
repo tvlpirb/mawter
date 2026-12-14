@@ -6,6 +6,8 @@ import type { Vehicle } from '../src/api/vehicles'
 import {
   buildFuelLogReport,
   buildServiceHistoryReport,
+  majorServicesAtAGlance,
+  serviceTimelineEntries,
 } from '../src/reports/vehicle-reports'
 
 const vehicle: Vehicle = {
@@ -134,6 +136,7 @@ describe('buildServiceHistoryReport', () => {
       totalSpend: 190,
     })
     expect(report.entries[1]).toMatchObject({
+      serviceTypes: ['oil_change', 'oil_filter'],
       services: ['Oil change', 'Oil filter'],
       cost: 70,
       vendor: null,
@@ -143,6 +146,87 @@ describe('buildServiceHistoryReport', () => {
         { id: 'i2', name: 'Oil filter', cost: 20 },
       ],
     })
+  })
+
+  it('summarizes the latest completion of each major service recorded', () => {
+    const report = buildServiceHistoryReport(
+      vehicle,
+      [
+        record({
+          id: 'tires-1',
+          service_type: 'tires',
+          service_types: ['tires'],
+          performed_at: '2026-01-01',
+          odometer_km: 1000,
+          cost: 200,
+          vendor: 'First shop',
+        }),
+        record({
+          id: 'oil',
+          service_type: 'oil_change',
+          service_types: ['oil_change'],
+          performed_at: '2026-02-01',
+          odometer_km: 2000,
+          cost: 50,
+          vendor: 'Oil shop',
+        }),
+        record({
+          id: 'tires-2',
+          service_type: 'tires',
+          service_types: ['tires', 'inspection'],
+          performed_at: '2026-06-01',
+          odometer_km: 5000,
+          cost: 300,
+          vendor: 'Second shop',
+        }),
+        record({
+          id: 'brakes',
+          service_type: 'brakes',
+          service_types: ['brakes'],
+          performed_at: '2026-08-01',
+          odometer_km: 6000,
+          cost: 400,
+          vendor: 'Brake shop',
+        }),
+      ],
+      '2026-12-14T12:00:00Z',
+    )
+
+    expect(majorServicesAtAGlance(report)).toEqual([
+      {
+        type: 'brakes',
+        label: 'Brakes',
+        count: 1,
+        lastPerformedAt: '2026-08-01',
+        odometerKm: 6000,
+        vendor: 'Brake shop',
+        cost: 400,
+      },
+      {
+        type: 'tires',
+        label: 'Tires',
+        count: 2,
+        lastPerformedAt: '2026-06-01',
+        odometerKm: 5000,
+        vendor: 'Second shop',
+        cost: 300,
+      },
+      {
+        type: 'inspection',
+        label: 'Inspection',
+        count: 1,
+        lastPerformedAt: '2026-06-01',
+        odometerKm: 5000,
+        vendor: 'Second shop',
+        cost: 300,
+      },
+    ])
+    expect(serviceTimelineEntries(report).map((entry) => entry.id)).toEqual([
+      'brakes',
+      'tires-2',
+      'oil',
+      'tires-1',
+    ])
   })
 
   it('handles an empty service history', () => {

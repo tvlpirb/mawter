@@ -58,6 +58,21 @@ const maintenance: MaintenanceRecord = {
   updated_at: '2026-02-01T00:00:00Z',
 }
 
+const majorMaintenance: MaintenanceRecord = {
+  ...maintenance,
+  id: 'maint-2',
+  service_type: 'tires',
+  service_types: ['tires', 'inspection'],
+  performed_at: '2026-05-01',
+  odometer_km: 4500,
+  cost: 300,
+  vendor: 'Tire shop',
+  notes: null,
+  items: [{ id: 'i3', name: 'Tires', cost: 300 }],
+  created_at: '2026-05-01T00:00:00Z',
+  updated_at: '2026-05-01T00:00:00Z',
+}
+
 const options = {
   units: 'metric' as const,
   symbol: '﷼' as const,
@@ -99,7 +114,7 @@ describe('vehicle PDF reports', () => {
     stubFontFetch()
     const report = buildServiceHistoryReport(
       vehicle,
-      [maintenance],
+      [maintenance, majorMaintenance],
       '2026-12-14T12:00:00Z',
     )
     const { blob, filename } = await createServiceHistoryPdf(report, options)

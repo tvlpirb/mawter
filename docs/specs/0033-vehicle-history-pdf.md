@@ -46,9 +46,16 @@ PDF for the maintenance log.
       economy, full/partial, station, and notes.
 - [x] Quarantined fill-ups are excluded from the fuel PDF.
 - [x] The service PDF includes vehicle details, generated date, record count,
-      total spend, latest service, latest odometer, and a chronological table
-      of services with date, odometer, service types, vendor, total cost, item
-      breakdown, and notes.
+      total spend, latest service, latest odometer, a **Major services**
+      summary of the latest completion for each major service recorded,
+      ordered newest first, and a newest-first timeline of service cards
+      grouped by year with date, odometer, service badges, vendor, total cost,
+      item breakdown, and notes.
+- [x] Major services are emphasized with an accent card rail and filled
+      badges; routine services use outlined badges. The major set covers
+      timing belt, transmission, differential, transfer case, brakes, brake
+      rotors, brake fluid, tires, battery, coolant, suspension, steering,
+      clutch, spark plugs, and inspection.
 - [x] Maintenance totals fall back to the sum of line items when a legacy
       record has no stored total.
 - [x] Empty logs still produce a readable report with an explicit empty-state

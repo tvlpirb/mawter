@@ -11,9 +11,11 @@ All notable changes to Mawter are recorded here. The format follows
 
 - Vehicle screens can export a buyer-ready **Fuel log** PDF and a separate
   **Service history** PDF with totals, line items, vendors, notes, and page
-  numbers. Reports use the active units and currency and embed a Latin/Arabic
-  font for Arabic station, vendor, and vehicle text. Attachments are deferred
-  to a later stage.
+  numbers. Service history uses a **Major services** summary plus a
+  newest-first, year-grouped timeline of service cards with service badges
+  and emphasized major work. Reports use the active units and currency and embed a
+  Latin/Arabic font for Arabic station, vendor, and vehicle text. Attachments
+  are deferred to a later stage.
 - Three appearance palettes in Settings: vibrant **Cobalt** (electric blue
   on cool paper) and **Jade** (saturated emerald on pale mint), plus
   **Graphite**, a vivid dark theme with green-black surfaces and an
