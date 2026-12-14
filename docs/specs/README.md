@@ -70,3 +70,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0031](0031-service-navigation-and-settings-access.md) | In progress | Service navigation and Settings access |
 | [0032](0032-pwa-notifications.md) | In progress | PWA notifications |
 | [0033](0033-vehicle-history-pdf.md) | Shipped | Vehicle history PDF reports |
+| [0034](0034-mawter-archive-import-export.md) | Shipped | Mawter archive import and export |

@@ -8,7 +8,9 @@ import { useAppAuth } from '../auth/useAppAuth'
 import {
   BackupTooLargeError,
   exportBackup,
+  inspectBackup,
   restoreBackup,
+  type BackupInspection,
 } from '../attachments/backup'
 import { queryClient } from '../query-client'
 import {
@@ -75,6 +77,11 @@ type PendingImport = {
   preview: ImportPreview
 }
 
+type PendingRestore = {
+  file: File
+  inspection: BackupInspection
+}
+
 type SettingsSection = 'workspace' | 'preferences' | 'data' | 'about'
 
 const SETTINGS_SECTIONS: Array<{ value: SettingsSection; label: string }> = [
@@ -104,7 +111,9 @@ export function SettingsPage() {
   const [backingUp, setBackingUp] = useState(false)
   const [backupStatus, setBackupStatus] = useState('')
   const [backupError, setBackupError] = useState('')
-  const [restoreCandidate, setRestoreCandidate] = useState<File | null>(null)
+  const [restoreCandidate, setRestoreCandidate] =
+    useState<PendingRestore | null>(null)
+  const [inspectingRestore, setInspectingRestore] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const restoreRef = useRef<HTMLInputElement>(null)
@@ -194,7 +203,7 @@ export function SettingsPage() {
       case 'not-granted':
         return 'Not granted yet. The browser may clear this site’s data under storage pressure. Mawter asks after you add records.'
       case 'unsupported':
-        return 'This browser does not report storage persistence. Export a CSV to keep a backup.'
+        return 'This browser does not report storage persistence. Export a Mawter archive to keep a full backup.'
     }
   })()
 
@@ -209,8 +218,8 @@ export function SettingsPage() {
           fillUps: await listFillUps(vehicle.id, { includeQuarantined: true }),
         })),
       )
-      downloadTextFile('mawter-export.csv', serializeFullCsv(entries))
-      setStatus('Exported.')
+      downloadTextFile('mawter-fuelio-export.csv', serializeFullCsv(entries))
+      setStatus('Fuelio CSV exported.')
     } catch (error) {
       setStatus(errorMessage(error))
     } finally {
@@ -252,7 +261,7 @@ export function SettingsPage() {
       const summary = await applyImport(pendingImport.parsed)
       const failed = summary.errors > 0 ? ` ${summary.errors} failed.` : ''
       setStatus(
-        `Imported — ${summary.vehiclesAdded} vehicles added, ${summary.vehiclesUpdated} updated; ` +
+        `Fuelio CSV imported — ${summary.vehiclesAdded} vehicles added, ${summary.vehiclesUpdated} updated; ` +
           `${summary.fillUpsAdded} fill-ups added, ${summary.fillUpsUpdated} updated.${failed}`,
       )
 
@@ -319,7 +328,7 @@ export function SettingsPage() {
         onProgress: setBackupStatus,
       })
       setBackupStatus(
-        `Backup ${result.destination === 'saved' ? 'saved' : 'downloaded'} (${formatBytes(result.bytes)}).`,
+        `Mawter archive ${result.destination === 'saved' ? 'saved' : 'downloaded'} (${formatBytes(result.bytes)}).`,
       )
     } catch (error) {
       if (error instanceof BackupTooLargeError) {
@@ -332,12 +341,28 @@ export function SettingsPage() {
           }
         }
       } else if ((error as { name?: string } | null)?.name === 'AbortError') {
-        setBackupStatus('Backup cancelled.')
+        setBackupStatus('Archive export cancelled.')
       } else {
         setBackupError(errorMessage(error))
       }
     } finally {
       setBackingUp(false)
+    }
+  }
+
+  const chooseRestoreFile = async (file: File) => {
+    setInspectingRestore(true)
+    setBackupError('')
+    setBackupStatus('Reading Mawter archive…')
+    try {
+      const inspection = await inspectBackup(file)
+      setRestoreCandidate({ file, inspection })
+      setBackupStatus('')
+    } catch (error) {
+      setBackupError(errorMessage(error))
+      setBackupStatus('')
+    } finally {
+      setInspectingRestore(false)
     }
   }
 
@@ -349,7 +374,10 @@ export function SettingsPage() {
     setBackupError('')
     setBackupStatus('')
     try {
-      const summary = await restoreBackup(restoreCandidate, setBackupStatus)
+      const summary = await restoreBackup(
+        restoreCandidate.file,
+        setBackupStatus,
+      )
       await queryClient.invalidateQueries()
       await loadStorage()
       const failed =
@@ -357,7 +385,7 @@ export function SettingsPage() {
           ? ` ${summary.failures.length} item(s) could not be restored: ${summary.failures[0]}`
           : ''
       setBackupStatus(
-        `Restored ${summary.vehicles} vehicle(s), ${summary.fillUps} fill-up(s), ${summary.maintenance} maintenance record(s), ${summary.reminders} reminder(s), and ${summary.attachments} attachment(s).${failed}`,
+        `Mawter archive imported — ${summary.vehicles} vehicle(s), ${summary.fillUps} fill-up(s), ${summary.maintenance} maintenance record(s), ${summary.reminders} reminder(s), and ${summary.attachments} attachment(s).${failed}`,
       )
     } catch (error) {
       setBackupError(errorMessage(error))
@@ -387,7 +415,7 @@ export function SettingsPage() {
         : browserLevel === 'block'
           ? 'This browser is nearly out of storage. Delete files or export a backup before adding more.'
           : browserLevel === 'warn'
-            ? 'Browser storage is above 75% of its estimate. Export a backup and clean up files.'
+            ? 'Browser storage is above 75% of its estimate. Export a Mawter archive and clean up files.'
             : browserStorage?.persisted === false
               ? 'Persistent storage is not granted, so the browser may clear attachments under pressure.'
               : ''
@@ -564,15 +592,20 @@ export function SettingsPage() {
             </p>
           ) : null}
           <StoragePermission onFixed={() => void loadStorage()} />
+          <p className="muted">
+            <strong>Mawter archive</strong> — a full copy of vehicles,
+            fill-ups, maintenance, reminders, and attachments. Importing
+            updates matching IDs and adds new records; it never deletes.
+          </p>
           <p className="field__hint">
-            Large backups may need to be exported one vehicle at a time when
+            Large archives may need to be exported one vehicle at a time when
             this browser cannot save directly to disk. If a direct save is not
-            allowed, the backup falls back to a normal download.
+            allowed, the archive falls back to a normal download.
           </p>
           <div className="backup-controls">
             {backupVehicles ? (
               <label className="field">
-                <span>Backup scope</span>
+                <span>Archive scope</span>
                 <select
                   value={backupScope}
                   onChange={(event) => setBackupScope(event.target.value)}
@@ -598,17 +631,21 @@ export function SettingsPage() {
                 type="button"
                 className="button button--primary button--sm"
                 onClick={() => void runBackup()}
-                disabled={backingUp || restoring}
+                disabled={backingUp || restoring || inspectingRestore}
               >
-                {backingUp ? 'Preparing backup…' : 'Export backup (ZIP)'}
+                {backingUp ? 'Preparing archive…' : 'Export Mawter archive'}
               </button>
               <button
                 type="button"
                 className="button button--ghost button--sm"
                 onClick={() => restoreRef.current?.click()}
-                disabled={backingUp || restoring}
+                disabled={backingUp || restoring || inspectingRestore}
               >
-                {restoring ? 'Restoring…' : 'Restore backup'}
+                {restoring
+                  ? 'Importing…'
+                  : inspectingRestore
+                    ? 'Reading archive…'
+                    : 'Import Mawter archive'}
               </button>
               <input
                 ref={restoreRef}
@@ -619,7 +656,7 @@ export function SettingsPage() {
                   const file = event.target.files?.[0] ?? null
                   event.target.value = ''
                   if (file) {
-                    setRestoreCandidate(file)
+                    void chooseRestoreFile(file)
                   }
                 }}
               />
@@ -650,8 +687,9 @@ export function SettingsPage() {
               </p>
             ) : null}
             <p className="muted">
-              Export a CSV from Data below to keep a manual backup. Clearing
-              website data or losing the device removes local records.
+              Export a Mawter archive from Records &amp; storage to keep a full
+              backup. Clearing website data or losing the device removes local
+              records.
             </p>
           </fieldset>
         ) : null}
@@ -756,9 +794,12 @@ export function SettingsPage() {
         </fieldset>
 
         <fieldset className="fieldset" data-settings-group="data">
-          <legend>Data</legend>
+          <legend>Fuelio compatibility</legend>
           <p className="muted">
-            Export or import in the Fuelio-compatible CSV format.
+            Fuelio CSV is a compatibility format for moving vehicles and
+            fill-ups to or from Fuelio. It does not include maintenance,
+            reminders, attachments, or preferences — use a Mawter archive for a
+            full copy.
           </p>
           <div className="form-actions">
             <button
@@ -767,7 +808,7 @@ export function SettingsPage() {
               onClick={() => void exportAll()}
               disabled={busy}
             >
-              Export all
+              Export Fuelio CSV
             </button>
             <button
               type="button"
@@ -775,7 +816,7 @@ export function SettingsPage() {
               onClick={() => fileRef.current?.click()}
               disabled={busy}
             >
-              Import CSV
+              Import Fuelio CSV
             </button>
             <input
               ref={fileRef}
@@ -1006,14 +1047,15 @@ export function SettingsPage() {
 
       <ConfirmDialog
         open={pendingImport !== null}
-        title="Import this file?"
+        title="Import this Fuelio CSV?"
         message={
           pendingImport
             ? `Add ${pendingImport.preview.vehiclesAdded} vehicle(s) and ${pendingImport.preview.fillUpsAdded} fill-up(s); ` +
-              `overwrite ${pendingImport.preview.vehiclesUpdated} vehicle(s) and ${pendingImport.preview.fillUpsUpdated} fill-up(s).`
+              `overwrite ${pendingImport.preview.vehiclesUpdated} vehicle(s) and ${pendingImport.preview.fillUpsUpdated} fill-up(s). ` +
+              'Only vehicles and fill-ups are imported.'
             : ''
         }
-        confirmLabel="Import"
+        confirmLabel="Import Fuelio CSV"
         busy={busy}
         onConfirm={() => void confirmImport()}
         onCancel={() => setPendingImport(null)}
@@ -1021,12 +1063,25 @@ export function SettingsPage() {
 
       <ConfirmDialog
         open={restoreCandidate !== null}
-        title="Restore this backup?"
-        message="Records with matching ids will be updated and attachments will be added. Nothing is deleted."
-        confirmLabel="Restore"
+        title="Import this Mawter archive?"
+        message={
+          restoreCandidate
+            ? `This archive contains ${restoreCandidate.inspection.vehicles} vehicle(s), ` +
+              `${restoreCandidate.inspection.fillUps} fill-up(s), ` +
+              `${restoreCandidate.inspection.maintenance} maintenance record(s), ` +
+              `${restoreCandidate.inspection.reminders} reminder(s), and ` +
+              `${restoreCandidate.inspection.attachments} attachment(s). ` +
+              'Records with matching IDs will be updated and attachments will be added. Nothing is deleted.'
+            : ''
+        }
+        confirmLabel="Import Mawter archive"
         busy={restoring}
         onConfirm={() => void confirmRestore()}
-        onCancel={() => setRestoreCandidate(null)}
+        onCancel={() => {
+          if (!restoring) {
+            setRestoreCandidate(null)
+          }
+        }}
       />
     </section>
   )

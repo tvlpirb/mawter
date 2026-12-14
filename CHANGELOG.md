@@ -5,6 +5,17 @@ All notable changes to Mawter are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Changed
+
+- Settings now clearly separates the full-fidelity **Mawter archive** from the
+  Fuelio-compatible CSV path. The archive exports as
+  `mawter-archive-YYYY-MM-DD.zip`, validates and previews vehicle, fill-up,
+  maintenance, reminder, and attachment counts before import, and merges by ID
+  without deleting. Fuelio CSV is labelled as a compatibility format covering
+  vehicles and fill-ups only.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added

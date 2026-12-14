@@ -86,7 +86,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, data export, attachments and backup (ZIP), signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, full **Mawter archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -454,17 +454,20 @@ keyboard and screen-reader order. See
   [ADR 0019](decisions/0019-account-linking-local-workspace.md).
 - Settings shows the workspace type (or the signed-in account's name and
   email), persistent-storage status, sign-in availability, and a local-only
-  iOS install warning. CSV export reads the local store, so it stays available
-  as a manual backup.
+  iOS install warning. The native **Mawter archive** path exports all vehicles,
+  fill-ups, maintenance, reminders, and attachments; importing an archive
+  validates it, previews its counts, and merges by ID without deleting.
+  **Fuelio compatibility** is a separate CSV path covering only vehicles and
+  fill-ups. See [spec 0034](specs/0034-mawter-archive-import-export.md).
 - The vehicle screen generates a **Fuel log** PDF and a separate **Service
   history** PDF from the local store, using the active units, currency, and
   economy preferences and an embedded Latin/Arabic font. The service report
   opens with a **Major services** summary and continues as a newest-first,
   year-grouped timeline of service cards with prose-like hierarchy: date,
   odometer, vendor, cost, service badges, line items, and notes. Major
-  services use filled accent badges and a stronger card rail. Attachments and receipt footnotes
-  are deferred. CSV remains the Fuelio-compatible backup. See
-  [spec 0033](specs/0033-vehicle-history-pdf.md).
+  services use filled accent badges and a stronger card rail. Attachments and
+  receipt footnotes are deferred. Fuelio CSV remains the compatibility export.
+  See [spec 0033](specs/0033-vehicle-history-pdf.md).
 - Settings has a **Danger zone** that permanently clears every record on the
   signed-in account and this browser (or the device only in local mode) after
   typing `DELETE`. The account, Clerk session, invites, and admin settings

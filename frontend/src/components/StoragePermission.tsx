@@ -30,7 +30,7 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
         )
       } else if (result.persistentStorage === 'unsupported') {
         setMessage(
-          'This browser does not support persistent storage. Export a backup from Settings to keep a copy.',
+          'This browser does not support persistent storage. Export a Mawter archive from Settings to keep a copy.',
         )
       }
     } finally {
@@ -54,8 +54,8 @@ export function StoragePermission({ compact = false, onFixed }: Props) {
   if (storage.status === 'unsupported') {
     return (
       <p className="muted">
-        This browser cannot promise persistent storage. Export a backup from
-        Settings if the records matter.
+        This browser cannot promise persistent storage. Export a Mawter
+        archive from Settings if the records matter.
       </p>
     )
   }

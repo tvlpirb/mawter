@@ -73,6 +73,37 @@ describe('Settings sections', () => {
   })
 })
 
+describe('Settings data transfer', () => {
+  it('separates the full Mawter archive from Fuelio compatibility CSV', () => {
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    selectSection('Data')
+
+    expect(
+      screen.getByRole('button', { name: 'Export Mawter archive' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Import Mawter archive' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: 'Fuelio compatibility' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Export Fuelio CSV' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Import Fuelio CSV' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/does not include maintenance, reminders, attachments/i),
+    ).toBeInTheDocument()
+  })
+})
+
 describe('Settings install', () => {
   it('shows install guidance when the browser offers no prompt', () => {
     render(

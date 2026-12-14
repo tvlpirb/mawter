@@ -9,7 +9,9 @@
 
 There is no way to back up data or move it in or out. Users need a Fuelio-
 compatible CSV export (full and per-vehicle) and the ability to import that
-same format back, so data can be backed up and migrated.
+same format back, so data can be exchanged with Fuelio. This CSV path is a
+compatibility format only; full Mawter transfer uses the archive described in
+[spec 0034](0034-mawter-archive-import-export.md).
 
 ## Goals
 

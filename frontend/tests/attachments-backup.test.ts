@@ -3,6 +3,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 
 import {
   buildBackupFile,
+  inspectBackup,
   restoreBackup,
 } from '../src/attachments/backup'
 import { readBlobBytes } from '../src/attachments/blob'
@@ -114,7 +115,7 @@ describe('backup export', () => {
     const built = await buildBackupFile()
     const entries = unzipSync(await readBlobBytes(built.blob))
 
-    expect(built.filename).toMatch(/^mawter-backup-\d{4}-\d{2}-\d{2}\.zip$/)
+    expect(built.filename).toMatch(/^mawter-archive-\d{4}-\d{2}-\d{2}\.zip$/)
     expect(Object.keys(entries)).toEqual(
       expect.arrayContaining([
         'mawter-export.csv',
@@ -178,6 +179,47 @@ describe('backup export', () => {
     expect(records.vehicles.map((vehicle) => vehicle.id)).toEqual([second.id])
     expect(records.fillUps).toHaveLength(0)
     expect(built.attachments).toHaveLength(0)
+  })
+})
+
+describe('archive inspection', () => {
+  it('reports the archive contents without changing local data', async () => {
+    await seed()
+    const built = await buildBackupFile()
+    const file = new File(
+      [await readBlobBytes(built.blob) as unknown as BlobPart],
+      'mawter-archive.zip',
+      { type: 'application/zip' },
+    )
+
+    await deleteAllLocalDatabases()
+    const inspection = await inspectBackup(file)
+
+    expect(inspection).toMatchObject({
+      vehicles: 1,
+      fillUps: 1,
+      maintenance: 1,
+      reminders: 1,
+      attachments: 1,
+    })
+    expect(inspection.exportedAt).toEqual(expect.any(String))
+    expect(await listVehicles('all')).toEqual([])
+  })
+
+  it('rejects invalid and unsupported archives', async () => {
+    await expect(
+      inspectBackup(new File(['not a zip'], 'broken.zip')),
+    ).rejects.toThrow(/not a readable Mawter archive/)
+
+    const { zipSync, strToU8 } = await import('fflate')
+    const unsupported = zipSync({
+      'records.json': strToU8(JSON.stringify({ version: 99 })),
+    })
+    await expect(
+      inspectBackup(
+        new File([unsupported as unknown as BlobPart], 'future.zip'),
+      ),
+    ).rejects.toThrow(/unsupported version/)
   })
 })
 

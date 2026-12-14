@@ -864,8 +864,8 @@ export function SyncPage() {
                   : 'Checking storage persistence…'}
           </p>
           <p className="muted">
-            Export a CSV from <Link to="/settings">Settings</Link> for a manual
-            backup.
+            Export a Mawter archive from <Link to="/settings">Settings</Link>{' '}
+            for a full backup.
           </p>
         </fieldset>
       </div>

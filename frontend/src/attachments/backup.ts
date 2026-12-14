@@ -105,7 +105,7 @@ function filenameFor(vehicleName: string | null): string {
   const suffix = vehicleName
     ? `-${vehicleName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
     : ''
-  return `mawter-backup-${todayISO()}${suffix}.zip`
+  return `mawter-archive-${todayISO()}${suffix}.zip`
 }
 
 async function readSnapshot(vehicleId: string | null): Promise<{
@@ -497,28 +497,88 @@ async function restoreRecords(
   }
 }
 
+export type BackupInspection = {
+  exportedAt: string | null
+  vehicles: number
+  fillUps: number
+  maintenance: number
+  reminders: number
+  attachments: number
+}
+
+type ArchiveRecords = {
+  version?: number
+  exported_at?: string
+  vehicles?: LocalVehicle[]
+  fillUps?: LocalFillUp[]
+  maintenance?: LocalMaintenanceRecord[]
+  reminders?: LocalReminder[]
+}
+
+async function readArchive(file: File): Promise<{
+  fflate: typeof import('fflate')
+  entries: import('fflate').Unzipped
+  records: ArchiveRecords
+}> {
+  const fflate = await import('fflate')
+  let entries: import('fflate').Unzipped
+  try {
+    entries = fflate.unzipSync(await readBlobBytes(file))
+  } catch {
+    throw new Error('This file is not a readable Mawter archive.')
+  }
+  const recordsBytes = entries['records.json']
+  if (!recordsBytes) {
+    throw new Error('This file is not a Mawter archive: records.json is missing.')
+  }
+  let records: ArchiveRecords
+  try {
+    records = JSON.parse(fflate.strFromU8(recordsBytes)) as ArchiveRecords
+  } catch {
+    throw new Error('This Mawter archive has unreadable records.')
+  }
+  if (records.version !== 1) {
+    throw new Error('This archive was made by an unsupported version of Mawter.')
+  }
+  return { fflate, entries, records }
+}
+
+/** Read an archive's manifest and counts without changing local data. */
+export async function inspectBackup(file: File): Promise<BackupInspection> {
+  const { fflate, entries, records } = await readArchive(file)
+  let attachments = 0
+  const manifestBytes = entries['attachments.json']
+  if (manifestBytes) {
+    let manifest: AttachmentManifest
+    try {
+      manifest = JSON.parse(fflate.strFromU8(manifestBytes)) as AttachmentManifest
+    } catch {
+      throw new Error('This Mawter archive has an unreadable attachment manifest.')
+    }
+    if (manifest.version !== 1) {
+      throw new Error(
+        'The attachment manifest was made by an unsupported version of Mawter.',
+      )
+    }
+    attachments = manifest.attachments?.length ?? 0
+  }
+  return {
+    exportedAt: records.exported_at ?? null,
+    vehicles: records.vehicles?.length ?? 0,
+    fillUps: records.fillUps?.length ?? 0,
+    maintenance: records.maintenance?.length ?? 0,
+    reminders: records.reminders?.length ?? 0,
+    attachments,
+  }
+}
+
 /** Restore records and attachments from a backup ZIP into this workspace. */
 export async function restoreBackup(
   file: File,
   progress?: BackupProgress,
 ): Promise<RestoreSummary> {
-  const fflate = await import('fflate')
-  progress?.('Reading backup…')
-  const entries = fflate.unzipSync(await readBlobBytes(file))
-  const recordsBytes = entries['records.json']
-  if (!recordsBytes) {
-    throw new Error('This file is not a Mawter backup: records.json is missing.')
-  }
-  const records = JSON.parse(fflate.strFromU8(recordsBytes)) as {
-    version?: number
-    vehicles?: LocalVehicle[]
-    fillUps?: LocalFillUp[]
-    maintenance?: LocalMaintenanceRecord[]
-    reminders?: LocalReminder[]
-  }
-  if (records.version !== 1) {
-    throw new Error('This backup was made by an unsupported version of Mawter.')
-  }
+  progress?.('Reading archive…')
+  const { fflate, entries, records } = await readArchive(file)
 
   const summary: RestoreSummary = {
     vehicles: 0,
